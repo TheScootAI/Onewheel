@@ -69,7 +69,7 @@ import { RideOver } from './rideover.js';
 import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
 import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
-import { STEPS, nextStep, backStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from './menuflow.js';
+import { STEPS, nextStep, backStep, firstStep, toggleFriend, parseFriends, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 import { BEATS, HELP, TUT, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
 const params = new URLSearchParams(location.search);
@@ -213,7 +213,7 @@ async function boot() {
     if (!low) {
       // a pick has the line to itself: background fetches, and picks already overtaken, give way
       // (aborted, not timed out: they are fetched again later, in the background or on a pick)
-      const wanted = new Set(['player', 'friend0', 'friend1'].map((b) => picks.waiting(b)));
+      const wanted = new Set(['player', ...friendBodies()].map((b) => picks.waiting(b)));
       for (const [n, o] of riderFiles) {
         if (o.done) continue;
         if (wanted.has(n)) {
@@ -243,7 +243,8 @@ async function boot() {
   }
   const builtIn = (name) => KIT !== 'storybook' && BUILT_IN.has(name); // (the storybook style draws the mannequin as a doll too, like any character)
   const picks = new Picks(); // the current pick of each body: the last pick wins, and the Ride button waits for those only
-  const built = { player: new Built(3, disposeSkin), friend0: new Built(2, disposeSkin), friend1: new Built(2, disposeSkin) };
+  const built = { player: new Built(3, disposeSkin), friend0: new Built(2, disposeSkin), friend1: new Built(2, disposeSkin) }; // (a third friend's on: friends.onSlot, below)
+  const friendBodies = () => Object.keys(built).filter((b) => b !== 'player'); // 'friend0', 'friend1', ... one per friend slot
   const building = new Map(); // body:name -> Promise<Skin>
   /** The character `name` for `body`, built from its file; null when `ticket` was overtaken before it arrived. */
   async function skinFor(body, name, ticket) {
@@ -448,7 +449,7 @@ async function boot() {
     startBtn.disabled = picks.pending > 0;
     startBtn.textContent = startLabel({ pending: picks.pending, paused: menuPaused });
     const mine = picks.waiting('player');
-    const theirs = [picks.waiting('friend0'), picks.waiting('friend1')];
+    const theirs = friendBodies().map((b) => picks.waiting(b));
     for (const b of riderButtons) b.classList.toggle('loading', b.dataset.r === mine);
     for (const b of friendChips()) b.classList.toggle('loading', theirs.includes(b.dataset.f));
     document.getElementById('riderName').classList.toggle('loading', !!mine);
@@ -506,10 +507,12 @@ async function boot() {
   chase.speedScale = SCALE;
   chase.snap(sim);
   const lookDbg = { force: null }; // test hook (__tf.lookDbg.force = true): holds look-back without a button
-  // Friends: up to two riders who come along (rider/buddy.js). Tap to add or drop one; a third pick
-  // replaces the one chosen first. None selected is a solo ride.
+  // Friends: any number of riders who come along (rider/buddy.js; it was two until 2026-12-05). Tap to add or drop one.
+  // None selected is a solo ride.
   // Their characters download after the player's own.
   // (a built character comes back at once; else a promise of { skin }, or null when overtaken: friends.js set)
+  // (any number of friends, 2026-12-05: a slot past the first two keeps one built character, not two: memory)
+  const friendSlot = (_, i) => built['friend' + i] || (built['friend' + i] = new Built(1, disposeSkin));
   const friends = new Friends(scene, sim.colliders, (name, slot) => {
     const body = 'friend' + slot;
     const ready = name && !builtIn(name) ? built[body].get(name) : null;
@@ -533,6 +536,8 @@ async function boot() {
         return now ? { skin: skin || null } : null;
       });
   });
+  friends.onSlot = friendSlot;
+  friends.pace = SCALE; // (and a slot added later: friends.js grow)
   for (const slot of friends.slots) slot.buddy.sim.pace = SCALE; // (a friend's jump flies as the player's does: physics.js BoardSim.pace; its `clock` stays 1)
   friends.rest = REST; // (their boards are the same model as the player's)
   if (TUTORIAL) friends.field = tutorialFieldDef(); // (the tutorial's field has no trail: Michelle rides beside Pixie, buddy.js _fieldStep)
@@ -541,13 +546,13 @@ async function boot() {
   let friendNames = null;
   try {
     const saved = params.get('friends') ?? localStorage.getItem(FRIENDS_KEY);
-    if (saved != null) friendNames = saved.split(',').filter(isFriend).slice(0, 2);
+    if (saved != null) friendNames = parseFriends(saved, isFriend); // (any number: menuflow.js MAX_FRIENDS)
   } catch {
     /* storage may be unavailable */
   }
   if (!friendNames) friendNames = FRIEND_ORDER.filter((n) => n !== firstRider && isFriend(n)).slice(0, 2);
   if (TUTORIAL) friendNames = tutorialFriends(); // Michelle, and nobody else, comes along (never saved: setFriends, not pickFriend)
-  else if (Array.isArray(AUTORIDE?.friends)) friendNames = AUTORIDE.friends.filter(isFriend).slice(0, 2); // (Ride the trail: Michelle and Rootbeer)
+  else if (Array.isArray(AUTORIDE?.friends)) friendNames = parseFriends(AUTORIDE.friends.join(','), isFriend); // (Ride the trail: Michelle and Rootbeer)
   function setFriends(names) {
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
@@ -563,7 +568,7 @@ async function boot() {
     syncStart(); // (who is on their way shows on the chips at once)
     return done;
   }
-  /** Tap a friend to add or drop them (a third replaces the first chosen); `null` is Solo. */
+  /** Tap a friend to add or drop them (one past menuflow.js MAX_FRIENDS replaces the first chosen); `null` is Solo. */
   function pickFriend(n) {
     setFriends(toggleFriend(friendNames, n));
     try {
@@ -829,7 +834,7 @@ async function boot() {
 
   // --- voices: what chatter.js hears about, and playing what it decides
   const chatState = { riding: false, player: '', friends: ['', ''], dist: [Infinity, Infinity], down: [false, false], ponder: [false, false], speed: 0, crashed: false, gap: [0, 0], inRut: false };
-  const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen
+  const said = [{ state: 'lead', chased: false, ponder: '' }, { state: 'lead', chased: false, ponder: '' }]; // per friend slot: what was last seen (a slot added later: listen)
   let lipDrop = null; // the steep drop the friends last stood (or were pulling up) at ...
   let lipCheered = null; // ... and the one the player was last cheered down
   let pushbackSaid = false;
@@ -857,7 +862,7 @@ async function boot() {
       chatState.gap[i] = b.gap;
       chatState.dist[i] = slot.name ? Math.hypot(p.x - pb.x, p.z - pb.z) : Infinity;
       chatState.down[i] = b.state === 'down';
-      const was = said[i];
+      const was = said[i] || (said[i] = { state: 'lead', chased: false, ponder: '' });
       // steep drops (buddy.js _ponder): a word as they pull up at the lip, and as they roll in alone
       const phase = slot.name && b.ponder ? b.ponder.phase + b.ponder.why : '';
       chatState.ponder[i] = phase === 'wait';
@@ -1903,7 +1908,7 @@ async function boot() {
   }
 
   /** Bring the streamed world and the HUD up to date with the camera. */
-  const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls`;
+  const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls${friends.active.length ? '  friends ' + friends.active.length : ''}`; // (friends: how many ride along, for the group-ride trial)
   function present(dt, sync = false) {
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);

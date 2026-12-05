@@ -79,7 +79,7 @@ them; a returning player opens on the last one, so riding is one tap; `?step=1..
 
 1. **Rider**: Michelle by default, Rootbeer, Trooper, Gent, Bolt, Ranger, Pixie, HowLau, or the
    built-in mannequin (arrows either side of the name, or tap a name). Trooper and Ranger ride goofy (right foot forward).
-2. **Friends**: up to two friends to ride along, or **Solo**.
+2. **Friends**: as many friends as you like to ride along (any of the other characters), or **Solo**. The pause menu's FPS readout shows how many are along.
 3. **Settings**:
    - **Controls**: **Redwood (Easy)** is the default for a new game (a saved pick wins); **Skyline (Advanced)** is the full set: lean for speed, steer, jump. Redwood
      is the same controls with a top speed of 25 mph, so there is no nosedive (Skyline's pushback starts at 22 and the

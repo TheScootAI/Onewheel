@@ -77,6 +77,35 @@ file downloaded once; friends' files start after the player's own). Things learn
   calls and 62k triangles on Low.
 - **Long bridges** (2026-12-01): on a long bridge's 2.5 m deck friends ride single file down the middle and nobody passes (`deckHold` in `buddy.js`, from 20 m before the deck to 8 m after). Side by side, `separate` pushed a friend over the edge into the river. `docs/features/long-bridges.md`.
 
+## Any number of friends (2026-12-05)
+
+The owner: "can you make it so I can select as many friends as I want to ride with me.  I want to see how it performs."
+Then: "For the friends one I just want to try it.  No need to do anything fancy.  I could just make it low quality if I have
+to.  I am trying to see how it feels to do a group ride before we worry about performance". So: no level of detail, no
+lower update rates; every friend is a full friend.
+
+- Pick any number up to `MAX_FRIENDS` 8 (`menuflow.js`; every character but the player's). `Friends` starts with two
+  slots, as always, and `grow(n)` adds more as they are picked (a new slot takes the others' mode, race hold, field and
+  `pace`; `main.js` gives it a character cache, `Built(1)`: one built character kept per extra body, not two).
+- Friends 0 and 1 ride exactly as before (`slotOf(0)`, `slotOf(1)` are the old numbers; `tests/taunt.test.mjs` hashes
+  five two-friend rides). From the third on, `slotOf(i)` puts each in a column behind them: lead `8.5 + COLUMN_STEP (3.5) *
+  (i - 1)` m (12, 15.5, 19 ...; 60% of that at speed, so 2.1 m apart), sides alternating, `stand` and `follow` further
+  out (+1.6 m and +2 m each). Their own paces `PACE_MORE` (17 to 19 mph) and wander periods. Placed at a ride's start
+  in that column: at least 3.45 m between any two riders.
+- Single file (a slow area, a brush run, a long deck): each one `FILE_GAP` behind the one before (`FILE_GAP * index`).
+- A steep drop: the queue at the lip is by how many are standing in front (`PONDER_QUEUE` each), and each one further back
+  than the second follows the player down `PONDER_STAGGER` 1.4 s after the one before.
+- `separate`, pile-ups (`pileup.js`) and chatter (`chatter.js`) were already for any number: every pair, one speaker at a
+  time; `main.js` `listen()` keeps a `said` record per slot as slots are added.
+- The FPS readout (pause menu) ends with "friends N" while friends are along.
+
+Measured headless (`tests/pileup-crew.mjs`, 7 or 8 friends, 60 s): no NaN, nearest two riders who are up 1.21 to 1.24 m
+(`RIDER_SPACE` 1.25), nobody stuck. With planned falls on, 180 s: 4 or 5 friends' falls per ride (each has its own
+`FALL_EVERY` timer: with seven, a fall about every 40 s) and now and then a chain of pile-ups in the column (z 20700: three
+friends and the player in two seconds). The brain costs about 4 to 5 ms of Node CPU per simulated second per friend
+(120 steps). Not measured: frame rate, draw calls on a phone (each friend is a character and a board: about 24 draws).
+Pinned by `tests/buddy.test.mjs` ("many friends") and `tests/menuflow.test.mjs`.
+
 ## Keeping up with a fast player (2026-12-04)
 
 The owner: "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they

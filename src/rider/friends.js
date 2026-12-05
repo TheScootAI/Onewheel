@@ -1,4 +1,4 @@
-// The friends you ride with: up to two buddies (buddy.js decides how they ride), each with
+// The friends you ride with: any number of buddies (two built at the start, more added as they are picked) (buddy.js decides how they ride), each with
 // a board, a body and a character of their own. They exist on the title screen too, waiting
 // a little way up the trail.
 
@@ -25,7 +25,7 @@ function pinned(sim, pin) {
   sim.grounded = true;
 }
 
-const JACKETS = [0x2f7f96, 0x7d9a2e]; // mannequin stand-ins: teal and moss, never the player's orange
+const JACKETS = [0x2f7f96, 0x7d9a2e, 0x7a4f9a, 0x9a3f4f, 0x3f5f9a, 0x8a7a2e, 0x2e8a6a, 0x5a5a5a]; // mannequin stand-ins: teal, moss, then more (never the player's orange)
 const GET_UP = 0.8; // s a friend takes to get from the ground back onto the board
 
 export class Friends {
@@ -39,21 +39,41 @@ export class Friends {
     this.onFall = null; // (name, sim, cause, slot index)
     this.stepOffOn = false; // friends step off when stopped (stepoff.js): main.js sets it while riding
     this.rest = 0; // rad: the boards' resting angle on the tail (workshop.js restAngle, set by main.js)
-    this.slots = [0, 1].map((i) => {
-      const slot = { name: '', pin: null, buddy: new Buddy(i, colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i], seed: 7 + i * 6 }) };
+    this.pace = 1; // the friends' boards' BoardSim.pace (main.js: SCALE); a slot added later takes it too
+    this.onSlot = null; // (slot, i): a slot was added (main.js: its character cache)
+    this.scene = scene;
+    this.slots = [];
+    this._riding = [];
+    this.grow(2); // (two, as there always were: a ride with one or two friends is exactly as before)
+  }
+
+  /** At least `n` slots. A new one rides in the mode, hold and field the others have. */
+  grow(n) {
+    while (this.slots.length < n) {
+      const i = this.slots.length;
+      const slot = { name: '', pin: null, buddy: new Buddy(i, this.colliders), board: makeBoard(), rider: new Rider({ jacket: JACKETS[i % JACKETS.length], seed: 7 + i * 6 }) };
       slot.board.visible = slot.rider.root.visible = false;
       // a friend's board is small on screen and sits in its rider's shadow: eleven shadow draws saved each
       slot.board.traverse((o) => (o.castShadow = false));
-      scene.add(slot.board, slot.rider.root);
+      this.scene.add(slot.board, slot.rider.root);
       slot.buddy.onFall = (cause) => {
         slot.rider.startFall(slot.buddy.sim, cause);
         if (this.onFall) this.onFall(slot.name, slot.buddy.sim, cause, i);
       };
       slot.buddy.onUp = () => slot.rider.endFall(GET_UP);
-      return slot;
-    });
-    // each knows the other, to queue behind at the lip of a steep drop (only the riding ones count: see step)
-    for (const slot of this.slots) slot.buddy.mates = this.slots.filter((o) => o !== slot).map((o) => o.buddy);
+      if (i > 0) {
+        const b0 = this.slots[0].buddy;
+        slot.buddy.sim.pace = this.pace;
+        slot.buddy.mode = b0.mode;
+        slot.buddy.race = b0.race;
+        slot.buddy.raceHold = b0.raceHold;
+        slot.buddy.field = b0.field;
+      }
+      this.slots.push(slot);
+      // each knows the others, to queue behind at the lip of a steep drop (only the riding ones count: see step)
+      for (const s of this.slots) s.buddy.mates = this.slots.filter((o) => o !== s).map((o) => o.buddy);
+      if (this.onSlot) this.onSlot(slot, i);
+    }
   }
 
   /**
@@ -92,7 +112,7 @@ export class Friends {
   }
 
   /**
-   * Choose who rides along: up to two rider ids ('' or missing = nobody in that slot).
+   * Choose who rides along: any number of rider ids (slots are added as needed; '' or missing = nobody in that slot).
    * `loadSkin(name, slot)` is asked for every slot whose rider changes (an empty one too, as '') and
    * answers with a built character (or null for the mannequin) at once, or a promise of
    * `{ skin }`, or of null when a later pick for that slot overtook it (riderload.js `Picks`).
@@ -100,6 +120,7 @@ export class Friends {
    * @returns a promise that settles when their characters have arrived
    */
   set(names, player) {
+    this.grow(names.filter(Boolean).length);
     const who = keepSlots(
       this.slots.map((s) => s.name),
       names,
@@ -158,7 +179,10 @@ export class Friends {
       if (pileup) pileup.hazardsFor(i, slot.buddy.hazards);
       slot.buddy.step(dt, player, body);
     });
-    separate(player, this.active.filter((s) => !s.pin).map((s) => s.buddy.sim)); // (a pinned friend stands where it is put)
+    const riding = this._riding; // (no new arrays every step)
+    riding.length = 0;
+    for (const s of this.slots) if (s.name && !s.pin) riding.push(s.buddy.sim);
+    separate(player, riding); // (a pinned friend stands where it is put)
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */

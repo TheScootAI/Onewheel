@@ -1,7 +1,7 @@
 // The title screen's steps (src/menuflow.js): rider, friends, ride settings, then Let's ride.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, nextStep, backStep, parseStep, firstStep, toggleFriend, friendsText, startLabel, navFor, cycle } from '../src/menuflow.js';
+import { STEPS, nextStep, backStep, parseStep, firstStep, toggleFriend, parseFriends, MAX_FRIENDS, friendsText, startLabel, navFor, cycle } from '../src/menuflow.js';
 
 test('the steps are the owner’s order: rider, friends, ride settings, then ride', () => {
   assert.deepEqual(STEPS, ['rider', 'friends', 'settings', 'ride']);
@@ -32,33 +32,43 @@ test('where the title screen opens', () => {
   assert.equal(firstStep({ param: '2', back: '3', returning: true }), 1, '?step= wins');
 });
 
-test('friends: up to two, a third replaces the first chosen, tapping one again drops it, Solo clears', () => {
+test('friends: any number up to MAX_FRIENDS, one more replaces the first chosen, tapping one again drops it, Solo clears', () => {
+  assert.equal(MAX_FRIENDS, 8, 'every character but the player\'s own');
   let f = [];
-  f = toggleFriend(f, 'gent');
-  f = toggleFriend(f, 'bolt');
-  assert.deepEqual(f, ['gent', 'bolt']);
+  for (const n of ['gent', 'bolt', 'pixie', 'howlau', 'michelle', 'trooper', 'ranger', 'rootbeer']) f = toggleFriend(f, n);
+  assert.equal(f.length, 8);
+  f = toggleFriend(f, 'mannequin');
+  assert.deepEqual(f, ['bolt', 'pixie', 'howlau', 'michelle', 'trooper', 'ranger', 'rootbeer', 'mannequin'], 'a ninth replaces the first chosen');
   f = toggleFriend(f, 'pixie');
-  assert.deepEqual(f, ['bolt', 'pixie']);
-  f = toggleFriend(f, 'bolt');
-  assert.deepEqual(f, ['pixie']);
+  assert.ok(!f.includes('pixie') && f.length === 7);
   assert.deepEqual(toggleFriend(['pixie', 'gent'], null), []);
-  // the same rule the title screen always had
+  // with a limit of two: the rule the title screen always had
   const old = (names, n) => (names.includes(n) ? names.filter((x) => x !== n) : [...names, n].slice(-2));
   const all = ['a', 'b', 'c', 'd'];
   let a = [];
   let b = [];
   for (let k = 0; k < 40; k++) {
     const n = all[(k * 7 + (k >> 2)) % 4];
-    a = toggleFriend(a, n);
+    a = toggleFriend(a, n, 2);
     b = old(b, n);
     assert.deepEqual(a, b);
   }
+});
+
+test('friends: saved and ?friends= picks load for any number, old two-friend picks as they were', () => {
+  const known = (n) => ['gent', 'bolt', 'pixie', 'howlau', 'michelle', 'trooper', 'ranger', 'rootbeer', 'mannequin'].includes(n);
+  assert.deepEqual(parseFriends('howlau,gent', known), ['howlau', 'gent']);
+  assert.deepEqual(parseFriends('', known), []);
+  assert.deepEqual(parseFriends('howlau,nobody,gent,gent,bolt', known), ['howlau', 'gent', 'bolt'], 'unknown and repeated names dropped');
+  assert.equal(parseFriends('gent,bolt,pixie,howlau,michelle,trooper,ranger,rootbeer,mannequin', known).length, MAX_FRIENDS);
 });
 
 test('words: who comes along and the Ride button', () => {
   assert.equal(friendsText([]), 'Solo ride');
   assert.equal(friendsText(['gent']), 'With gent');
   assert.equal(friendsText(['howlau', 'gent'], (n) => n.toUpperCase()), 'With HOWLAU and GENT');
+  assert.equal(friendsText(['howlau', 'gent', 'bolt']), 'With howlau, gent and bolt');
+  assert.equal(friendsText(['howlau', 'gent', 'bolt', 'pixie', 'ranger', 'trooper', 'michelle']), 'With howlau, gent and 5 more', 'short enough for the 292 px title screen');
   assert.equal(startLabel({ pending: 1 }), 'Loading riders');
   assert.equal(startLabel({ pending: 1, paused: true }), 'Loading riders');
   assert.equal(startLabel({}), "Let's ride!");
