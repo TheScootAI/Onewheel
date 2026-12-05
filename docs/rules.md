@@ -351,6 +351,16 @@ The owner: "Anything that can be loaded while we ride and then used when ready a
 
 Tests layout line: `docs.test.mjs hud.test.mjs original-shader.test.mjs`: FPS readout, Original's shader hash.
 
+## Moved (skillbail): from CLAUDE.md, Voices, skills, jumping (2026-12-05, verbatim, to keep it under 61,440 bytes)
+
+Then "Hitting the skill obstacles from the side should result in a bail.": across a long edge over `SIDE_CRASH` 2.4 m/s where the side stands over `SIDE_H` 0.1 m, cause `skillside` (`physics.js` `_sideInto`; `skillside.test`).
+
+`bonkFade`, 0.67 from 27 mph; `bonkfade.test`)
+
+friends ride round it (`SKIRT`; `sideFalls` off).
+
+Must not break: `upcoming()` reads only; a line later than `VOICE_LATE` 0.2 s is skipped; a rebuilt sprite gets its `level`; lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `passersby.js`), never by hand in `voices.json`; one speaker at a time, sparse; no `voices.json` entry = silent; the rut song (`rutsong`) is only the PLAYER's Rootbeer, once per rut section and at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), a fall cuts it off.
+
 ## Moved from CLAUDE.md (2026-12-05, to keep it under 60 KB)
 
 As they stood there (CLAUDE.md now has short forms):
