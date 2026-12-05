@@ -339,3 +339,21 @@ The owner: "Anything that can be loaded while we ride and then used when ready a
 **Never a time limit on a download** (`docs/gotchas.md`): a slow connection is slow, not failed.
 
 **How to count memory.** Count what is alive at one moment, not what the ride has touched in total: textures at their decoded size (width x height x 4 bytes, a third more with mipmaps), geometry buffers, audio buffers decoded. Check `renderer.info.memory` (`geometries`, `textures`) at the start and after a few minutes riding: a count that keeps climbing is a leak against this rule.
+
+## Moved from CLAUDE.md (2026-12-05, to keep it under 60 KB)
+
+As they stood there (CLAUDE.md now has short forms):
+
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `util.js`, `controls.js`, `adapt.js`, `ambulance.js`, `health.js`, `voiceslice.js`, `course.js`, `timeofday.js`, `boardstyle.js`, `styles.js`, `menuflow.js`, `riderload.js`, `padnav.js`, `rumble.js`, `segments.js`, `pileup.js`, `chatter.js`, `rider/{physics,buddy,idle,dims,ragdoll}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck,sectionload}.js`, `tutorial.js`.
+
+**Shaders, LOD, foliage** (`docs/rules.md`): shared GLSL has one copy; foliage gives way to the rider (`PUSH_GLSL`); after a three.js upgrade read the console first (`installShaderPatches()`); a material patch needs a `customProgramCacheKey`; LODs cross-fade on one metric; plants never appear in a wave.
+
+**Things on the tread have two halves that must agree.** Rocks and root mats: `land.js` owns the list (`trailObstacles`), physics adds it, `groundcover.js` draws it. Change a shape in `land.js` only.
+
+**Places** (`land.js` `placeAt`, `PLACE_ORDER`) arrive every 520 m: a record of numbers everything reads (deeper than `WADE_DEPTH`: a wipe-out, cause `water`). Rules (`docs/rules.md`):
+
+`node tools/testsum.mjs [pattern]` prints failing tests and the first error line (full log saved): use it, not raw `npm test` (about 5 minutes). Other tools: `docs/measurements.md`.
+
+**One world function.** Physics, meshing and placement all sample `land.js`; a mesh never has its own ground. Endless: per-cell, seeded, `CellCache`.
+
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs packages; `check-edit.sh` syntax-checks edited JS and runs the matching tests; a failure is real.

@@ -388,6 +388,10 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
   start, the strip "Playground · ride free" with Ready for the trail (44 px); ridden 76 m round, a fall, back at the spot at
   66 m facing round the loop; P, the pause card's Ready for the trail, the finish card, Esc: back to the playground, riding.
   No page errors. Screenshots: the dirt loop, the seesaw on it with its pegs, the signs, Michelle beside Pixie.
+  (That drive was before 2026-12-05's later changes, the start then at 2.) Since: screenshots after `__tf.tutorial.play()`
+  and the fade (844 x 390): Pixie at t 66 on the dirt facing the bend, Michelle 3 m to her right on the dirt, the strip's
+  new tip; from above, one dirt pad with the timber, the three poles and the rock posts on it, the field's grass and
+  flowers outside it. No page errors. The voice line after Keep riding was not driven.
 - `__tf.tutorial.play()`: straight to the playground (screenshots, drives).
 - **Tests** (`tests/tutorial.test.mjs`): the `play` beat (after the debrief, free, falls to a spot, off the floor to the
   start, Ready for the trail, Keep riding, the pushback step skipped to it, the strip per device, the tip word for word); the loop's own frame
@@ -417,7 +421,7 @@ The owner (2026-12-05): "In the tutorial, after they finish everything have some
     `hands()` (m between each pair of hands, the phase, how far apart the two boards are).
 - `src/times.js` `showCard` (a button's `ride`: a second ride button, not dimmed); `index.html` `#learnBtn`, `#tut` and the card CSS.
 - `TUTORIAL_VOICE`, `tutorialVoice` (`tutorial.js`); `main.js` `tutVoice`; `audio.js` `overPause`, `isReady`.
-- `tests/tutorial.test.mjs` (31 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
+- `tests/tutorial.test.mjs` (32 tests; "the spoken lines" checks every key against voices.json and the strip); `tests/helpers.mjs` `hitObstacle` starts a field rock's run on the field. `.claude/hooks/check-edit.sh` maps `tutorial.js` to it.
 
 ## Rules that must not break
 
