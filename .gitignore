@@ -3,3 +3,4 @@ dist
 *.log
 .DS_Store
 tools/data/last-published.json
+.claude/worktrees/
