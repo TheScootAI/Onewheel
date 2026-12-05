@@ -199,32 +199,7 @@ src/
     merge.js  collapses rigid parts into few draw calls
     dust.js  tyre dust
 tests/
-  helpers.mjs  autopilot ride, shared helpers
-  passersby-harness.mjs  player, friends, traffic
-  bermjump-ride.mjs  rides a jump
-  sections-world.mjs  world outside a section, hashed
-  fixtures/  section-*.json
-  pileup-crew.mjs  player and two friends, pile-ups
-  tutorial.test.mjs  Learn to ride
   docs.test.mjs hud.test.mjs original-shader.test.mjs  rest in Features
-tools/
-  testsum.mjs  the tests, short
-  where.mjs  a trail feature's count, positions
-  shot.cjs shotset.cjs  headless screenshots (software GL)
-  ship.mjs merge_branch.mjs wt-setup.sh  ship, merge, worktree
-  docs_diff.mjs  proves a reshuffle lost nothing
-editor/
-  README.md  the trail editor (/editor/)
-.claude/
-  settings.json  hooks
-  hooks/  session-start.sh, check-edit.sh
-  skills/  add-scanned-asset brief-helper merge-branch playtest publish tune-ride voices
-docs/
-  lessons.md voices.md measurements.md threejs.md rules.md gotchas.md
-public/
-  sw.js  the service worker
-  manifest.webmanifest  web app manifest
-  assets/  ground/ props/ rider/ structures/ styles/ voices/ grass_card.webp
 ```
 
 ## Rules that keep it working
