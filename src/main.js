@@ -432,6 +432,7 @@ async function boot() {
   // Rider character: a rigged model from assets/rider/, or the built-in mannequin.
   const riderButtons = [...document.querySelectorAll('#riderPick button[data-r]')];
   let riderChoice = '';
+  let friendsReady = false; // (keepRiderOut may run from setRider before the friends exist)
   // The player's board style from the Workshop (boardstyle.js): rail guards in the rider's own
   // colour unless another was picked, and the bumpers. Friends' boards keep their characters' colours.
   let boardStyle = parseStyle(null);
@@ -576,9 +577,8 @@ async function boot() {
   else if (Array.isArray(AUTORIDE?.friends)) friendNames = parseFriends(AUTORIDE.friends.join(','), isFriend); // (Ride the trail: Michelle and Rootbeer)
   // The rider you picked can't also be a friend (the owner, 2026-12-05: "You should not be able to select the rider you picked as a friend"):
   // their chip is greyed out and they are dropped from the group if they were in it.
-  let friendsReady = false;
   function keepRiderOut() {
-    for (const b of friendButtons) {
+    for (const b of document.querySelectorAll('#friendPick button[data-f]')) {
       const me = b.dataset.f === riderChoice;
       b.disabled = me;
       if (me) b.classList.remove('sel');
