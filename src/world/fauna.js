@@ -286,7 +286,7 @@ const BIGFOOT_SEED = 108; // (picked from 60 tried: six in the first 31 km of z,
 
 /** His numbers, as SPECIES has the others' (kept apart so loops over SPECIES do not expect him in every ride). */
 export const RARE = {
-  bigfoot: { minOff: 22, maxOff: 40, keep: 9, alert: 62, spook: 26, walk: 1.5, run: 5, stride: [1.9, 3.2], turn: 1.8, safe: 60, radius: 0.45, group: [1, 1], spread: 0, wander: 6, notice: 120, crossOff: [11, 15], clear: 40 },
+  bigfoot: { minOff: 22, maxOff: 40, keep: 9, alert: 62, spook: 26, walk: 1.5, run: 5.5, stride: [1.9, 3.2], turn: 1.8, safe: 60, radius: 0.45, group: [1, 1], spread: 0, wander: 6, notice: 55, crossOff: [11, 15], clear: 22, margin: 1 },
 };
 const speciesOf = (name) => SPECIES[name] || RARE[name];
 
@@ -698,7 +698,8 @@ export class Fauna {
       look = a.sub === 'look' ? 0.9 * Math.sin(a.t * 0.9 + a.id) : 0.25 * Math.sin(a.age * 0.4 + a.id);
       if (!pinned) {
         if (a.cross && a.dr < sp.notice && this._bigfootMayCross(a)) this._set(a, 'cross');
-        else if (a.dr < sp.alert) {
+        else if (a.dr < (a.cross ? sp.notice : sp.alert)) {
+          // (one who means to cross waits for the rider to come near enough to see it, then crosses or slips away)
           this._set(a, 'alert');
           a.dur = 1.2 + a.rng() * 1.4;
         } else if (a.t >= a.dur) this._idle(a);
@@ -748,7 +749,7 @@ export class Fauna {
     for (const r of this.riders || []) {
       const gap = Math.hypot(a.x - r.x, a.z - r.z);
       const closing = ((r.vx || 0) * (a.x - r.x) + (r.vz || 0) * (a.z - r.z)) / (gap || 1e-6);
-      if (gap < sp.clear || (closing > 0.3 && gap / closing < need + 3)) return false;
+      if (gap < sp.clear || (closing > 0.3 && gap / closing < need + sp.margin)) return false;
     }
     const s = _nt.s;
     const tdx = trailDX(s);

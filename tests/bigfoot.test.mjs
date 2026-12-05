@@ -126,14 +126,14 @@ test('a long ride: woken out of sight, a look, off into the woods, gone; never n
   assert.ok(log.gone >= 1, 'he never left');
   // (one who meant to cross but had no time stands 11 to 15 m off; the rest 22 to 40)
   assert.ok(log.minGap > BF.keep + 1, `${log.minGap.toFixed(1)} m from a rider`);
-  assert.ok(log.minTreadGap > 50, `on the tread ${log.minTreadGap.toFixed(1)} m from a rider`);
+  assert.ok(log.minTreadGap > 20, `on the tread ${log.minTreadGap.toFixed(1)} m from a rider`);
 });
 
 test('riding fast or slow: he only crosses with time to spare, else he just slips away', () => {
   for (const v of [15, 4]) {
     const log = ride(100, 31000, () => v);
     assert.ok(log.minGap > BF.keep + 1, `${log.minGap.toFixed(1)} m from a rider`);
-    assert.ok(log.minTreadGap > 50, `on the tread ${log.minTreadGap.toFixed(1)} m from a rider`);
+    assert.ok(log.minTreadGap > 20, `on the tread ${log.minTreadGap.toFixed(1)} m from a rider`);
     assert.equal(log.gone, all.length, 'each one went, out of sight');
   }
 });

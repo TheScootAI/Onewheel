@@ -117,13 +117,16 @@ Code: `world/fauna.js` "Bigfoot" (`bigfootBlock`, `bigfootBetween`, `RARE.bigfoo
 - **Behaviour** (`Fauna._bigfoot`, its own branch: the others' code is untouched): `idle` (`stand` swaying,
   `look` about, a slow `amble`), `alert` inside 62 m (a long look at the player, 1.2 to 2.6 s), then `flee`:
   walks (1.5 m/s) away from the rider and the trail, glancing back over his shoulder, a lope (5 m/s) only if
-  the player comes within 26 m. One who means to `cross` does so when the player is within 120 m and EVERY rider
-  is 40 m off or more and cannot arrive before he is well clear plus 3 s (`_bigfootMayCross`), the far side
-  open; then strides over at 5 m/s, look over his shoulder mid-stride, and walks off on the far side. Too fast a
-  rider: he just slips away. Never a step toward the tread except crossing (`keep` 9 m), never toward a rider
+  the player comes within 26 m. One who means to `cross` waits, watching, until the player is within `notice`
+  55 m, and crosses only if EVERY rider is 22 m off or more and cannot arrive before he is well clear plus
+  `margin` 1 s (`_bigfootMayCross`), the far side open; then strides over at 5.5 m/s, a look over his shoulder
+  mid-stride, and walks off on the far side. Too fast a rider (or a friend out in front too near): he just slips
+  away. (First tried at 120 m: in the game that was 115 to 123 m from the camera, 7 px tall, a smudge. At 55 m
+  and 5 m/s he started 57 m from the camera, 14 px, and was on the tread at 46 m, 18 px: `bfshots/ride-cross-5`.) Never a step toward the tread except crossing (`keep` 9 m), never toward a rider
   inside 35 m. Not a collider; no sound (no recorded line fits; no new voices were made).
-  Measured (rides over z 0 to 31000 at 4 to 15 m/s with a friend 7 m ahead): never nearer a rider than 15 m (a
-  crosser who had no time, at 15 m/s), 22 m otherwise; on the tread never within 70 m of one (the test holds 50).
+  Measured (rides over z 0 to 31000 at 5 to 15 m/s with a friend 7 m ahead): never nearer a rider than 15 m (a
+  crosser who had no time, at 15 m/s); on the tread never within 23 m of one, the friend out in front (the test
+  holds 20). At 15 m/s nobody crosses; at a mixed pace one of three does, at 5 m/s all three.
 - **Model** (`critters.js`): 2.3 m tall, 12 bones, about 1,640 triangles (lofted tubes and 52 four-sided
   tufts of shag that break up the outline; pale-tipped only on the shoulders and back: at sunset pale tufts
   along the arms lit up like spines), dark brown, a pointed crown, a heavy brow over a lighter face with
