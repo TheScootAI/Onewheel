@@ -129,7 +129,7 @@ same (`tests/pileup.test.mjs`).
   centre line, once right in front of a friend at 21 mph) is not solid yet.
 - **Hard**: from `CRASH_V` 4.5 m/s (10 mph) the one who rode in goes down: `crash('pileup')`, `sim.pileInto`,
   `sim.pileBump` true, health as a pile-up (x0.8), never the ambulance alone. The one hit goes down too only from
-  `KNOCK_V` 8 m/s (18 mph), with `sim.pileStruck` (knocked down BY the other: toast "X knocked down by Y" /
+  `KNOCK_V` 4.5 m/s (10 mph, the same as `CRASH_V`: both go down), with `sim.pileStruck` (knocked down BY the other: toast "X knocked down by Y" /
   "Knocked down by X", and no pile-up lines of its own; the one who rode in has those). Why 4.5: passing a friend 5 mph faster is a bump you feel, 10 mph faster straight into
   them is a fall; a friend's own guard closes at no more than 1 m/s.
 - **Friends** (`buddy.js` `_noRam`, only with the switch on): for anyone up from `NORAM_BESIDE` 1 m to `NORAM_LOOK`

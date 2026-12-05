@@ -434,16 +434,16 @@ test('riders collide ON: a bump slows the one who rode in, shoves the other on, 
   assert.ok(BUMP_GAP > RIDER_SPACE - 2 * BOARD_HALF, 'nose to tail at separate spacing is touching');
 });
 
-test('riders collide ON: hard into someone is a fall (cause pileup, pileBump); the one hit stays up unless hit very hard', () => {
+test('riders collide ON: hard into someone is a fall for both (cause pileup, pileBump)', () => {
   const { a, b, hits, p } = pair(4 + CRASH_V + 0.3, 4);
   assert.equal(a.crashCause, 'pileup');
   assert.equal(a.pileInto, 0);
   assert.equal(a.pileBump, true);
-  assert.equal(b.crashed, false, 'the one hit is rocked, not thrown');
-  assert.equal(hits.length, 1);
+  assert.equal(b.crashed, true, 'the one hit goes down too (owner: "when I ride into another rider, they should go down too")');
+  assert.equal(hits.length, 2);
   assert.equal(hits[0].who, 'player');
   assert.ok(hits[0].upright);
-  assert.equal(p.count, 1);
+  assert.equal(p.count, 2);
   const hard = pair(KNOCK_V + 0.5, 0);
   assert.ok(hard.a.crashed && hard.b.crashed, 'very hard: both down');
   assert.equal(hard.b.pileInto, 'player');
@@ -456,7 +456,7 @@ test('riders collide ON: hard into someone is a fall (cause pileup, pileBump); t
   const p3 = new PileUp();
   p3.collide = true;
   p3.step(1 / 120, [{ id: 'player', sim: a2, body: null }, { id: 1, sim: b2, body: null }]);
-  assert.ok(a2.crashed && !b2.crashed, 'closing 5.5: the one riding in at 4 goes down');
+  assert.ok(a2.crashed && b2.crashed, 'closing 5.5: both go down');
 });
 
 test('riders collide ON: one just up again (a respawn on the line) is not solid for UP_GRACE', () => {

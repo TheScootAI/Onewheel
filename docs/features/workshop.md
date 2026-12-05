@@ -47,15 +47,10 @@ The owner: "I think in workshop we could have some board tuning settings and tur
 
 Layout (the colour panel is full at 844 x 390 and 874 x 292, so the card is outside it): landscape, bottom left above the help line; a phone held upright, a pill top right beside Back. The switch is a 44 px `role="switch"` button; the controller reaches it like any button (`padui` ring over every visible `button` in the Workshop, A toggles). Screenshots at 844 x 390, 874 x 292 and 390 x 664 show everything in view with no panel scroll. Touch, gamepad and the saved value across a reload were not exercised by hand (headless only: a click toggled it and wrote `{"pushbackWarning":false}`).
 
-## Riders collide switch (2026-12-05)
+## Riders collide: moved to the Friends step (2026-12-05)
 
-The owner: "Then have a setting to make it so riders can collide with other riders to make passing harder." A second
-switch on the Board tuning card, **Riders collide**, Off by default (`#wsCo`, same 44 px `role="switch"` look as
-`#wsPb`). Saved in the same `tf-board-tune` JSON as `ridersCollide` (`boardstyle.js`: only an explicit `true` turns it
-on, so a tuning saved before the switch reads Off). Unlike the pushback warning it changes the ride: `main.js` sets
-`pileup.collide` from it each step (`?collide=1` / `0` override it; never in the tutorial), and `friends.js` hands it to
-each buddy (`_noRam`). What it does: `pileups.md`, "Riders collide". Portrait: the card is now a column (two rows) top
-right instead of a one-row pill. Headless screenshots at 844 x 390, 874 x 292 and 390 x 664 show both switches in
-view beside the panel; a click toggled it and wrote `{"pushbackWarning":true,"ridersCollide":true}`. Touch, gamepad and
-the saved value across a reload were not exercised by hand.
-
+It first sat on the Board tuning card ("Then have a setting to make it so riders can collide with other riders to make passing
+harder."). The owner then: "Riders collide setting option should be on the Friends tab.  When selecting friends can decide
+if they can collide or not". So the switch (`#collideBtn`, a row under the friend chips on the Friends step) is there now and
+the Workshop card has the pushback warning only again. The value is still the `ridersCollide` of the saved `tf-board-tune`
+JSON (`boardstyle.js`; only an explicit `true` is On); `main.js` flips it and saves it. What it does: `pileups.md`.

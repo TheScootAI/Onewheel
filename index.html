@@ -241,6 +241,9 @@
       .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 840px; }
       .chips button, .seg button, .summary button { color: var(--ink); background: var(--glass); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1.5px solid rgba(255, 255, 255, 0.25); border-radius: 14px; min-height: 44px; font-weight: 600; }
       .chips button { flex: 0 1 108px; min-width: 96px; padding: 10px 14px; font-size: 15px; }
+      .collide { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+      .collide button { color: var(--ink); background: var(--glass); border: 1.5px solid rgba(255, 255, 255, 0.25); border-radius: 14px; min-height: 44px; min-width: 76px; padding: 0 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+      .collide button[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: #1a1408; }
       .chips button.sel, .seg button.sel { background: var(--ink); border-color: var(--ink); color: #1a1408; }
       #fpsBtn { display: none; } body.paused #fpsBtn { display: inline-block; } /* the frame-rate readout lives in the pause menu only */
       #soloBtn { border-style: dashed; }
@@ -606,6 +609,7 @@
           <div class="chips" id="friendPick">
             <button id="soloBtn" title="Nobody else: a solo ride">Solo</button><button data-f="rootbeer">Rootbeer</button><button data-f="howlau">HowLau</button><button data-f="michelle">Michelle</button><button data-f="trooper">Trooper</button><button data-f="gent">Gent</button><button data-f="bolt">Bolt</button><button data-f="ranger">Ranger</button><button data-f="pixie">Pixie</button><button data-f="mannequin">Mannequin</button>
           </div>
+          <div class="collide"><span id="collideLabel">Riders collide</span><button id="collideBtn" role="switch" aria-checked="false" aria-labelledby="collideLabel" title="Riders are solid to each other: bump a friend passing and you lose speed, ride into one hard and you go down. Off: they make room.">Off</button></div>
         </section>
         <section class="step" id="stepSettings">
           <div class="groups">

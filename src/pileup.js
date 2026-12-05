@@ -36,7 +36,7 @@ export const STUMBLE_V = 1.5; // m/s closing (3.4 mph): from here both are rocke
 export const STUMBLE_WOB = 0.5; // wobble severity per m/s of closing (physics.js WOB_ROLL: 1 is about 4.6 degrees) ...
 export const STUMBLE_MAX = 1; // ... at most this ("Just a little is needed": a few degrees; none with sim.consequence off, as a rail's knock)
 export const CRASH_V = 4.5; // m/s closing (10 mph): the one who rode in goes down
-export const KNOCK_V = 8; // m/s closing (18 mph): the one hit goes down too
+export const KNOCK_V = CRASH_V; // m/s closing (10 mph): the one hit goes down too (the owner, 2026-12-05: "when I ride into another rider, they should go down too")
 export const UP_GRACE = 1.5; // s after getting up (a respawn puts a rider back on the line, maybe right in front of someone) that it is not solid yet
 export const DAMAGE_FACTOR = 0.8; // health.js CAUSE_FACTOR.pileup: slapstick, someone soft to land on
 

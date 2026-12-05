@@ -622,6 +622,24 @@ async function boot() {
   }
   for (const b of friendButtons) b.addEventListener('click', () => pickFriend(b.dataset.f));
   document.getElementById('soloBtn').addEventListener('click', () => pickFriend(null));
+  // "Riders collide" is chosen with the friends (the owner, 2026-12-05: "Riders collide setting option should be on the Friends tab.  When
+  // selecting friends can decide if they can collide or not"); kept in the saved board tuning (boardstyle.js ridersCollide).
+  const collideBtn = document.getElementById('collideBtn');
+  const showCollide = () => {
+    collideBtn.textContent = boardTune.ridersCollide ? 'On' : 'Off';
+    collideBtn.setAttribute('aria-checked', boardTune.ridersCollide ? 'true' : 'false');
+  };
+  showCollide();
+  collideBtn.addEventListener('click', () => {
+    boardTune = { ...boardTune, ridersCollide: !boardTune.ridersCollide };
+    try {
+      localStorage.setItem(TUNE_KEY, serialiseTune(boardTune));
+    } catch {
+      /* storage may be unavailable */
+    }
+    showCollide();
+    collideBtn.blur();
+  });
   const friendsDone = setFriends(friendNames);
   friendsReady = true;
   keepRiderOut();

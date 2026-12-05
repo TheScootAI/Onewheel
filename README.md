@@ -130,7 +130,7 @@ siped tread blocks and shoulder lugs with a little trail dust, a rim with a lip,
 bolts, vent pockets, ringed sensor holes and a charge port, a diamond grip
 pattern and light bars behind a lens. Pinch or scroll to zoom in. Back (or Esc) returns.
 **Board tuning** (a small card beside the board): **Pushback warning** (the buzz and rumble near the nosedive; off:
-silent) and **Riders collide** (off by default): on, riders who are up are solid to each other, so passing takes room.
+silent). **Riders collide** is on the Friends step, under the friend chips (off by default): on, riders who are up are solid to each other, so passing takes room.
 Bump into a friend and you lose speed and both wobble; ride into one about 10 mph faster than them and you go down
 (cause pile-up, health as a pile-up); 18 mph faster and they go down too. Jump over them and nothing happens. Friends
 steer out round you to pass, or hang back until there is room. `?collide=1` / `?collide=0` overrides the switch.

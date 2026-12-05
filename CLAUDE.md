@@ -249,10 +249,7 @@ tools/
   soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measure
   section_check.mjs  check an editor section (--ride)
   ship.mjs merge_branch.mjs wt-setup.sh  ship, merge, worktree
-  pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
   build_riders.mjs rider_kit.mjs  rider characters
-  rider_rootbeer.mjs rider_bolt.mjs rider_ranger.mjs rider_pixie.mjs rider_howlau.mjs rootbeer_pads.py rider_howlau_blender.py
-  voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs voice_levels.mjs  voices
   docs_diff.mjs  proves a reshuffle lost nothing
 editor/
   README.md  the trail editor (/editor/)
@@ -404,7 +401,7 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 ### Pile-ups
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `tests/pileup.test.mjs`.
 Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
-Then "Then have a setting to make it so riders can collide with other riders to make passing harder.": Workshop "Riders collide" (`ridersCollide`, off; `?collide=1`): upright riders solid, `_collide`, `buddy.js` `_noRam`; off, neither runs.
+Then "Then have a setting to make it so riders can collide with other riders to make passing harder.": "Riders collide setting option should be on the Friends tab.  When selecting friends can decide if they can collide or not"; "and when I ride into another rider, they should go down too": a switch on the Friends step (`ridersCollide`, off; `?collide=1`): upright riders solid, `_collide`, `buddy.js` `_noRam`; off, neither runs.
 Details: `docs/features/pileups.md`.
 
 ### Wildlife
