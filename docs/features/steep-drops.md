@@ -33,6 +33,13 @@ chute / roll-in on the ordinary trail, part of the trail profile (`rawProfile` a
 - **Followers brake for it**: `steepSpeed(s)` in `physics.js` (folded into `trailSpeed`) is `V_ROLL`
   3.2 m/s from 1.5 m before the lip to the bottom, rising with distance at 1.6 m/s^2, Infinity
   beyond 60 m: both autopilots and the friends roll every steep drop and nothing else changes.
+- **Racing friends do not stop** (the owner, 2026-12-05: "Also, when we are in Race mode no one should stop for the steeps
+  or anything.  It is all out."): with `race > 0` there is no `_ponder` (one under way is dropped) and no `steepSpeed`.
+  A racing friend is braked only to `RACE_ROLL` 8.5 m/s (19 mph) at the lip (`buddy.js` `raceSlowSpeed`, over
+  `RACE_SEARCH` + 15 m; flat out it fell on landing 2 times in 52 passes, at 10 m/s 2 in 156, at 9 m/s none). Grand
+  hills and long steeps are not capped. Friendly friends still stop and think. `tests/steepdrop.test.mjs` ("racing is
+  all out"): over every drop in z 0 to 20000, racing never ponders and comes to the lip no slower than `RACE_ROLL` - 0.6,
+  nobody falls; friendly, someone ponders at three in four or more.
 - **The sign**: `kind: 'steep'`, a tutorial-sized brown panel (a pictogram of the tread falling
   away, STEEP, "DROP AHEAD", "ROLL IN SLOW") `STEEP_SIGN_LEAD` 26 m of trail before the lip, placed
   by `signSpot`, the fifth column in the top row of the atlas (`ATLAS_W` is seven cells: see

@@ -2,7 +2,7 @@
 // while up (separate) and tripping over each other while down (pileup.js), all headless, as main.js tick() runs them.
 import { BoardSim } from '../src/rider/physics.js';
 import { Buddy, separate } from '../src/rider/buddy.js';
-import { PileUp } from '../src/pileup.js';
+import { PileUp, TOUCH_GAP } from '../src/pileup.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 /**
@@ -46,7 +46,7 @@ export function crew({ start = 420, friends = 2, falls = false, getUp = 3, speed
         pile.hazardsFor(i, b.hazards);
         b.step(DT, player, player.crashed ? pileBody(pile, 'player', player) : player);
       });
-      separate(player, buddies.map((b) => b.sim));
+      separate(player, buddies.map((b) => b.sim), undefined, pile.enabled && pile.collide ? TOUCH_GAP : 0); // (as friends.js step)
       for (const h of pile.step(DT, riders)) w.hits.push({ ...h, t: w.time });
       w.time += DT;
       if (each && each(w.time) === false) return;

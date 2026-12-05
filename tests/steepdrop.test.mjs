@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, V_ROLL, rutSpeed, slowSpeed, steepSpeed, trailSpeed } from '../src/rider/physics.js';
-import { Buddy } from '../src/rider/buddy.js';
+import { Buddy, RACE_ROLL, RACE_PACE } from '../src/rider/buddy.js';
 import {
   STEEP_SIGN_LEAD, STEEP_START, SIGN_OFFSET, TRAIL_HALF_WIDTH,
   cabinDistance, groundHeight, nearestTrail, signCollide, signDistance, steepAhead, surfaceHeight, trailBridges, trailCurvature, trailDrops, trailHeight,
@@ -420,4 +420,56 @@ test('some leading friends ride a steep drop without stopping, some stop (a roll
     for (const st of g.stood) st ? stopped++ : rode++;
   }
   assert.ok(stopped >= 3 && rode >= 3, `${stopped} stopped, ${rode} rode on`);
+});
+
+test('racing is all out: a leading friend never stops to think at a steep drop and comes to the lip at RACE_ROLL, nobody falls; friendly, they still stop', () => {
+  // (the owner, 2026-12-05: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.")
+  // RACE_ROLL (19 mph) is the one limit left: over the lip at 10 m/s and more a friend now and then lands off it and goes
+  // down ('landing'), and friends never bail. Race pace in front is RACE_PACE (22 to 25 mph).
+  assert.ok(RACE_ROLL > 2 * V_ROLL && RACE_ROLL < RACE_PACE[0]);
+  let ridden = 0;
+  let friendly = 0;
+  const list = trailSteepDrops(0, 20000);
+  for (const d of list) {
+    for (const race of [true, false]) {
+      const player = new BoardSim([], d.s - 170); // (far enough back for a racing friend to be up to speed)
+      player.obstacles = false;
+      const buddies = [new Buddy(0), new Buddy(1)];
+      for (const b of buddies) {
+        b.place(player);
+        b.mates = buddies.filter((o) => o !== b);
+        b.nextFall = b.yieldIn = Infinity;
+        b.skipOdds = 0; // (friendly: every one stops, so the two modes differ only by the race)
+        if (race) {
+          b.mode = 'race';
+          b.race = 1;
+        }
+      }
+      let pondered = false;
+      const slowest = [Infinity, Infinity];
+      const nt = {};
+      for (let t = 0; t < 24; t += DT) {
+        player.step(DT, { thr: autopilotThrottle(player, cruise(9)(player)), steer: autopilotSteer(player) });
+        buddies.forEach((b, i) => {
+          b.step(DT, player);
+          pondered = pondered || !!b.ponder;
+          const s = nearestTrail(b.sim.x, b.sim.z, nt).s;
+          if (s > d.s - 6 && s < d.s) slowest[i] = Math.min(slowest[i], b.sim.v); // (the run-up to the lip: before it a bend may hold a racing friend back too, raceBend)
+        });
+      }
+      if (!race) {
+        friendly += pondered ? 1 : 0;
+        continue;
+      }
+      assert.equal(pondered, false, `drop at ${d.s}: a racing friend stopped to think`);
+      buddies.forEach((b, i) => {
+        assert.equal(b.sim.crashed, false, `drop at ${d.s}: friend ${i} fell (${b.sim.crashCause})`);
+        if (slowest[i] === Infinity) return; // (not there yet)
+        ridden++;
+        assert.ok(slowest[i] > RACE_ROLL - 0.6, `drop at ${d.s}: friend ${i} slowed to ${slowest[i].toFixed(1)} m/s for it`);
+      });
+    }
+  }
+  assert.ok(ridden >= 20, `${ridden} racing rides over a drop`);
+  assert.ok(friendly >= 0.75 * list.length, `friendly, someone stopped to think at ${friendly} of ${list.length}`);
 });

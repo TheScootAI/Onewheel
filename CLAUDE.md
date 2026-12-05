@@ -246,10 +246,7 @@ tools/
   testsum.mjs  the tests, short
   where.mjs  a trail feature's count, positions
   shot.cjs shotset.cjs  headless screenshots (software GL)
-  soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measure
-  section_check.mjs  check an editor section (--ride)
   ship.mjs merge_branch.mjs wt-setup.sh  ship, merge, worktree
-  build_riders.mjs rider_kit.mjs  rider characters
   docs_diff.mjs  proves a reshuffle lost nothing
 editor/
   README.md  the trail editor (/editor/)
@@ -378,6 +375,7 @@ Details: `docs/features/friends.md`.
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
+Then (2026-12-05): "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.": no stop, no slow places; capped only at a drop's lip and a boulder garden (`raceSlowSpeed`).
 Details: `docs/features/taunt.md`.
 
 ### Look behind

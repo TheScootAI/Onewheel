@@ -8,6 +8,7 @@ import { GUARD_COLORS, GUARD_FALLBACK } from '../boardstyle.js';
 import { keepSlots } from '../riderload.js';
 import { GOOFY, offStyleOf, Rider } from './rider.js';
 import { surfaceHeight } from '../world/land.js';
+import { TOUCH_GAP } from '../pileup.js';
 
 /**
  * A friend held still where `pin` { x, z, yaw } says (the tutorial's first step: Michelle holding the player's hands,
@@ -183,7 +184,8 @@ export class Friends {
     const riding = this._riding; // (no new arrays every step)
     riding.length = 0;
     for (const s of this.slots) if (s.name && !s.pin) riding.push(s.buddy.sim);
-    separate(player, riding); // (a pinned friend stands where it is put)
+    // (a pinned friend stands where it is put; riders collide: the player can reach a friend, pileup.js TOUCH_GAP)
+    separate(player, riding, undefined, pileup && pileup.enabled && pileup.collide ? TOUCH_GAP : 0);
   }
 
   /** Once per frame, after the steps: pose boards and bodies. */

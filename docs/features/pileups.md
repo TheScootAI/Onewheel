@@ -116,22 +116,31 @@ them solid. Off, none of it runs: `PileUp._collide` and `Buddy._noRam` are never
 same (`tests/pileup.test.mjs`).
 
 - **Contact** (`pileup.js` `_collide`, every pair of upright riders, both ways, before the pile-up check): board
-  capsules (`BOARD_HALF`, `RIDER_R`) within `BUMP_GAP` 0.6 m. `separate` still holds centres `RIDER_SPACE` 1.25 m
-  apart (nose to tail that leaves capsules 0.5 m apart), so riders touch only when in line or nearly (under about
-  0.4 m off each other's line); side by side they never do. A wheel `CLEAR_H` above the other's (one in the air):
-  jumped over, nothing.
+  capsules (`BOARD_HALF`, `RIDER_R`) within `BUMP_GAP` 0.6 m. With the switch on, `separate` holds the player off a
+  friend only to `TOUCH_GAP` 0.44 m between capsules (by the boards' nearest points) when the player is the one closing
+  (each one's own speed toward the other, `_collide`'s rule), so the player can touch a friend from behind, at an
+  angle or side by side; a friend closing on the player is held off `RIDER_SPACE` 1.25 m between centres as before
+  (friends never ride into anyone). In a brush run `separate` then moves a friend along the trail, not sideways (as in a
+  boulder garden): pushed sideways by a player coming by, one went into the bushes. Off, `separate` is unchanged. A
+  wheel `CLEAR_H` above the other's (one in the air): jumped over, nothing.
+- **How hard** (`hard`): the closing speed along the line between them plus `SCRAPE` 0.3 of the speed they slide along
+  each other (a side swipe tangles the boards). `pileup.lastBump` keeps the last one.
 - **Bump**: closing at `BUMP_MIN` 0.6 m/s or more along the line between them. The one closing the more "rode in"
   (a rear-ender; head on, the faster): it loses `BUMP_TAKE` 0.65 of the closing speed, the other gains `BUMP_GIVE`
-  0.35, each along its own board's way (signed `v`: riding switch the same). They part closing at nothing, so a
-  contact is one bump, not one a step. From `STUMBLE_V` 1.5 m/s both get the knock's wobble (`wob`, never `swA`:
-  it rocks, never throws), at most `STUMBLE_MAX` 1 (about 4.6 degrees: "Just a little is needed"), none with
-  `sim.consequence` off, as a rail's knock. One just up again (`UP_GRACE` 1.5 s: a respawn puts a rider back on the
-  centre line, once right in front of a friend at 21 mph) is not solid yet.
-- **Hard**: from `CRASH_V` 4.5 m/s (10 mph) the one who rode in goes down: `crash('pileup')`, `sim.pileInto`,
-  `sim.pileBump` true, health as a pile-up (x0.8), never the ambulance alone. The one hit goes down too only from
-  `KNOCK_V` 4.5 m/s (10 mph, the same as `CRASH_V`: both go down), with `sim.pileStruck` (knocked down BY the other: toast "X knocked down by Y" /
-  "Knocked down by X", and no pile-up lines of its own; the one who rode in has those). Why 4.5: passing a friend 5 mph faster is a bump you feel, 10 mph faster straight into
-  them is a fall; a friend's own guard closes at no more than 1 m/s.
+  0.35, each along its own board's way (signed `v`: riding switch the same). From `STUMBLE_V` 0.8 m/s (1.8 mph) both
+  get the knock's wobble (`wob`, never `swA`), `STUMBLE_WOB` 0.65 per m/s, at most `STUMBLE_MAX` 1 (about 4.6 degrees:
+  "Just a little is needed"), none with `sim.consequence` off. A pair that bumped does not bump again for `BUMP_REARM`
+  0.4 s (a side contact's closing is across both boards' way, so the speed trade does not end it: it bumped every step),
+  unless it is a fall. One just up again (`UP_GRACE` 1.5 s, counted only while it touches nobody: a respawn on the line
+  right on someone used up its grace and then fell with them) is not solid yet.
+- **Hard** (the owner, 2026-12-05: "i am running into others and no one is going down now.  maybe tweek it a bit."):
+  from `CRASH_V` 1.55 m/s (3.5 mph) the player who rode in goes down, `crash('pileup')`, `sim.pileInto`, `sim.pileBump`
+  true, and the one hit goes down too from `KNOCK_V` (the same: both go down), with `sim.pileStruck` (knocked down BY the
+  other: toast "X knocked down by Y" / "Knocked down by X", and no pile-up lines of its own). Health as a pile-up (x0.8),
+  never the ambulance alone. When a FRIEND is the one who rode in (into the player or another friend) a fall takes
+  `MATE_CRASH_V` 4.5 m/s (10 mph, what it all took before): the owner asked about riding into others themselves, and the
+  friends' guard (`_noRam`) leaks now and then (two friends side by side, one drifting across; one coming by the player
+  and turning in): at 1.55 that knocked riders down every few minutes.
 - **Friends** (`buddy.js` `_noRam`, only with the switch on): for anyone up from `NORAM_BESIDE` 1 m to `NORAM_LOOK`
   20 m ahead within `NORAM_LANE` 0.55 m of its line (plus `NORAM_PER_V` 0.1 m per m/s it is closing; judged by trail
   offset, where its board is and where it steers, not across its heading, which swings in a bend), a friend free to
@@ -140,8 +149,16 @@ same (`tests/pileup.test.mjs`).
   `NORAM_BRAKE` 3 m/s^2 in the room to 1.4 m and `REACT_T` (0.9 s) of its speed short of them (in line closer than
   that, a fall ahead is too late to see, `_avoid`: friends in a queue piled up twice as often) plus the room they need to stop (at 3 m/s^2, or as hard as
   they are braking now: a player pulling up hard in front of a chasing friend was ridden into at 11 mph before), plus
-  `NORAM_SOFT` 1 m/s tapering to none at that 1.4 m (no creeping into someone stopped). Beside them (under 1 m ahead)
-  no cap: held there, `separate` pushes a friend out over the tread's edge.
+  `NORAM_SOFT` 0.5 m/s (under `BUMP_MIN`; it was 1 under a 10 mph `CRASH_V`) tapering to none at that 1.4 m. Beside them
+  (under 1 m ahead) no cap: held there, `separate` pushes a friend out over the tread's edge.
+- **Making room for the player** (`_makeRoom`, friendly and free only): a player coming up from behind (within
+  `NORAM_BEHIND` 8 m and closing by `NORAM_CLOSING` 0.3 m/s) or level (within `NORAM_LEVEL` 2 m) finds the friend moved
+  out to `NORAM_OUT` 0.95 m from the player's line, on the side its board is actually on (on the target side it cut across
+  the player's nose), within `NORAM_EDGE` and 0.6 m without `roomToPass`, never steering inward while the player is
+  level. Still in their line and the player more than `NORAM_HOLD` 1.2 m back, it holds its speed (not over the player's)
+  rather than brake in front of them (braking there, it was rear-ended). Single file (not free) and the player level
+  beside it anyway, nose to nose or ahead or wholly beside: it drops back to `NORAM_DROP` 1 m/s under the player's speed
+  and lets them by. Passing up the middle at 20 mph past a crew at 5.6 mph: no contact (`tests/pileup.test.mjs`).
 - **Chatter**: a bump fall reuses the pile-up path with `bump` set: a friend who rode in says `pileHit`; never
   `pileHurt` (its lines say the victim was already down) and never `pileLook` (two down). The player who rode in gets
   a friend's `otherFall`. Toasts: "Collision! Into X", "X crashed into Y". No new recordings.
@@ -155,6 +172,18 @@ off; one sample of four friends stop and go had 5 against 0). Nearly every bump 
 into a friend. One friend fall in the 10 m/s ride, cause 'landing' at z 9373, happens with the switch OFF too (from
 starts 380, 400 and 440): a friend pushed out by `separate` while passing, not a collision. Off, a 120 s two-friend
 ride hashes the same as before the change. Tests: `tests/pileup.test.mjs` ("riders collide").
+(That was at a 10 mph `CRASH_V`; the paragraph is kept as measured then.)
+
+**Tuned 2026-12-05** (the owner: "i am running into others and no one is going down now.  maybe tweek it a bit."). At
+4.5 m/s it took riding in about 12 mph faster (closing is about 0.9 of the speed difference nose to tail, less at an
+angle). Measured with two boards set up and driven into each other (a friend at 13 mph, 8 tries each): from behind,
+1.5 mph faster never falls, 2.5 to 3 mph sometimes (a second contact), 4 mph and more 8 of 8; at an angle, 4 mph 5 of 8,
+5 mph 7 of 8; a side swipe 3 mph 4 of 8, 5 mph 8 of 8. At 20 mph much the same. Long rides (700 s from z 420 and 5200,
+stop and go, slow with friends reset behind, steady 9 and 12 m/s, racing at 11 m/s, surges 6/12): no friend rode into
+anyone who was up and no friend fell into or onto another (friend-to-friend: 0 falls, 0 to 2 bumps a ride). Every fall
+was the blind autopilot player riding into a friend: 0 to 1 a ride at steady speeds, 3 surging, 5 racing at 11 m/s from
+z 420 (the autopilot never steers round anyone). Off, unchanged (`tests/pileup.test.mjs` OFF test).
+
 
 ## Not verified
 

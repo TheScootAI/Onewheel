@@ -6,11 +6,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
+import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BOULDER, V_PAST, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
 import { BoardSim, REDWOOD_MAX } from '../src/rider/physics.js';
 import { autopilotSteer, autopilotThrottle, DT as DT_STEP } from './helpers.mjs';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
-import { nearestTrail, onDeck, trailAhead } from '../src/world/land.js';
+import { nearestTrail, onDeck, trailAhead, trailGrandHills, trailLength, trailLongSteeps, trailRutSections } from '../src/world/land.js';
+import { trailBoulders, trailFords, trailSplits } from '../src/world/slowplan.js';
+import { V_BOULDER, V_FORD, V_RUT } from '../src/rider/physics.js';
 import { crew } from './pileup-crew.mjs';
 import { TAUNT_LINES } from '../tools/voices.mjs';
 
@@ -167,7 +169,9 @@ test('a 20 mph player does not catch a racing friend: the gap grows, modestly', 
     const m = chase({ start, mph: 20 });
     for (let i = 0; i < 2; i++) {
       const g = m.gaps[m.gaps.length - 1][i];
-      assert.ok(g > 35 + 4 * i + 20 && g < 35 + 4 * i + 120, `${g.toFixed(0)} m at 60 s (${m.txt})`);
+      // (up to 140 m more: racing is all out through the slow places now, 2026-12-05, so from z 3000 the steep drop at z 3253
+      // is ridden at 19 mph, not rolled at 7 as the autopilot player does: 156 m; it was 120 before)
+      assert.ok(g > 35 + 4 * i + 20 && g < 35 + 4 * i + 140, `${g.toFixed(0)} m at 60 s (${m.txt})`);
     }
     assert.equal(m.bursts, 0, 'nothing to defend');
     assert.equal(m.falls, 0);
@@ -483,5 +487,64 @@ test('the shipped voices.json has every taunt line of every rider, in recording 
       assert.deepEqual(got, TAUNT_LINES[c][e], `${c} ${e}`);
       for (const l of idx[c].lines[e]) assert.ok(l.d > 0.5 && l.d < 4.5 && l.t >= 0, `${c} ${e} duration ${l.d}`);
     }
+  }
+});
+
+test('racing is all out: nobody slows for a ford, a split, ruts, a long steep or a grand hill, a boulder garden only to RACE_BOULDER; nobody falls', () => {
+  // (the owner, 2026-12-05: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.")
+  // A friendly friend takes these at V_FORD, V_SPLIT, V_RUT, V_ROLL / V_HILL (5 to 12 mph). Racing, only a boulder garden keeps
+  // a limit: through one at 9 m/s a friend went down on the boulders again and again (RACE_BOULDER, 13.4 mph).
+  const places = [
+    ['ford', trailFords(0, 31200).slice(0, 3).map((f) => f.s0), Math.max(V_FORD, 7)],
+    ['split', trailSplits(0, 31200).slice(0, 3).map((z) => z.a), 7],
+    ['ruts', trailRutSections(0, 31200).slice(0, 3).map((r) => r.s), Math.max(V_RUT, 7)],
+    ['long steep', trailLongSteeps(0, 31200).slice(0, 2).map((d) => d.s), 7],
+    ['grand hill', trailGrandHills(0, 31200).slice(0, 1).map((d) => d.s), 7],
+    ['boulders', trailBoulders(0, 31200).slice(0, 3).map((z) => z.a), RACE_BOULDER - 0.6],
+  ];
+  assert.ok(RACE_BOULDER > V_BOULDER + 2);
+  for (const [kind, list, floor] of places) {
+    assert.ok(list.length > 0, kind);
+    for (const at of list) {
+      const w = crew({ start: trailAhead(at, -70), falls: false, speed: 11 });
+      for (const b of w.buddies) {
+        b.mode = 'race';
+        b.race = 1;
+      }
+      const slowest = [Infinity, Infinity];
+      const nt = {};
+      w.run(30, () =>
+        w.buddies.forEach((b, i) => {
+          const d = trailLength(at, nearestTrail(b.sim.x, b.sim.z, nt).s);
+          if (d > 0 && d < 30 && b.state !== 'down') slowest[i] = Math.min(slowest[i], b.sim.v);
+        }),
+      );
+      assert.equal(w.falls.friends, 0, `${kind} at ${at.toFixed(0)}: a racing friend fell`);
+      for (const v of slowest) assert.ok(v === Infinity || v > floor, `${kind} at ${at.toFixed(0)}: a racing friend slowed to ${(v / MPH).toFixed(1)} mph`);
+      assert.ok(slowest.some((v) => v < Infinity), `${kind} at ${at.toFixed(0)}: nobody rode it`);
+    }
+  }
+});
+
+test('racing is all out: no creeping past a friend who is down (it rides round them at speed)', () => {
+  // (friendly, a friend who sees them creeps by at V_PAST: tests/pileup.test.mjs. The player stands still well back, so the
+  // race runs on and nobody else is near)
+  for (const start of [3000, 9000]) {
+    const w = crew({ start, falls: false, speed: 0 });
+    for (const f of w.buddies) (f.mode = 'race'), (f.race = 1);
+    w.run(10);
+    const [a, b] = w.buddies;
+    const other = a.gap < b.gap ? a : b;
+    const down = other === a ? b : a;
+    down.sim.reset(trailAhead(nearestTrail(other.sim.x, other.sim.z, {}).s, 40));
+    down.sim.crash('rock', 0);
+    down.down = 20;
+    let slowest = Infinity;
+    w.run(8, () => {
+      if (Math.hypot(down.sim.x - other.sim.x, down.sim.z - other.sim.z) < 6) slowest = Math.min(slowest, other.sim.v);
+    });
+    assert.ok(slowest < Infinity, 'came by');
+    assert.ok(slowest > V_PAST + 2, `racing, ${slowest.toFixed(1)} m/s past a friend who is down`);
+    assert.equal(other.sim.crashed, false, 'and round them');
   }
 });

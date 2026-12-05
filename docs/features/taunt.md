@@ -72,16 +72,26 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
   `RACE_GRIP` 4.6 m/s^2 of sideways pull at most, braked for at `RACE_BRAKE` 2 m/s^2; over a short bridge it comes in to
   the middle (`spanHold`, within 0.3 m) at no more than `V_SPAN` 9.8 m/s (22 mph). Berms: a bermed bend's limit is
   `RACE_BERM` 10% higher per metre of wall.
-- **Nobody is waited for.** No pulling over (`wait`), no easing off for a slow player, no yields, no standing at a steep
-  drop's lip (they roll it at `V_ROLL`, `steepSpeed`).
+- **Nobody is waited for.** No pulling over (`wait`), no easing off for a slow player, no yields, no pit stop at a pump
+  circuit, no standing at a steep drop's lip (`_ponder` is off while `race > 0`, and one already under way is dropped).
 - **Left far behind** (`TOO_FAR`): put `RACE_LOST` 300 m back, still chasing, never handed the front (friendly: put in front).
 - **Toggled back**, a friend way up the trail does what friendly does that far ahead: pulls over and waits. Its target
   falls at `RACE_COOL` 2 m/s^2 at most (`coolV`), so it rolls to a stop, it does not stand on the brake (5.4 m/s^2
   without it). Only more than `RACE_NEAR` in front of the player, never over its own speed nor `trailSpeed`, and cleared
   when the player falls: next to the player every friendly rule has its way at once.
-- **What does not change:** slow places (ford, boulder garden, split, ruts, steep drops and grand hills: `steepSpeed`,
-  `rutSpeed`, `slowSpeed`), single file, decks, brush runs, water, riding round anyone down (`_avoid`), riders solid
-  (`separate`, `RIDER_SPACE`), the pile-up rules (`pileups.md`), the friends' "never bail" switches, the planned falls' timer.
+- **All out (2026-12-05).** The owner: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is
+  all out." Racing, a friend no longer slows for the slow places: no `steepSpeed`, `rutSpeed` or `slowSpeed` (fords,
+  splits, ruts, long steeps, grand hills ridden at race pace: 0 falls in every one of them in z 0 to 31200 at 17 to
+  21 mph), no stop to think at a steep drop, no pit stop, no creeping by someone down at `V_PAST` (it steers round the
+  whole heap by its nearer end at speed, `_avoid`). Two caps stay, because without them friends fell (`raceSlowSpeed`,
+  braked for over `RACE_SEARCH`): a short steep drop's lip at `RACE_ROLL` 8.5 m/s (19 mph; flat out 2 landing falls in
+  52 passes, 2 in 156 at 10 m/s, none at 9), and a boulder garden at `RACE_BOULDER` 6 m/s (13.4 mph; 30 rock falls
+  without, still some at 9 and at 7 one bounced backward). Grand hills and long steeps (kinds `hill`, `long`) are not
+  capped. `tests/taunt.test.mjs`, `tests/steepdrop.test.mjs` ("racing is all out").
+- **What does not change:** single file (brush runs, decks, a boulder garden, `roomToPass`: nobody passes there), the
+  bend laws (`RACE_CORNER`, `raceBend`, `spanHold` at `V_SPAN`), `RACE_AWAY`, water ahead, riding round anyone down
+  (`_avoid`), riders solid (`separate`, `RIDER_SPACE`; with the collide switch `_noRam`), the pile-up rules
+  (`pileups.md`), the friends' "never bail" switches, the planned falls' timer.
   Pushback and the buzz are the board's: `overload` is cleared every step, so they never nosedive; the cap keeps them out
   of nosedive territory.
 - **Pauses** while the player is down (`player.crashed`: they come back to check on you, `return`, as always) and while

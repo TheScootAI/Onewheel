@@ -394,3 +394,11 @@ Tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to make r
   voices.mjs voice_add.mjs voicelib.mjs voices_align_el.mjs voices_cut_gaps.mjs voice_levels.mjs  voices
   pack_ground.py pack_structures.mjs build_props.mjs bake_valley_cards.mjs  asset packs
 ```
+
+More tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to make room for the Taunt entry's "all out" quote):
+
+```
+  soundlevel.cjs cullcheck.cjs gpucost.cjs cpuframe.cjs imgdiff.mjs  measure
+  section_check.mjs  check an editor section (--ride)
+  build_riders.mjs rider_kit.mjs  rider characters
+```
