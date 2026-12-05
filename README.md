@@ -343,7 +343,8 @@ The forest is lived in. Every couple of hundred metres or so there is somebody a
 the meadows and at the edge of the trees (the odd buck), which bolt when you come close; **a bear**,
 rarely, well back from the trail, which stands up for a look, huffs and ambles off; **squirrels**
 that run for a tree and spiral up it; **rabbits** that sometimes dash across in front of you (always
-with time to spare), **foxes**, **wild turkeys**, and a **hawk** circling over the open ground. You
+with time to spare), **foxes**, **wild turkeys**, a **hawk** circling over the open ground, and, once in a long while, **Bigfoot**: a tall shaggy
+shape among the trees, or striding over the trail far ahead, who looks back at you and is gone. You
 cannot hit one: they are never in your line and they are not solid. Lower detail presets have fewer
 of them. Their models, movement and few soft sounds are all made in code.
 

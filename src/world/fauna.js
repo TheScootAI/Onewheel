@@ -70,11 +70,12 @@ const IDLE = {
   rabbit: [['sit', 2, 6, 5], ['nibble', 2, 5, 4], ['hop', 0.5, 1.2, 1.5]],
   fox: [['trot', 3, 7, 5], ['look', 1.2, 3, 3], ['sniff', 1.5, 3, 2]],
   turkey: [['peck', 2, 5, 5], ['walk', 2, 5, 4], ['look', 1, 2.5, 2]],
+  bigfoot: [['stand', 3, 7, 5], ['look', 2, 4, 3], ['amble', 2, 4, 1]],
 };
 // [head down 0..1, speed as a fraction of `walk`, upright 0..1]
 const IDLE_KIND = {
   graze: [1, 0, 0], look: [0, 0, 0], walk: [0, 1, 0], amble: [0.25, 1, 0], sniff: [1, 0, 0], rear: [0, 0, 1],
-  sit: [0, 0, 1], scamper: [0.3, 1, 0], dig: [1, 0, 0], nibble: [1, 0, 0], hop: [0, 1, 0], trot: [0.15, 1, 0], peck: [1, 0.25, 0],
+  stand: [0, 0, 0], sit: [0, 0, 1], scamper: [0.3, 1, 0], dig: [1, 0, 0], nibble: [1, 0, 0], hop: [0, 1, 0], trot: [0.15, 1, 0], peck: [1, 0.25, 0],
 };
 
 const _nt = { s: 0, d: 0 };
@@ -155,16 +156,16 @@ const WHO = {
 };
 
 /** A spot `off` metres to one side of the trail at parameter s, or null if nobody may stand there. */
-function spotBeside(s, off, species, out) {
-  const sp = SPECIES[species];
+function spotBeside(s, off, species, out, minOff) {
+  const sp = speciesOf(species);
   const dx = trailDX(s);
   const inv = 1 / Math.sqrt(1 + dx * dx);
-  return spotAt(trailX(s) + inv * off, s - dx * inv * off, sp, species, out);
+  return spotAt(trailX(s) + inv * off, s - dx * inv * off, sp, species, out, minOff);
 }
-function spotAt(x, z, sp, species, out) {
+function spotAt(x, z, sp, species, out, minOff = sp.minOff) {
   if (blocked(x, z)) return null;
   nearestTrail(x, z, _nt);
-  if (Math.abs(_nt.d) < sp.minOff * 0.9) return null; // (another leg of a switchback, or the inside of a bend)
+  if (Math.abs(_nt.d) < minOff * 0.9) return null; // (another leg of a switchback, or the inside of a bend)
   if (species !== 'hawk') {
     if (slopeAt(x, z) > SLOPE_MAX) return null;
     if (signDistance(x, z) < 1.6) return null;
@@ -270,6 +271,76 @@ function makeFaunaCell(k) {
   return list;
 }
 
+// --- Bigfoot (the owner: "Add bigfoot as an animal") -------------------------------------
+// The rare one: a glimpse, not an encounter. He is NOT in faunaCell / faunaBetween (skillplan.js
+// and the tests read those: every other animal stays where it was, bit for bit). His own blocks
+// of z, his own seeded stream: at most one candidate per BIGFOOT_BLOCK, put somewhere in the
+// block's middle (BIGFOOT_SPAN), so two sightings are always at least (1 - span) of a block apart.
+export const BIGFOOT_BLOCK = 2600; // m of z per block: one Bigfoot at most in each
+export const BIGFOOT_CHANCE = 0.62; // chance a block has one (a spot must then be found)
+export const BIGFOOT_SPAN = 0.5; // he stands in the middle half of his block
+export const BIGFOOT_WAKE = 70; // m: never woken (put in the world) nearer the player than this
+export const BIGFOOT_GONE = 70; // m: he may vanish once this far from the player AND out of view (wildlife.js)
+const BIGFOOT_CROSS = 0.45; // share of sightings where he means to stride over the trail far ahead
+const BIGFOOT_SEED = 108; // (picked from 60 tried: six in the first 31 km of z, three of them crossing, the first crossing at z 1795)
+
+/** His numbers, as SPECIES has the others' (kept apart so loops over SPECIES do not expect him in every ride). */
+export const RARE = {
+  bigfoot: { minOff: 22, maxOff: 40, keep: 9, alert: 62, spook: 26, walk: 1.5, run: 5, stride: [1.9, 3.2], turn: 1.8, safe: 60, radius: 0.45, group: [1, 1], spread: 0, wander: 6, notice: 120, crossOff: [11, 15], clear: 40 },
+};
+const speciesOf = (name) => SPECIES[name] || RARE[name];
+
+const bigBlocks = new Map();
+/**
+ * Bigfoot's spawn for block b (z from b * BIGFOOT_BLOCK), or null: { id, species: 'bigfoot',
+ * x, z, side, yaw, rank, herd, size, seed, cross }. A pure function of the world. Read-only.
+ */
+export const bigfootBlock = (b) => (bigBlocks.has(b) ? bigBlocks.get(b) : baseWorld(() => makeBigfoot(b)));
+function makeBigfoot(b) {
+  let out = null;
+  bigBlocks.set(b, out);
+  if (bigBlocks.size > 64) bigBlocks.delete(bigBlocks.keys().next().value);
+  const rng = makeRng(hash2i(b, 4441, BIGFOOT_SEED));
+  const roll = rng() / BIGFOOT_CHANCE;
+  const zc = (b + (1 - BIGFOOT_SPAN) / 2 + rng() * BIGFOOT_SPAN) * BIGFOOT_BLOCK;
+  const cross = rng() < BIGFOOT_CROSS;
+  const side = rng() < 0.5 ? -1 : 1;
+  if (roll >= 1 || zc < START_CLEAR + 300) return out;
+  const sp = RARE.bigfoot;
+  const spot = { x: 0, z: 0, side: 1 };
+  let best = null;
+  let bestScore = -Infinity;
+  let crossing = cross;
+  for (let i = 0; i < 10; i++) {
+    const zz = zc + (rng() - 0.5) * 60;
+    const sd = i % 2 ? -side : side;
+    // a crossing wants a plain stretch of trail (no other leg of a switchback near), both sides walkable
+    const wantCross = crossing && i < 6 && habitat(zz) !== 'mountain';
+    const off = wantCross ? sp.crossOff[0] + rng() * (sp.crossOff[1] - sp.crossOff[0]) : sp.minOff + rng() * (sp.maxOff - sp.minOff);
+    const at = spotBeside(zz, sd * off, 'bigfoot', spot, wantCross ? sp.crossOff[0] : sp.minOff);
+    if (!at) continue;
+    // half hidden among trees: the more cover about him the better (the bear's score turned round)
+    const score = treeDensity(at.x, at.z) - 0.4 * slopeAt(at.x, at.z) + (wantCross ? 1 : 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = { x: at.x, z: at.z, side: at.side, cross: wantCross };
+    }
+  }
+  if (!best || (!best.cross && treeDensity(best.x, best.z) < 0.25)) return out; // (no cover to stand in: no Bigfoot this block)
+  out = { id: -1 - b, species: 'bigfoot', x: best.x, z: best.z, side: best.side, yaw: rng() * Math.PI * 2, rank: roll, herd: 3, buck: false, size: 0.96 + rng() * 0.08, seed: (rng() * 4294967296) >>> 0, cross: best.cross };
+  bigBlocks.set(b, out);
+  return out;
+}
+
+/** Every Bigfoot with z in [z0, z1) that a preset of this density keeps. */
+export function bigfootBetween(z0, z1, density = 1, out = []) {
+  for (let b = Math.floor(z0 / BIGFOOT_BLOCK); b * BIGFOOT_BLOCK < z1; b++) {
+    const s = bigfootBlock(b);
+    if (s && s.rank < density && s.z >= z0 && s.z < z1) out.push(s);
+  }
+  return out;
+}
+
 /** Every spawn with z in [z0, z1) that a preset of this density keeps. */
 export function faunaBetween(z0, z1, density = 1, out = []) {
   for (let k = Math.floor(z0 / SPAWN_CELL) - 1; k * SPAWN_CELL < z1 + SPAWN_CELL; k++) {
@@ -296,6 +367,45 @@ export class Fauna {
     this.extra = []; // animals put down by hand (debug hook, tests)
     this.events = []; // what happened this step that can be heard: { type, species, x, z }
     this.time = 0;
+    this.bigfoot = new Map(); // Bigfoot awake now, by id (his own blocks: bigfootBlock)
+    this.gone = new Set(); // ids of Bigfoots who have vanished this ride: they do not come back
+  }
+
+  /** Wake or sleep Bigfoot near the player. Never woken within BIGFOOT_WAKE of the player (no popping in). */
+  _bigfoots(me) {
+    const b0 = Math.floor((me.z - this.range) / BIGFOOT_BLOCK);
+    const b1 = Math.floor((me.z + this.range) / BIGFOOT_BLOCK);
+    for (const [id, a] of this.bigfoot) {
+      if (Math.abs(a.homeZ - me.z) <= this.range + 40 && a.rank < this.density) continue;
+      this.bigfoot.delete(id);
+      if (a.state !== 'idle') this.gone.add(id); // (seen, and off into the woods: a glimpse is all you get)
+    }
+    for (let b = b0; b <= b1; b++) {
+      const s = bigfootBlock(b);
+      if (!s || s.rank >= this.density || this.gone.has(s.id) || this.bigfoot.has(s.id)) continue;
+      if (Math.abs(s.z - me.z) > this.range) continue;
+      if (sectionCurved(s.z, 30) || sectionSolid(s.x, s.z, 3)) continue;
+      if (Math.hypot(s.x - me.x, s.z - me.z) < BIGFOOT_WAKE) {
+        this.gone.add(s.id); // (the ride started beside him: he is not put down in view)
+        continue;
+      }
+      const a = this._make(s, { alarm: -1 });
+      a.cross = !!s.cross;
+      a.rank = s.rank;
+      this.bigfoot.set(s.id, a);
+    }
+    for (const a of this.bigfoot.values()) this.active.push(a);
+  }
+
+  /**
+   * Bigfoot is out of sight (wildlife.js says so: not in the view) and far from the player: he is gone,
+   * for the rest of this ride. Returns true if he went. A Bigfoot put down by hand stays.
+   */
+  vanish(a) {
+    if (a.species !== 'bigfoot' || !a.away || a.dr < BIGFOOT_GONE || !this.bigfoot.has(a.id)) return false;
+    this.bigfoot.delete(a.id);
+    this.gone.add(a.id);
+    return true;
   }
 
   _wake(k) {
@@ -312,7 +422,7 @@ export class Fauna {
   }
 
   _make(s, herd) {
-    const sp = SPECIES[s.species];
+    const sp = speciesOf(s.species);
     const rng = makeRng(s.seed);
     const a = {
       id: s.id, species: s.species, sp, buck: !!s.buck, size: s.size, side: s.side || 1, herd, rng,
@@ -370,6 +480,7 @@ export class Fauna {
     const k0 = Math.floor((me.z - this.range) / SPAWN_CELL);
     const k1 = Math.floor((me.z + this.range) / SPAWN_CELL);
     for (let k = k0; k <= k1; k++) for (const a of this.cells.get(0, k)) this.active.push(a);
+    this._bigfoots(me);
     for (const a of this.extra) this.active.push(a);
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
@@ -379,6 +490,7 @@ export class Fauna {
       a.age += dt;
       a.t += dt;
       if (a.mode === 'air') this._hawk(a, dt);
+      else if (a.species === 'bigfoot') this._bigfoot(a, dt);
       else this._animal(a, dt);
     }
   }
@@ -562,6 +674,96 @@ export class Fauna {
     a.up = damp(a.up, up, a.species === 'bear' ? 2.2 : 7, dt);
     a.look = damp(a.look, look, 5, dt);
     a.flag = damp(a.flag, flag, 8, dt);
+  }
+
+  /**
+   * Bigfoot: stands among the trees, sways, looks about. When the player comes into sight he
+   * holds still for a look back at them, then walks off into the woods (lopes if they ride right
+   * at him), glancing back once over his shoulder; never toward a rider, never onto the tread.
+   * One who means to cross strides over the trail far ahead, only while every rider is far enough
+   * away that he is over and gone before anyone gets there (_bigfootMayCross).
+   */
+  _bigfoot(a, dt) {
+    const sp = a.sp;
+    const pinned = a.pin;
+    const toRider = Math.atan2(-a.rx, -a.rz);
+    let wantV = 0;
+    let wantYaw = a.yaw;
+    let look = 0;
+    let turn = sp.turn;
+    if (a.state === 'idle') {
+      const kind = IDLE_KIND[a.sub] || IDLE_KIND.look;
+      wantV = kind[1] * sp.walk * 0.6;
+      wantYaw = a.wantYaw;
+      look = a.sub === 'look' ? 0.9 * Math.sin(a.t * 0.9 + a.id) : 0.25 * Math.sin(a.age * 0.4 + a.id);
+      if (!pinned) {
+        if (a.cross && a.dr < sp.notice && this._bigfootMayCross(a)) this._set(a, 'cross');
+        else if (a.dr < sp.alert) {
+          this._set(a, 'alert');
+          a.dur = 1.2 + a.rng() * 1.4;
+        } else if (a.t >= a.dur) this._idle(a);
+      }
+    } else if (a.state === 'alert') {
+      // stock still, a long look at the rider
+      look = clamp(wrapAngle(toRider - a.yaw), -1.2, 1.2);
+      if (!pinned && (a.t > a.dur || a.dr < sp.spook)) this._set(a, 'flee');
+    } else if (a.state === 'cross') {
+      // over the tread, side-on to the rider, and on into the trees on the far side
+      nearestTrail(a.x, a.z, _nt);
+      const tdx = trailDX(_nt.s);
+      const inv = 1 / Math.sqrt(1 + tdx * tdx);
+      const fwd = a.crossFwd;
+      wantYaw = Math.atan2(-a.crossSide * inv + tdx * inv * fwd * 0.2, a.crossSide * tdx * inv + inv * fwd * 0.2);
+      wantV = sp.run;
+      turn = 3;
+      look = clamp(wrapAngle(toRider - a.yaw), -1.1, 1.1) * (a.t > 1.2 && a.t < 2.6 ? 1 : 0); // (the look over his shoulder, mid-stride)
+      const sd = _nt.d < 0 ? -1 : 1;
+      if (!pinned && ((sd === -a.crossSide && Math.abs(_nt.d) > sp.keep + 3) || a.t > 14)) this._set(a, 'flee');
+    } else if (a.state === 'flee') {
+      // away from the rider and away from the trail, at a walk (a lope if they come right at him)
+      nearestTrail(a.x, a.z, _nt);
+      const tdx = trailDX(_nt.s);
+      const inv = 1 / Math.sqrt(1 + tdx * tdx);
+      const sd = _nt.d < 0 ? -1 : 1;
+      const near = clamp(1.4 - a.dr / 40, 0.25, 1);
+      wantYaw = Math.atan2(a.rx * near + sd * inv * 1.1, a.rz * near - sd * tdx * inv * 1.1);
+      wantV = a.dr < sp.spook ? sp.run : sp.walk;
+      look = a.t > 1.5 && a.t < 3.2 ? clamp(wrapAngle(toRider - a.yaw), -1.3, 1.3) : 0;
+      a.away = a.dr > sp.safe && a.t > 3; // far enough: he may vanish as soon as nobody is looking
+    }
+    this._go(a, wantYaw, wantV, dt, turn);
+    a.look = damp(a.look, look, 3, dt);
+    a.head = 0;
+    a.up = 0;
+    a.flag = 0;
+  }
+
+  /** May Bigfoot stride over the trail now? Only with every rider far off, or not coming, and the far side open. */
+  _bigfootMayCross(a) {
+    const sp = a.sp;
+    nearestTrail(a.x, a.z, _nt);
+    const d = _nt.d;
+    if (Math.abs(d) > sp.crossOff[1] + 3) return false;
+    const need = (Math.abs(d) + sp.keep) / sp.run + 1.5; // seconds until he is well clear on the far side
+    for (const r of this.riders || []) {
+      const gap = Math.hypot(a.x - r.x, a.z - r.z);
+      const closing = ((r.vx || 0) * (a.x - r.x) + (r.vz || 0) * (a.z - r.z)) / (gap || 1e-6);
+      if (gap < sp.clear || (closing > 0.3 && gap / closing < need + 3)) return false;
+    }
+    const s = _nt.s;
+    const tdx = trailDX(s);
+    const inv = 1 / Math.sqrt(1 + tdx * tdx);
+    const side = d < 0 ? -1 : 1;
+    const fwd = a.rx * tdx * inv + a.rz * inv >= 0 ? 1 : -1; // (along the trail away from the player)
+    for (const far of [4, 9, 14, 19]) {
+      const px = trailX(s) - side * inv * far;
+      const pz = s + side * tdx * inv * far;
+      if (noGo(px, pz) || blocked(px, pz)) return false;
+      if (Math.abs(nearestTrail(px, pz, _blk).d) < Math.min(far, sp.keep) * 0.7) return false; // (another leg of the trail just over there)
+    }
+    a.crossSide = side;
+    a.crossFwd = fwd;
+    return true;
   }
 
   /** Frightened: bolt (and take the group along). `first`: this one saw the rider itself and says so. */

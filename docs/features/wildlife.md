@@ -2,7 +2,7 @@
 
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
-Deer, bears, squirrels, rabbits, foxes, turkeys and a hawk, seeded per 40 m of trail, reacting to the player; never solid, nothing downloaded.
+Deer, bears, squirrels, rabbits, foxes, turkeys, a hawk and, rarely, Bigfoot, seeded per 40 m of trail, reacting to the player; never solid, nothing downloaded.
 Code: `world/fauna.js` (logic), `world/critters.js` (models), `world/wildlife.js` (drawing); `tests/fauna.test.mjs`.
 
 **Wildlife** (the owner: "Add some animals. Deer, a bear, squirrels, etc."; `world/fauna.js`
@@ -93,6 +93,45 @@ decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws;
   while riding. `tools/soundlevel.cjs` plays each over the mix at 7 m/s: none lifts it by more
   than 1 dB. Nobody has heard them.
 - Ride up to the world's own animals with the default friends (`playtest`, "Wildlife") and log distances from the camera before believing a radius. Lessons from building it (history): `docs/lessons.md`, "Wildlife".
+
+## Bigfoot
+
+The owner (2026-12-05): "Add bigfoot as an animal". The rare one: a glimpse, not an encounter.
+Code: `world/fauna.js` "Bigfoot" (`bigfootBlock`, `bigfootBetween`, `RARE.bigfoot`, `Fauna._bigfoot`,
+`vanish`), `world/critters.js` (`LAZY.bigfoot`, `buildCritter`), `world/wildlife.js` (`_lazy`); `tests/bigfoot.test.mjs`.
+- **Where.** NOT in `faunaCell` / `faunaBetween`: `skillplan.js` reads those to keep skills features off animals, and
+  the tests meet every `SPECIES` on every ride, so he has his own blocks of z (`BIGFOOT_BLOCK` 2600 m), his own seeded
+  stream (`BIGFOOT_SEED` 108, picked from 60 tried) and his own numbers (`RARE`). Every other animal is where it was,
+  bit for bit (`tests/bigfoot.test.mjs` hashes `faunaBetween(0, 31200)`: 373 animals). A block has one with chance
+  `BIGFOOT_CHANCE` 0.62, somewhere in its middle half (`BIGFOOT_SPAN` 0.5), so two are at least 1300 m of z apart.
+  On this seed: six in z 0 to 31200 (43.4 km of trail, one every 7 km), at z 1795, 3306, 9723, 16249, 19584,
+  30482; three of them (1795, 3306, 16249) mean to cross. Medium keeps six, Low five (`rank` as the others).
+  He stands among trees (`treeDensity` >= 0.25 where he is, the most cover of ten tries: the bear's score turned
+  round), 22 to 40 m off the centre line, or 11 to 15 m off where he means to cross (never on a mountain's
+  switchbacks); `blocked` as everyone else.
+- **Out of sight in, out of sight out.** He is woken only while 70 m or more from the player (`BIGFOOT_WAKE`;
+  a ride that starts beside him never has him). Once he has walked off past `safe` 60 m he is `away`, and
+  `wildlife.js` lets him `vanish` the first frame he is outside the view frustum and over `BIGFOOT_GONE` 70 m
+  from the player; gone, he does not come back that ride (`Fauna.gone`), even riding back past his spot.
+  Seen and then left behind out of range: gone too. Put down by hand (`__tf.wildlife.spawn('bigfoot', ...)`) he stays.
+- **Behaviour** (`Fauna._bigfoot`, its own branch: the others' code is untouched): `idle` (`stand` swaying,
+  `look` about, a slow `amble`), `alert` inside 62 m (a long look at the player, 1.2 to 2.6 s), then `flee`:
+  walks (1.5 m/s) away from the rider and the trail, glancing back over his shoulder, a lope (5 m/s) only if
+  the player comes within 26 m. One who means to `cross` does so when the player is within 120 m and EVERY rider
+  is 40 m off or more and cannot arrive before he is well clear plus 3 s (`_bigfootMayCross`), the far side
+  open; then strides over at 5 m/s, look over his shoulder mid-stride, and walks off on the far side. Too fast a
+  rider: he just slips away. Never a step toward the tread except crossing (`keep` 9 m), never toward a rider
+  inside 35 m. Not a collider; no sound (no recorded line fits; no new voices were made).
+  Measured (rides over z 0 to 31000 at 4 to 15 m/s with a friend 7 m ahead): never nearer a rider than 15 m (a
+  crosser who had no time, at 15 m/s), 22 m otherwise; on the tread never within 70 m of one (the test holds 50).
+- **Model** (`critters.js`): 2.3 m tall, 12 bones, about 1,640 triangles (lofted tubes and 52 four-sided
+  tufts of shag that break up the outline), dark brown, a pointed crown, a heavy brow over a lighter face with
+  friendly pale eyes, long arms with hands by the knees, big flat feet. A rolling biped stride (knee kept bent,
+  arms swinging wide and late, the body rolling over each step); breathing and a slow sway standing; head and
+  chest turn with `look`. The art styles come from `Kit` like every animal (Pixar's big head, Storybook's
+  plump paint, Low-poly's facets). Built only when one is awake (`LAZY`, `buildCritter`), dropped 20 s after
+  the last (`LAZY_KEEP`); the shared material, so no new shader; `CAP` 2.
+- **No HUD toast**: toasts are used only for a new top speed, not for sightings.
 
 ## Rules that must not break (moved from CLAUDE.md)
 

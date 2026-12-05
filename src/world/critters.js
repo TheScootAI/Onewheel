@@ -927,28 +927,188 @@ const SPECIES = {};
   };
 }
 
-/** Per species: { geometry, pose: Pose, height, scale, blob: [half width, half length] | null, apply(a, time) }. */
-export function buildCritters() {
-  const out = {};
-  for (const [name, d] of Object.entries(SPECIES)) {
-    if (d.kit.bones.length > MAX_BONES) throw new Error(name + ': too many bones');
-    const pose = new Pose(d.kit);
-    out[name] = {
-      name,
-      geometry: d.kit.build(),
-      pose,
-      bones: d.kit.bones.length,
-      height: d.height,
-      tall: d.tall || d.height,
-      scale: d.scale || 1,
-      blob: d.blob,
-      /** Pose animal `a` (a fauna.js record) at game time `time` and write its skinning matrices. */
-      apply(a, time, array, at) {
-        pose.reset();
-        d.pose(pose, a, time);
-        pose.write(array, at);
+// --- Bigfoot -------------------------------------------------------------------------
+// (the owner: "Add bigfoot as an animal") The rare one, seen a few times in 40 km: a tall,
+// long-armed, shaggy dark-brown figure, broad in the shoulder, a heavy brow and a pointed crown,
+// a lighter leathery face with a friendly look, striding on two legs with a long arm swing.
+// Built only when one is about to be seen (LAZY: wildlife.js asks for it, and drops it after).
+const LAZY = {
+  bigfoot() {
+    const COAT = 0x4e3b2b;
+    const BACK = 0x3f2f23;
+    const TIP = 0x6e5641; // (grizzled ends of the shag: what breaks up the outline)
+    const DARK = 0x2c2119;
+    const FACE = 0x8f7a66;
+    const SKIN = 0x4f4037; // palms and soles
+    const EYE = 0xf2ead8;
+    const k = new Kit([
+      ['root', null, 0, 0.98, 0],
+      ['chest', 'root', 0, 1.24, 0.0],
+      ['neck', 'chest', 0, 1.82, 0.08],
+      ['head', 'neck', 0, 1.92, 0.12],
+      ['al1', 'chest', 0.4, 1.74, 0.03], ['al2', 'al1', 0.49, 1.28, 0.06],
+      ['ar1', 'chest', -0.4, 1.74, 0.03], ['ar2', 'ar1', -0.49, 1.28, 0.06],
+      ['ll1', 'root', 0.17, 0.94, 0.0], ['ll2', 'll1', 0.18, 0.5, 0.04],
+      ['lr1', 'root', -0.17, 0.94, 0.0], ['lr2', 'lr1', -0.18, 0.5, 0.04],
+    ]);
+    // a tuft of shag: a short cone from (x, y, z) along (dx, dy, dz)
+    const tuft = (x, y, z, dx, dy, dz, r, bone, color = TIP) =>
+      k.tube([s(x, y, z, r, r, bone, color), s(x + dx, y + dy, z + dz, r * 0.2, r * 0.2, bone, color)], { sides: 4, cap: 0.3 });
+    // the trunk: a barrel, broadest at the shoulders, hunched over at the top
+    k.tube(
+      [
+        s(0, 0.84, -0.02, 0.2, 0.17, 'root', DARK),
+        s(0, 0.98, -0.04, 0.29, 0.23, 'root', COAT),
+        s(0, 1.2, -0.02, 0.33, 0.27, ['root', 'chest', 0.5], COAT),
+        s(0, 1.44, 0.0, 0.38, 0.29, 'chest', BACK),
+        s(0, 1.64, -0.03, 0.45, 0.29, 'chest', COAT),
+        s(0, 1.78, -0.01, 0.4, 0.26, 'chest', COAT),
+        s(0, 1.87, 0.05, 0.2, 0.18, ['chest', 'neck', 0.5], COAT),
+      ],
+      { sides: 10 },
+    );
+    // the head: sat low on the shoulders, a pointed crown, a heavy brow over a lighter face
+    k.tube(
+      [
+        s(0, 1.84, 0.1, 0.17, 0.17, 'head', COAT),
+        s(0, 1.95, 0.12, 0.19, 0.19, 'head', COAT),
+        s(0, 2.06, 0.1, 0.18, 0.18, 'head', COAT),
+        s(0, 2.17, 0.05, 0.13, 0.14, 'head', BACK),
+        s(0, 2.27, -0.01, 0.05, 0.06, 'head', BACK),
+      ],
+      { sides: 9 },
+    );
+    k.tube(
+      [
+        s(0, 1.97, 0.2, 0.14, 0.12, 'head', FACE),
+        s(0, 1.95, 0.27, 0.12, 0.09, 'head', FACE),
+        s(0, 1.92, 0.31, 0.09, 0.06, 'head', FACE),
+      ],
+      { sides: 8, side: [1, 0, 0] },
+    );
+    k.tube([s(0, 1.985, 0.315, 0.042, 0.035, 'head', DARK), s(0, 1.975, 0.35, 0.036, 0.028, 'head', DARK)], { sides: 6, cap: 1 }); // nose
+    k.tube(
+      [
+        s(-0.16, 2.06, 0.2, 0.04, 0.045, 'head', BACK),
+        s(-0.06, 2.08, 0.29, 0.05, 0.05, 'head', DARK),
+        s(0.06, 2.08, 0.29, 0.05, 0.05, 'head', DARK),
+        s(0.16, 2.06, 0.2, 0.04, 0.045, 'head', BACK),
+      ],
+      { sides: 6, side: [0, 0, 1] },
+    ); // the brow
+    k.pair((sx) => [[s(sx * 0.068, 2.03, 0.285, 0.03, 0.026, 'head', EYE), s(sx * 0.068, 2.03, 0.305, 0.02, 0.018, 'head', DARK)], { sides: 6, cap: 1 }]);
+    // cheek whiskers and a shaggy ruff round the face
+    for (const sx of [1, -1]) {
+      tuft(sx * 0.15, 1.95, 0.17, sx * 0.08, -0.1, 0.0, 0.05, 'head', COAT);
+      tuft(sx * 0.13, 1.88, 0.15, sx * 0.05, -0.13, 0.02, 0.05, 'head', COAT);
+    }
+    // long arms, hands down by the knees, shaggy on the forearm
+    k.pair((sx, n) => [
+      [
+        s(sx * 0.37, 1.76, 0.02, 0.16, 0.17, 'chest', COAT),
+        s(sx * 0.44, 1.52, 0.04, 0.13, 0.13, `a${n}1`, COAT),
+        s(sx * 0.49, 1.28, 0.06, 0.11, 0.11, [`a${n}1`, `a${n}2`, 0.5], COAT),
+        s(sx * 0.52, 1.04, 0.08, 0.115, 0.105, `a${n}2`, COAT),
+        s(sx * 0.53, 0.84, 0.1, 0.085, 0.08, `a${n}2`, COAT),
+        s(sx * 0.53, 0.72, 0.11, 0.08, 0.055, `a${n}2`, SKIN),
+        s(sx * 0.525, 0.6, 0.11, 0.06, 0.04, `a${n}2`, SKIN),
+      ],
+      { sides: 7 },
+    ]);
+    // thick legs, big flat feet
+    k.pair((sx, n) => [
+      [
+        s(sx * 0.16, 0.98, 0.0, 0.17, 0.18, 'root', COAT),
+        s(sx * 0.18, 0.76, 0.02, 0.15, 0.16, `l${n}1`, COAT),
+        s(sx * 0.18, 0.5, 0.04, 0.12, 0.13, [`l${n}1`, `l${n}2`, 0.5], BACK),
+        s(sx * 0.18, 0.3, 0.01, 0.12, 0.125, `l${n}2`, COAT),
+        s(sx * 0.18, 0.12, -0.02, 0.085, 0.085, `l${n}2`, BACK),
+      ],
+      { sides: 7 },
+    ]);
+    k.pair((sx, n) => [[s(sx * 0.18, 0.045, -0.11, 0.08, 0.045, `l${n}2`, SKIN), s(sx * 0.185, 0.045, 0.08, 0.095, 0.045, `l${n}2`, SKIN), s(sx * 0.19, 0.04, 0.22, 0.085, 0.04, `l${n}2`, DARK)], { sides: 6, cap: 0.4 }]);
+    // the shag: tufts hanging off the shoulders, the back, the flanks, the arms and the legs
+    for (const sx of [1, -1]) {
+      const n = sx > 0 ? 'l' : 'r';
+      for (const [y, out] of [[1.8, 0.4], [1.62, 0.46], [1.42, 0.4], [1.2, 0.35]]) {
+        tuft(sx * out, y, -0.08, sx * 0.07, -0.16, -0.05, 0.07, 'chest');
+        tuft(sx * out * 0.55, y + 0.02, -0.24, sx * 0.03, -0.17, -0.07, 0.08, 'chest', y > 1.5 ? TIP : COAT);
+      }
+      tuft(sx * 0.2, 1.02, -0.18, sx * 0.04, -0.18, -0.05, 0.08, 'root', COAT);
+      for (const [y, x, b] of [[1.6, 0.47, `a${n}1`], [1.4, 0.5, `a${n}1`], [1.12, 0.56, `a${n}2`], [0.98, 0.58, `a${n}2`], [0.86, 0.57, `a${n}2`]]) {
+        tuft(sx * x, y, -0.02, sx * 0.07, -0.14, -0.06, 0.06, b);
+      }
+      for (const [y, b] of [[0.82, `l${n}1`], [0.64, `l${n}1`], [0.36, `l${n}2`], [0.22, `l${n}2`]]) {
+        tuft(sx * 0.3, y, -0.02, sx * 0.06, -0.14, -0.04, 0.06, b);
+        tuft(sx * 0.18, y, -0.13, 0, -0.14, -0.06, 0.06, b, COAT);
+      }
+    }
+    for (const y of [1.7, 1.45, 1.2]) tuft(0, y, -0.28, 0, -0.18, -0.06, 0.09, 'chest', y > 1.5 ? TIP : COAT);
+    tuft(0, 2.25, -0.02, 0, 0.06, -0.08, 0.045, 'head', BACK); // the crown's tip
+    return {
+      kit: k,
+      height: 2.3,
+      scale: 1.02,
+      blob: [0.4, 0.4],
+      pose(P, a, time) {
+        // a long, rolling stride: the knee kept bent, the arms swinging wide and late
+        const sp = a.sp;
+        const moving = sat(a.v / (sp.walk * 0.5));
+        const g = a.gallop;
+        const ph = a.phase * TAU;
+        const amp = moving * (0.42 + 0.22 * g);
+        const sw = Math.sin(ph);
+        P.r('ll1', -amp * sw - 0.08 * moving);
+        P.r('lr1', amp * sw - 0.08 * moving);
+        P.r('ll2', moving * (0.25 + 0.55 * Math.max(0, Math.cos(ph))));
+        P.r('lr2', moving * (0.25 + 0.55 * Math.max(0, -Math.cos(ph))));
+        P.r('al1', amp * 0.9 * Math.sin(ph - 0.3), 0, 0.08);
+        P.r('ar1', -amp * 0.9 * Math.sin(ph - 0.3), 0, -0.08);
+        P.r('al2', -0.15 - 0.25 * moving * Math.max(0, -Math.sin(ph - 0.3)));
+        P.r('ar2', -0.15 - 0.25 * moving * Math.max(0, Math.sin(ph - 0.3)));
+        // leaning into it, the body rolling over each stride; a slow sway and breathing standing still
+        const still = 1 - moving;
+        P.r('root', 0.1 * moving + 0.08 * g, 0.12 * amp * sw, 0.05 * amp * Math.cos(ph) + 0.025 * still * Math.sin(time * 0.6 + a.id));
+        P.r('chest', 0.06 + 0.02 * still * Math.sin(time * 1.3 + a.id), -0.18 * amp * sw);
+        P.offset.y += -0.03 * moving + 0.035 * amp * Math.cos(ph * 2) - 0.04 * moving;
+        // the head: looks about, and back over the shoulder at you (the body turns with it a little)
+        P.r('chest', 0, a.look * 0.35);
+        P.r('neck', -0.08, a.look * 0.35);
+        P.r('head', 0.04, a.look * 0.3);
       },
     };
-  }
+  },
+};
+
+function finish(name, d) {
+  if (d.kit.bones.length > MAX_BONES) throw new Error(name + ': too many bones');
+  const pose = new Pose(d.kit);
+  return {
+    name,
+    geometry: d.kit.build(),
+    pose,
+    bones: d.kit.bones.length,
+    height: d.height,
+    tall: d.tall || d.height,
+    scale: d.scale || 1,
+    blob: d.blob,
+    /** Pose animal `a` (a fauna.js record) at game time `time` and write its skinning matrices. */
+    apply(a, time, array, at) {
+      pose.reset();
+      d.pose(pose, a, time);
+      pose.write(array, at);
+    },
+  };
+}
+
+/** Per species: { geometry, pose: Pose, height, scale, blob: [half width, half length] | null, apply(a, time) }. Not the LAZY ones. */
+export function buildCritters() {
+  const out = {};
+  for (const [name, d] of Object.entries(SPECIES)) out[name] = finish(name, d);
   return out;
 }
+
+/** The species that are built only when one is about to be seen (Bigfoot). */
+export const LAZY_CRITTERS = Object.keys(LAZY);
+/** Build one LAZY species' model (the same shape as buildCritters' entries). */
+export const buildCritter = (name) => finish(name, LAZY[name]());

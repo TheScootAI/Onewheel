@@ -371,6 +371,11 @@ Details: `docs/features/pileups.md`.
 (the owner: "Add some animals. Deer, a bear, squirrels, etc.") `world/fauna.js` (logic), `world/critters.js`, `world/wildlife.js`; `tests/fauna.test.mjs`.
 Details: `docs/features/wildlife.md`.
 
+### Bigfoot
+(the owner: "Add bigfoot as an animal") Rare: a glimpse in the trees, or crossing far ahead. `fauna.js`, `critters.js`; `tests/bigfoot.test.mjs`.
+Must not break: not in `faunaBetween`; never appears, vanishes or crosses near a rider.
+Details: `docs/features/wildlife.md`.
+
 ### Pop-in
 (the owner: "there is too much pop in, especially from shadows. Thoughts on how to fix that? Maybe a little less foilage/flowers and trees?") `forest.js`, `trees.js`, `env.js` `shadowPlan`; `tests/shadowcast.test.mjs`.
 Details: `docs/features/pop-in.md`.
@@ -512,7 +517,4 @@ Details: `docs/features/tutorial.md`.
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `docs/features/rider-loading.md`, `docs/gotchas.md`.
 - **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.
-- **Never put a time limit on a download** (`docs/gotchas.md`).
-- three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
-- More: `docs/gotchas.md`, `tools/cullcheck.cjs`.
-- Title picks bind by data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
+- More: `docs/gotchas.md` (downloads, r187 shadows / timer, title picks), `tools/cullcheck.cjs`.

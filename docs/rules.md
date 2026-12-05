@@ -402,3 +402,12 @@ More tool lines moved from the CLAUDE.md Layout tree (2026-12-05, verbatim, to m
   section_check.mjs  check an editor section (--ride)
   build_riders.mjs rider_kit.mjs  rider characters
 ```
+
+Gotcha lines moved from CLAUDE.md (2026-12-05, verbatim, to make room for the Bigfoot entry; their detail is in `docs/gotchas.md`):
+
+```
+- **Never put a time limit on a download** (`docs/gotchas.md`).
+- three r187: use `PCFShadowMap` (not `PCFSoftShadowMap`) and `THREE.Timer` (not `Clock`).
+- More: `docs/gotchas.md`, `tools/cullcheck.cjs`.
+- Title picks bind by data attribute only (`button[data-q]`, ...): `docs/gotchas.md`.
+```

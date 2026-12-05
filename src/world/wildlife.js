@@ -11,14 +11,15 @@
 
 import * as THREE from 'three';
 import { Fauna } from './fauna.js';
-import { buildCritters, MAX_BONES } from './critters.js';
+import { buildCritters, buildCritter, LAZY_CRITTERS, MAX_BONES } from './critters.js';
 import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
 import { TIME } from '../timeofday.js';
 import { painted } from '../storybook/paint.js';
 import { KIT } from '../styles.js';
 
 const MAX_SLOTS = 48; // animals on screen at once, all species together
-const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6 };
+const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6, bigfoot: 2 };
+const LAZY_KEEP = 20; // s: a LAZY species' mesh (Bigfoot) is dropped this long after the last one was awake
 const TILT = 0.75; // how much of the ground's slope a standing animal leans with
 const SHADE_GLOW = 0.16 * TIME.shadeGlow; // of its own colour, unlit (more at sunset: timeofday.js)
 const BLOB_RANGE = 70; // m: beyond this the soft shadow is not worth its pixels
@@ -107,24 +108,11 @@ export class Wildlife {
     if (KIT === 'storybook') painted(this.material, { edge: 0.45, dab: 0.1, dabScale: 6 }); // (the storybook style: painted, src/storybook/paint.js)
     this.depthMaterial = skinned(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), bones, true);
 
+    this.shadows = q.shadows !== false;
     this.models = buildCritters();
     this.meshes = {};
-    for (const [name, model] of Object.entries(this.models)) {
-      const cap = CAP[name] || 4;
-      const mesh = new THREE.InstancedMesh(model.geometry, this.material, cap);
-      mesh.name = 'wildlife-' + name;
-      mesh.count = 0;
-      mesh.frustumCulled = false; // (count is managed here: only what the camera can see is in the buffer)
-      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
-      mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
-      model.geometry.setAttribute('aSlot', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage));
-      mesh.castShadow = q.shadows !== false;
-      mesh.receiveShadow = true;
-      mesh.customDepthMaterial = this.depthMaterial;
-      this.group.add(mesh);
-      this.meshes[name] = mesh;
-    }
+    for (const [name, model] of Object.entries(this.models)) this._mesh(name, model);
+    this.lazyUntil = {}; // LAZY species (Bigfoot): built when one wakes, dropped LAZY_KEEP s after the last ("Stream, use, drop")
 
     // the soft patch of shade under each animal: it is what sits them on the ground, far more
     // than a cast shadow a few pixels long (and it is there beyond the shadow map too)
@@ -138,6 +126,44 @@ export class Wildlife {
     this.group.add(this.blobs);
   }
 
+  _mesh(name, model) {
+    const cap = CAP[name] || 4;
+    const mesh = new THREE.InstancedMesh(model.geometry, this.material, cap);
+    mesh.name = 'wildlife-' + name;
+    mesh.count = 0;
+    mesh.frustumCulled = false; // (count is managed here: only what the camera can see is in the buffer)
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    model.geometry.setAttribute('aSlot', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage));
+    mesh.castShadow = this.shadows;
+    mesh.receiveShadow = true;
+    mesh.customDepthMaterial = this.depthMaterial;
+    this.group.add(mesh);
+    this.meshes[name] = mesh;
+    return mesh;
+  }
+
+  /**
+   * A LAZY species (Bigfoot) is built when one is awake (woken 70 m and more away, out of sight: a
+   * few hundred triangles, the shared material, no new shader) and dropped LAZY_KEEP s after the last one.
+   */
+  _lazy(active) {
+    for (const name of LAZY_CRITTERS) {
+      if (active.some((a) => a.species === name)) {
+        this.lazyUntil[name] = this.time + LAZY_KEEP;
+        if (!this.models[name]) this._mesh(name, (this.models[name] = buildCritter(name)));
+      } else if (this.models[name] && !(this.time < this.lazyUntil[name])) {
+        const mesh = this.meshes[name];
+        this.group.remove(mesh);
+        mesh.geometry.dispose();
+        mesh.dispose();
+        delete this.meshes[name];
+        delete this.models[name];
+      }
+    }
+  }
+
   /** Advance the animals (game time: 0 while paused). `riders`: [{ x, z, vx, vz }], the player first. */
   step(dt, riders) {
     this.time += dt;
@@ -148,6 +174,7 @@ export class Wildlife {
   /** Put the animals the camera can see into the instance buffers, posed. */
   update(camera) {
     const active = this.fauna.active;
+    this._lazy(active);
     for (const mesh of Object.values(this.meshes)) mesh.count = 0;
     this.blobs.count = 0;
     this.stats.awake = active.length;
@@ -163,7 +190,10 @@ export class Wildlife {
       const y = a.y + a.lift;
       _sphere.center.set(a.x, y + model.tall * size * 0.45, a.z);
       _sphere.radius = model.tall * size * 0.9 + 0.3;
-      if (!this.frustum.intersectsSphere(_sphere)) continue;
+      if (!this.frustum.intersectsSphere(_sphere)) {
+        if (a.away) this.fauna.vanish(a); // (Bigfoot, far off and out of view: gone for this ride)
+        continue;
+      }
 
       if (a.mode === 'trunk' && a.trunk) {
         // clinging to bark: back to the open air, nose up the trunk (or down it, coming down)
@@ -244,6 +274,7 @@ export class Wildlife {
     if (all) {
       this.fauna.density = 0;
       this.fauna.cells.clear();
+      this.fauna.bigfoot.clear();
     }
   }
 }

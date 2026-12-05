@@ -194,7 +194,7 @@ Recipes (where a feature is: `node tools/where.mjs <kind>`, e.g. `steep`, `pump`
   `t.wildlife.spawn('deer', t.sim, 15, 5, { state: 'graze', buck: true })` stands one 15 m of
   trail ahead and 5 m to the +x side (the LEFT of the screen heading +z), pinned in that state
   (`graze | look | walk`, bear `amble | sniff | rear`, squirrel `sit | scamper | dig`, rabbit
-  `sit | nibble | hop`, fox `trot | look | sniff`, turkey `peck | walk | look`, or `alert` /
+  `sit | nibble | hop`, fox `trot | look | sniff`, turkey `peck | walk | look`, bigfoot `stand | look | amble` (`fauna.bigfootBetween` lists the world's few), or `alert` /
   `flee` for any); `{ pin: false }` lets it live (step with `t.run` and watch `state`).
   `t.wildlife.fauna.place(species, x, z, opts)` takes world coordinates (a hawk: `{ r, alt }`).
   At 844 x 390 a deer 15 m from the camera is about 40 px tall and a squirrel 15 px: crop and
