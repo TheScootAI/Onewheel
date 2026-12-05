@@ -9,6 +9,27 @@ import { REDWOOD_MAX } from './rider/physics.js';
 /** Redwood's share of Skyline's steer response near the stick's centre, rising to all of it at full lock (physics.js steerShape: a gentle line for a new rider, the sharpest bend still there; the owner: "maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree"). */
 export const REDWOOD_STEER = 1; // was 0.65: "That steering change to redwood makes it to hard to turn.  Revert it"
 
+// Board sensitivity (the Workshop; the owner: "We could add a board sensitivity setting in the workshop that would really be the
+// right stick sensitivity."): how much steer a right-stick deflection gives, gamepad and on-screen stick alike (input.js
+// _sticks). A response curve `min(1, x ^ expo * gain)`, never the left stick, keyboard or physics. Normal is the old fixed
+// STEER_EXPO 1.6, gain 1, bit for bit. Every step still reaches full lock (Gentle at the very end of the throw).
+export const STEER_KEY = 'tf-steer-sens';
+export const STEER_STEPS = Object.freeze([
+  { id: 'gentle', label: 'Gentle', expo: 2, gain: 1 },
+  { id: 'normal', label: 'Normal', expo: 1.6, gain: 1 },
+  { id: 'quick', label: 'Quick', expo: 1.3, gain: 1.15 },
+  { id: 'sharp', label: 'Sharp', expo: 1, gain: 1.3 },
+]);
+export const DEFAULT_STEER = 'normal';
+export const normaliseSteer = (id) => (STEER_STEPS.some((s) => s.id === id) ? id : DEFAULT_STEER);
+/** One stick deflection `x` (-1..1) to a steer (-1..1) at a sensitivity step. Normal is exactly sign(x) * |x| ^ 1.6. */
+export function steerStick(x, id = DEFAULT_STEER) {
+  const st = STEER_STEPS.find((s) => s.id === id) || STEER_STEPS[1];
+  let v = Math.pow(Math.abs(x), st.expo);
+  if (st.gain !== 1) v = Math.min(1, v * st.gain);
+  return Math.sign(x) * v;
+}
+
 /**
  * Set a board up for a control mode: Redwood caps its speed at REDWOOD_MAX (25 mph) and never speed-wobbles
  * off a rock or root ("No rock wobble on redwood."); Skyline has neither. The input is the sticks' own in both.

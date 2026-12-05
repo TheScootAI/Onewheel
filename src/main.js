@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
-import { applyControls, varialOn } from './controls.js';
+import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
@@ -667,6 +667,11 @@ async function boot() {
 
   const dust = new Dust(scene);
   const input = new Input(canvas);
+  try {
+    input.steerSens = normaliseSteer(localStorage.getItem(STEER_KEY)); // (the Workshop's board sensitivity: the right stick, per device)
+  } catch {
+    /* storage may be unavailable */
+  }
   // --- haptics (rumble.js; docs/features/controller.md): one table of effects for a gamepad's rumble
   // and, with no gamepad, a phone's vibration motor (Android; iPhone Safari gives a page none: from
   // iOS 18 toggling a <input type="checkbox" switch> gives a haptic tick, unofficial and best effort,
@@ -1314,6 +1319,14 @@ async function boot() {
         /* storage may be unavailable */
       }
     },
+    onSens(id) {
+      input.steerSens = id;
+      try {
+        localStorage.setItem(STEER_KEY, id);
+      } catch {
+        /* storage may be unavailable */
+      }
+    },
     onChange(style) {
       boardStyle = style;
       try {
@@ -1331,6 +1344,7 @@ async function boot() {
     rumble.stop();
     input.takeActions();
     workshop.setTune(boardTune);
+    workshop.setSens(input.steerSens);
     workshop.open(boardStyle, riderChoice);
   }
   function closeWorkshop() {
