@@ -138,6 +138,7 @@ const PONDER_FRONT = 2.2; // s at the front at the least (one who queued does no
 const PONDER_AFTER = [0.9, 2.3]; // s after the player has dropped in that the first, and the second, follow
 const PONDER_STAGGER = 1.4; // s later again for each one further back in the queue than the second (three friends or more)
 const PONDER_SEEN = 25; // m: the player is this close before the standing-about is timed
+const P_SKIP = 0.4; // chance a leading friend simply rides a steep drop without stopping (the owner, 2026-12-05: all of them stopped at the first steep: "Just have that be a random thing riders do so they don't always stop.")
 const P_BAIL = 0.12; // now and then one loses their nerve and stands there about twice as long
 
 // --- pile-ups (pileup.js, docs/features/pileups.md): someone is down on the trail ahead (the player while we are not coming
@@ -418,6 +419,9 @@ export class Buddy {
     this.yieldIn = this._yieldEvery();
     // steep drops (see _ponder): null, or { drop, phase: 'approach' | 'wait' | 'go', t, why, ... }
     this.ponder = null;
+    this.skipped = null; // the drop this friend last rolled for (_ponder), and whether they ride it without stopping
+    this.skips = false;
+    this.skipOdds = P_SKIP; // (tests of stopping set 0)
     this.thinks = true; // false: rides every steep drop without stopping (tests of other things)
     this.mates = []; // the other buddies on the ride, to queue behind at a lip (friends.js sets it)
     this.index = index;
@@ -833,6 +837,11 @@ export class Buddy {
       // (and not in a race: it rolls the drop like a follower, steepSpeed)
       if (!(this.state === 'lead' && gap > 0 && toLip > PONDER_HOLD + 4) || this.race > 0) return want;
       const r = this.prng;
+      if (this.skipped !== d) {
+        this.skipped = d; // one roll per drop per friend: stop, or roll straight in
+        this.skips = r() < this.skipOdds;
+      }
+      if (this.skips) return want;
       p = this.ponder = { drop: d, phase: 'approach', t: 0, front: 0, after: 0, aside: 0, straight: 0, second: false, why: '', bail: r() < P_BAIL, wait: PONDER_TIME[0] + r() * (PONDER_TIME[1] - PONDER_TIME[0]) };
       if (p.bail) p.wait *= 1.8;
     }

@@ -213,7 +213,7 @@ test('the sign: STEEP DROP, 20 to 32 m of trail before the lip, beside the tread
  * A player and two buddies coming up to steep drop `d`. `plan(toLip, t)` is the player's target
  * speed given the metres of trail left to the lip (0 once past it).
  */
-function scene(d, plan, seconds = 60) {
+function scene(d, plan, seconds = 60, skipOdds = 0) {
   const player = new BoardSim([], d.s - 110);
   player.obstacles = false;
   const buddies = [new Buddy(0), new Buddy(1)];
@@ -221,6 +221,7 @@ function scene(d, plan, seconds = 60) {
     b.place(player);
     b.mates = buddies.filter((o) => o !== b);
     b.nextFall = Infinity;
+    b.skipOdds = skipOdds; // (0: these tests are about stopping; the random pass-by has its own test)
     b.yieldIn = Infinity;
   }
   const nt = {};
@@ -325,6 +326,7 @@ test('a friend behind the player does not stop: it rolls the drop and carries on
   player.obstacles = false;
   const b = new Buddy(0);
   b.nextFall = b.yieldIn = Infinity;
+  b.skipOdds = 0;
   b.sim.reset(d.s - 66);
   let fastest = 0;
   let pondered = false;
@@ -380,6 +382,7 @@ test('taunted while standing at a lip (or pulling up to it): racing, nobody stan
       b.place(player);
       b.mates = buddies.filter((o) => o !== b);
       b.nextFall = Infinity;
+    b.skipOdds = 0; // (these tests are about stopping; the random pass-by has its own test)
       b.yieldIn = Infinity;
     }
     const stepAll = (plan) => {
@@ -407,4 +410,14 @@ test('taunted while standing at a lip (or pulling up to it): racing, nobody stan
     assert.ok(past.every(Boolean), `drop at ${d.s}, taunted in ${when}: both went over (${past})`);
     for (const b of buddies) assert.equal(b.sim.crashed, false);
   }
+});
+
+test('some leading friends ride a steep drop without stopping, some stop (a roll per drop, not all alike)', () => {
+  let stopped = 0;
+  let rode = 0;
+  for (const d of drops.slice(0, 8)) {
+    const g = scene(d, (toLip) => (toLip < 16 ? 0 : 6), 34, 0.4); // (the real odds: P_SKIP)
+    for (const st of g.stood) st ? stopped++ : rode++;
+  }
+  assert.ok(stopped >= 3 && rode >= 3, `${stopped} stopped, ${rode} rode on`);
 });

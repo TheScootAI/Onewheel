@@ -479,6 +479,7 @@ async function boot() {
     rider.offStyle = offStyleOf(name); // how they step off at a stop (Trooper and Bolt: their own way)
     applyBoardStyle(); // a picked rail colour stays; 'Character' follows the rider
     for (const b of riderButtons) b.classList.toggle('sel', b.dataset.r === name);
+    if (typeof keepRiderOut === 'function') keepRiderOut();
     refreshMenu();
     const ready = builtIn(name) ? null : built.player.get(name);
     if (ready || builtIn(name)) {
@@ -573,7 +574,26 @@ async function boot() {
   if (!friendNames) friendNames = FRIEND_ORDER.filter((n) => n !== firstRider && isFriend(n)).slice(0, 2);
   if (TUTORIAL) friendNames = tutorialFriends(); // Michelle, and nobody else, comes along (never saved: setFriends, not pickFriend)
   else if (Array.isArray(AUTORIDE?.friends)) friendNames = parseFriends(AUTORIDE.friends.join(','), isFriend); // (Ride the trail: Michelle and Rootbeer)
+  // The rider you picked can't also be a friend (the owner, 2026-12-05: "You should not be able to select the rider you picked as a friend"):
+  // their chip is greyed out and they are dropped from the group if they were in it.
+  let friendsReady = false;
+  function keepRiderOut() {
+    for (const b of friendButtons) {
+      const me = b.dataset.f === riderChoice;
+      b.disabled = me;
+      if (me) b.classList.remove('sel');
+    }
+    if (friendsReady && friendNames.includes(riderChoice)) {
+      setFriends(friendNames.filter((n) => n !== riderChoice));
+      try {
+        localStorage.setItem(FRIENDS_KEY, friendNames.join(','));
+      } catch {
+        /* storage may be unavailable */
+      }
+    }
+  }
   function setFriends(names) {
+    names = names.filter((n) => n !== riderChoice);
     friendNames = names;
     for (const b of friendButtons) b.classList.toggle('sel', names.includes(b.dataset.f));
     document.getElementById('soloBtn').classList.toggle('sel', !names.length);
@@ -600,6 +620,8 @@ async function boot() {
   for (const b of friendButtons) b.addEventListener('click', () => pickFriend(b.dataset.f));
   document.getElementById('soloBtn').addEventListener('click', () => pickFriend(null));
   const friendsDone = setFriends(friendNames);
+  friendsReady = true;
+  keepRiderOut();
   const riderLabel = (n) => RIDER_NAMES[n] || n[0].toUpperCase() + n.slice(1);
   friends.onFall = (name, fsim, cause, slot) => {
     const far = Math.hypot(fsim.x - sim.x, fsim.z - sim.z);
