@@ -662,29 +662,40 @@ test('knocked out: the right stick turns the view (look(dt)) and steers nothing;
   pads = [];
 });
 
-test('right stick steers by X alone: up / down never changes it (the owner: "Should just be left or right and just variable on how far the stick has moved.")', () => {
+test('right stick steers by which side it is pushed and how hard, at any angle (the owner: "If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.")', () => {
   const { input } = makeInput();
   const steer = (x, y) => {
     pads = [pad([0, 0, x, y])];
     input.poll();
     return input.steer;
   };
-  const base = steer(0.5, 0);
-  assert.ok(base > 0.2 && base < 0.5, `${base}`);
-  for (const y of [0.9, -0.9, 1, -1, 0.3]) assert.equal(steer(0.5, y), base, `y ${y}`);
+  // fully pushed, at any angle from 35 degrees off the vertical to straight sideways: the same, full lock
+  for (const deg of [35, 45, 60, 75, 90]) {
+    const a = (deg * Math.PI) / 180;
+    for (const up of [1, -1]) {
+      assert.ok(Math.abs(steer(Math.sin(a), up * Math.cos(a)) - 1) < 1e-9, `right ${deg} deg, ${up > 0 ? 'down' : 'up'}`);
+      assert.ok(Math.abs(steer(-Math.sin(a), up * Math.cos(a)) + 1) < 1e-9, `left ${deg} deg`);
+    }
+  }
+  // the same half push at any angle, the same steer
+  const half = (deg) => {
+    const a = (deg * Math.PI) / 180;
+    return steer(0.6 * Math.sin(a), 0.6 * Math.cos(a));
+  };
+  assert.ok(half(90) > 0.05 && half(90) < 0.5, `${half(90)}`);
+  for (const deg of [35, 45, 60, 75]) assert.ok(Math.abs(half(deg) - half(90)) < 1e-9, `half push at ${deg}`);
+  // straight up or down, and a hair sideways off straight up: no steer
   assert.equal(steer(0, 1), 0);
   assert.equal(steer(0, -1), 0);
-  for (const y of [0, 0.9, -1]) assert.equal(steer(0.17, y), 0, `dead zone, y ${y}`);
-  assert.equal(steer(1, 0), 1);
-  assert.equal(steer(1, 0.9), 1);
-  assert.equal(steer(-1, -0.9), -1);
+  assert.equal(steer(0.12, 1), 0, '7 degrees off the vertical is still straight up');
+  // harder is more, at a fixed angle
   let prev = 0;
-  for (let x = 0; x <= 1.0001; x += 0.02) {
-    const v = steer(x, 0.7);
-    assert.ok(v >= prev, `monotonic at ${x}`);
+  for (let m = 0; m <= 1.0001; m += 0.02) {
+    const v = steer(m * Math.sin(Math.PI / 4), m * Math.cos(Math.PI / 4));
+    assert.ok(v >= prev, `monotonic at ${m}`);
     prev = v;
   }
-  // with y = 0 it is what the radial dead zone gave before (Normal sensitivity)
+  // straight left / right is what the radial dead zone gave before (Normal sensitivity)
   for (let x = -1; x <= 1.0001; x += 0.05) {
     const m = Math.abs(x);
     const rx = m < 0.18 ? 0 : x * ((m - 0.18) / 0.82 / m);

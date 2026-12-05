@@ -74,10 +74,22 @@ function radial(x, y) {
   const k = (m - STICK_DZ) / (1 - STICK_DZ) / m;
   return [clamp(x * k, -1, 1), clamp(y * k, -1, 1)];
 }
-/** One axis alone with the dead zone (the right stick's steer: left / right only, what the stick does up or down never counts; the owner: "Should just be left or right and just variable on how far the stick has moved."). */
-export function axial(x) {
-  const a = Math.abs(x);
-  return a < STICK_DZ ? 0 : Math.sign(x) * Math.min(1, (a - STICK_DZ) / (1 - STICK_DZ));
+/**
+ * The right stick's steer (-1..1) from the stick (x right, y down): which way is its side, how far is how hard the stick is
+ * pushed. Up-and-right pushed fully is the same as straight right pushed fully, at any angle (the owner: "If i push up and to the
+ * right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should
+ * be the same."); a push straight up or down steers nothing, and the angle between eases in from STEER_ANGLE0 to STEER_ANGLE1
+ * off the vertical, so a stick that drifts a little sideways while it is held up does not turn the board. Straight left / right
+ * (y = 0) is exactly the dead-zone-scaled x it always was.
+ */
+export const STEER_ANGLE0 = Math.sin((10 * Math.PI) / 180); // off the vertical: no steer below this
+export const STEER_ANGLE1 = Math.sin((35 * Math.PI) / 180); // ... and all of it from here
+export function steerAxis(x, y = 0) {
+  const m = Math.hypot(x, y);
+  if (m < STICK_DZ) return 0;
+  const mag = Math.min(1, (m - STICK_DZ) / (1 - STICK_DZ));
+  const t = clamp((Math.abs(x) / m - STEER_ANGLE0) / (STEER_ANGLE1 - STEER_ANGLE0), 0, 1);
+  return Math.sign(x) * mag * t * t * (3 - 2 * t);
 }
 const KEY_NAV = { ArrowUp: 'key:up', ArrowDown: 'key:down', ArrowLeft: 'key:left', ArrowRight: 'key:right', Backspace: 'key:back' };
 const NO_STICKS = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0 };
@@ -369,7 +381,7 @@ export class Input {
       // standard layout: axes 0, 1 = left stick x, y (y grows downward); 2, 3 = the right stick
       const [lx, ly] = radial(gp.axes[0] || 0, gp.axes[1] || 0);
       const [rx, ry] = radial(gp.axes[2] || 0, gp.axes[3] || 0);
-      this._sticks(-ly, this._look ? 0 : axial(gp.axes[2] || 0), o); // (steer: the right stick's X alone, not the radial rx) // (looking around, the right stick turns the view: look())
+      this._sticks(-ly, this._look ? 0 : steerAxis(gp.axes[2] || 0, gp.axes[3] || 0), o); // (steer: the right stick's side, by how hard it is pushed at any angle: steerAxis) // (looking around, the right stick turns the view: look())
       // the triggers are not speed (the owner: "Remove the use of R2 trigger for speed", "and L2"): the stick only
       const trig = (j) => (gp.buttons[j] && gp.buttons[j].value > TRIGGER_DZ ? gp.buttons[j].value : 0);
       const lt = trig(6);

@@ -295,4 +295,4 @@ From "Controller":
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `tests/padnav.test.mjs`, `tests/rumble.test.mjs`, `tests/input.test.mjs`.
 ```
 
-Right stick steering reads its X axis only (axial dead zone), Y never counts; the Workshop's Board sensitivity scales it: `workshop.md` "Board sensitivity".
+Right stick steering (`steerAxis`, `input.js`): the side is the direction and how hard the stick is pushed is the amount, at any angle (up-and-right fully = right fully; the owner: "Any push left or right, regardless of angle should be the same."); straight up / down steers nothing, the angle eases in from 10 to 35 degrees off the vertical (`STEER_ANGLE0` / `STEER_ANGLE1`); the Workshop's Board sensitivity scales it: `workshop.md` "Board sensitivity".
