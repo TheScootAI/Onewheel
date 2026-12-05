@@ -576,3 +576,10 @@ From "Cartoon, Storybook, Pixar, Low-poly (art styles)":
 ```text
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/storybook/`, `src/toon/`, `world/paper.js`, `lowpoly.js`, `treemetrics.js`; `tests/storybook.test.mjs`, `toon.test.mjs`, `paper.test.mjs`.
 ```
+
+
+From "Rules that keep it working" (Jumping), moved out of CLAUDE.md to make room:
+
+```text
+Landing crooked bails: air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`.
+```

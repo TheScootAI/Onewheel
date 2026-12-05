@@ -166,7 +166,7 @@ tests/
 **Jumping**: `physics.js`'s header, `jump.test`. The owner: "When i bonk, it should be, hold down jump to preload (the rider goes lower and lower) and then
 release jump right as i hit the rock for maximum bonk. If i also push the stick forward right at that
 moment I get an extra bonk boost." The RELEASE is the jump (`sim.preload`); a release from 0.14 s before
-to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): air steering past the takeoff carve twists the nose; over `landAngle(speed)` is cause `sideways`. Details: `controls.md`.
+to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, a speed wobble over 20 mph (saved by easing off or holding jump): "Spots like this over 18mph and not actually bonking these things should cause me to lose control.  Maybe not fall, but get squirrelly for sure."; "don't have me wobbling when on the trail at speed.  it is annoying.  It should only happen when I am off trail or running over rocks and logs and such"; "the wobble is to fast back and forth.  It is like a spaz" (`SW_HZ` 2.2); before it "I am also not having any issues with hitting rocks or logs when going over 20mph like we talked about"; then "and still, when I am going over 20mph and run over logs and rocks in the trail, I should loose balance and bail if I do not slow down or press jump to lower myself"; "And do roots cause wobble?  They should"); at a lip it adds the hop.  Landing crooked bails ("When i land at an angle i should bail. The faster i am going the less the angle needs to be"): Details: `controls.md`.
 
 **Sign conventions**: `physics.js`'s header; change one only with `physics.test`.
 
@@ -366,7 +366,7 @@ Details: `step-off.md`.
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `timeofday.test`.
 Must not break: the light is baked into shader text at boot, so a change reloads; judge the palette with post on.
-Then "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?": the shafts' march start, ordered and averaged (`raySmooth`).
+Then "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?" (`raySmooth`).
 Details: `time-of-day.md`.
 
 ### Controller
