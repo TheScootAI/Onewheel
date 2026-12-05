@@ -12,10 +12,10 @@ export const REDWOOD_STEER = 1; // was 0.65: "That steering change to redwood ma
 // Board sensitivity (the Workshop; the owner: "We could add a board sensitivity setting in the workshop that would really be the
 // right stick sensitivity."): how much steer a right-stick deflection gives, gamepad and on-screen stick alike (input.js
 // _sticks). A response curve `min(1, x ^ expo * gain)`, never the left stick, keyboard or physics. Normal is the old fixed
-// STEER_EXPO 1.6, gain 1, bit for bit. Every step still reaches full lock (Gentle at the very end of the throw).
+// STEER_EXPO 1.6, gain 1, bit for bit. Every step but Gentle reaches full lock; Gentle tops out at its gain, 0.55 of the board's turn (the owner: "Controls are just to loose even on gentle").
 export const STEER_KEY = 'tf-steer-sens';
 export const STEER_STEPS = Object.freeze([
-  { id: 'gentle', label: 'Gentle', expo: 2, gain: 1 },
+  { id: 'gentle', label: 'Gentle', expo: 2, gain: 0.55 },
   { id: 'normal', label: 'Normal', expo: 1.6, gain: 1 },
   { id: 'quick', label: 'Quick', expo: 1.3, gain: 1.15 },
   { id: 'sharp', label: 'Sharp', expo: 1, gain: 1.3 },

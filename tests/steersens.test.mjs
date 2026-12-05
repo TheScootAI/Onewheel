@@ -29,7 +29,7 @@ test('every step: clamped, odd, monotonic in the stick, reaches full lock; the s
       assert.ok(steerStick(-x, st.id) === -y, `${st.id} odd at ${x}`);
       prev = y;
     }
-    assert.equal(steerStick(1, st.id), 1, `${st.id} full lock`);
+    assert.equal(steerStick(1, st.id), Math.min(1, st.gain), `${st.id} full lock`);
     assert.equal(steerStick(0, st.id), 0);
   }
   for (const x of [0.2, 0.4, 0.5, 0.7]) {

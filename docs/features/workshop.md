@@ -61,7 +61,7 @@ The owner: "I ask because the controller is being weird and i think it is becaus
 
 | step | expo | gain | steer at 0.25 / 0.5 / 0.75 / 1 of the stick |
 | --- | --- | --- | --- |
-| Gentle | 2 | 1 | 0.063 / 0.250 / 0.563 / 1 |
+| Gentle | 2 | 0.55 | 0.034 / 0.138 / 0.310 / 0.55 (never full lock: the owner, 2026-12-05, "Controls are just to loose even on gentle") |
 | Normal (default) | 1.6 | 1 | 0.109 / 0.330 / 0.631 / 1 |
 | Quick | 1.3 | 1.15 | 0.190 / 0.467 / 0.791 / 1 (full lock from 0.90) |
 | Sharp | 1 | 1.3 | 0.325 / 0.650 / 0.975 / 1 (full lock from 0.77) |
