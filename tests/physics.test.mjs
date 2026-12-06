@@ -260,8 +260,9 @@ test('steering right still turns right relative to travel when riding switch', (
 });
 
 // The owner, 2026-12-05: "When under 10mph it turns way to sharply". Full stick on the flat tread, one step.
-function fullStickYawRate(v) {
+function fullStickYawRate(v, low = true) {
   const sim = new BoardSim([], 300);
+  sim.lowTurn = low; // (main.js: the player's board; friends' boards keep it off)
   sim.v = v;
   sim.travelSign = v < 0 ? -1 : 1;
   sim.steer = 1;
@@ -302,6 +303,11 @@ test('low-speed turning is smooth: the factor and the turn radius rise with spee
     }
   }
   assert.ok(Math.abs(lowTurn(LOW_TURN_V - 1e-6) - 1) < 1e-5, 'meets 1 at 10 mph');
+});
+
+test('low-speed turning is the player\'s alone: a board without it (a friend\'s) turns as before at every speed', () => {
+  assert.equal(new BoardSim([], 300).lowTurn, false);
+  for (const v of [0.5, 1, 2, 3, 4, 4.47, 6]) assert.equal(fullStickYawRate(v, false), -oldRate(v), `${v} m/s`);
 });
 
 test('low-speed turning is the same riding switch', () => {

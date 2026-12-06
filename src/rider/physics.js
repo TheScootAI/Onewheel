@@ -311,7 +311,8 @@ const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
 // Low-speed turning (the owner, 2026-12-05: "When under 10mph it turns way to sharply"). Below LOW_TURN_V the
 // yaw rate is scaled by lowTurn(speed): on the tread, full stick then turns at LOW_TURN_RATE at a walk, rising
 // (smoothstep) to the grip-limited rate it always had at LOW_TURN_V. At and above LOW_TURN_V the factor is
-// exactly 1 (the ride above 10 mph is bit for bit as before). Same factor for friends (aimOffset, laneOffset).
+// exactly 1 (the ride above 10 mph is bit for bit as before). The player's board only (BoardSim.lowTurn, main.js):
+// friends, traffic and the tests' plain sims ride bit for bit as before (a friend's U-turn on a bridge deck needs the old rate).
 // Table: docs/features/controls.md "Low-speed turning".
 export const LOW_TURN_V = 4.47; // m/s (10 mph): no change at or above this
 export const LOW_TURN_RATE = 1.0; // rad/s at full stick, on the tread, from a standstill to a walk: the strength (PIVOT_RATE: off)
@@ -694,7 +695,7 @@ export function trailAim(s, v) {
  */
 export function aimOffset(s, aimS, v, aim) {
   const speed = Math.max(Math.abs(v), 0.5);
-  const gain = 2.6 * Math.min(PIVOT_RATE, A_LAT_TRAIL / speed) * lowTurn(speed); // yaw rate per radian of heading error (steerToward, step)
+  const gain = 2.6 * Math.min(PIVOT_RATE, A_LAT_TRAIL / speed); // yaw rate per radian of heading error (steerToward, step)
   const kappa = 0.5 * (signedCurvature(s) + signedCurvature(aimS));
   return clamp(-kappa * (0.5 * aim * aim - (speed * aim) / gain), -1.5, 1.5);
 }
@@ -709,7 +710,7 @@ export function laneOffset(s, aimS, v, aim, pick = 1) {
   const z0 = trailLane(s, pick);
   if (lane === 0 && z0 === 0) return 0;
   const speed = Math.max(Math.abs(v), 0.5);
-  const gain = 2.6 * Math.min(PIVOT_RATE, A_LAT_TRAIL / speed) * lowTurn(speed);
+  const gain = 2.6 * Math.min(PIVOT_RATE, A_LAT_TRAIL / speed);
   const curv = (q) => trailLane(trailAhead(q, 1), pick) - 2 * trailLane(q, pick) + trailLane(trailAhead(q, -1), pick); // (per metre of trail, squared)
   const kappa = 0.5 * (curv(s) + curv(aimS));
   return lane + clamp(-kappa * (0.5 * aim * aim - (speed * aim) / gain), -1, 1);
@@ -907,6 +908,7 @@ export class BoardSim {
     this.bodyCollide = true; // false: only the board's footprint meets solids, as before (see "Body")
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
+    this.lowTurn = false; // true: under 10 mph the ground yaw rate is scaled by lowTurn(speed) (main.js: the player's board); false: friends, bit for bit
     this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
     this.preloadHop = PRELOAD_HOP; // true: a preloaded release on plain ground hops (the old ollie); false: the rider stands up (PRELOAD_HOP)
     this.jumpBuffer = 0; // s: a tap in the air this long before touchdown hops on landing (JUMP_BUFFER; 0: off, the friends)
@@ -1403,7 +1405,8 @@ export class BoardSim {
       const mu = grip / G;
       const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
-      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * lowTurn(speed); // (lowTurn: 1 from 10 mph up)
+      const slow = this.lowTurn ? lowTurn(speed) : 1; // (the player's board: 1 from 10 mph up)
+      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * slow;
       this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
@@ -1414,7 +1417,7 @@ export class BoardSim {
       if (_g.r > 0) {
         const wall = clamp((surfaceHeight(this.x + cs * RUT_E, this.z - sn * RUT_E) - surfaceHeight(this.x - cs * RUT_E, this.z + sn * RUT_E)) / (2 * RUT_E), -RUT_WALL, RUT_WALL); // + rising toward board +X
         const free = 1 - Math.abs(this.steer);
-        const slow = lowTurn(speed); // (below 10 mph the groove turns the board no faster than the rider can: steering out at a walk stays as easy as it was)
+        // (slow: below 10 mph the groove turns the player's board no faster than its rider can, so steering out at a walk stays as easy as it was)
         this.yawRate -= (slow * RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
         if (_g.g > 0) {
           let e = wrapAngle(trailHeading(_g.s) + _g.ra - this.yaw); // (the groove's own line: it may run across the tread)

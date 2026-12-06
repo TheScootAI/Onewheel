@@ -28,7 +28,7 @@ The owner, 2026-12-05: "When under 10mph it turns way to sharply". Full stick us
 and above 10 mph the factor is exactly 1, so the ride there is bit for bit as before. `LOW_TURN_RATE` is the knob
 (higher: sharper at a walk and in the ramp up to 10 mph).
 
-Full stick, flat tread (measured with `BoardSim.step`, `tests/physics.test.mjs`):
+Full stick, flat tread, the player's board (measured with `BoardSim.step`, `tests/physics.test.mjs`):
 
 | speed | before: yaw rate, radius | now: yaw rate, radius | factor |
 | --- | --- | --- | --- |
@@ -37,18 +37,25 @@ Full stick, flat tread (measured with `BoardSim.step`, `tests/physics.test.mjs`)
 | 3 m/s (6.7 mph) | 2.00 rad/s, 1.50 m | 1.26 rad/s, 2.39 m | 0.63 |
 | 4 m/s (8.9 mph) | 1.50 rad/s, 2.67 m | 1.33 rad/s, 3.00 m | 0.89 |
 | 4.47 m/s (10 mph) | 1.34 rad/s, 3.33 m | 1.34 rad/s, 3.33 m | 1 |
+| 4.5 m/s (10.1 mph) | 1.33 rad/s, 3.38 m | 1.33 rad/s, 3.38 m | 1 |
 | 5 m/s and up | unchanged | unchanged | 1 |
 
-The same factor scales:
+**The player's board only** (`BoardSim.lowTurn`, set in `main.js`; off by default). Friends, traffic and the tests'
+plain sims ride bit for bit as before, and their steering gain (`aimOffset`, `laneOffset`) is unchanged, so it still
+matches their boards. Tried on every board first: a friend turning round on a long bridge's deck to go back to a fallen
+player then went into a rail (`tests/longbridge.test.mjs`), and every friendly ride's hash moved
+(`tests/taunt.test.mjs`); giving it to friends needs `buddy.js` turn-around work first.
+
+On the player's board the factor scales:
 - off the tread and on a bank (it multiplies whatever the grip / bank cap allows);
-- the friends' steering gain (`aimOffset`, `laneOffset`), so their aim still matches what the board does;
 - a rut's pull on the wheel (`RUT_PULL`, `RUT_ALIGN`), so steering out of a rut at a walk is as easy as it
   was relative to the groove (without it, half stick at 2.5 m/s took up to 8 m or never got out; now 2 to 3 m),
-  and a free wheel is still held.
+  and a free wheel is still held (`tests/longsteep.test.mjs`, the player's board at 2.5 and 4 m/s).
 
 Redwood (`REDWOOD_STEER`) and the Workshop's steering sensitivity shape the stick before this, so they still apply.
 Riding switch is the same (`speed` is `|v|`). In the air nothing changes (`AIR_CARVE`). Tests: `tests/physics.test.mjs`
-"low-speed turning". Not verified on a device: how it feels on the phone's stick.
+"low-speed turning". Side effect: full lock at a walk leans the body out less (a wider circle, less lateral
+acceleration). Not verified on a device: how it feels on the phone's or the controller's stick.
 
 ## Look behind (RB / R1, key B)
 
