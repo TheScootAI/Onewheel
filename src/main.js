@@ -406,6 +406,7 @@ async function boot() {
   const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
   if (startAt) sim.reset(startS, startAt);
+  sim.lowTurn = true; // under 10 mph full stick turns less sharply (physics.js lowTurn; the player only)
   const board = makeBoard();
   scene.add(board);
   // the board's resting angle on its tail (the Workshop's: workshop.js), for a rider stepping off at a stop (stepoff.js)

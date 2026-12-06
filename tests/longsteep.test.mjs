@@ -306,8 +306,9 @@ test('at speed: a hop off the lip lands on the face, and leaning hard down it ru
 });
 
 /** A board in rut `ri` 6 m down the face at `v`, steering `steer` from the start: how far before it is out. */
-function rutRide(d, ri, v, steer, yawErr = 0, off = 0) {
+function rutRide(d, ri, v, steer, yawErr = 0, off = 0, low = false) {
   const sim = new BoardSim([], d.s);
+  sim.lowTurn = low; // (the player's board: low-speed turning, physics.js lowTurn)
   sim.obstacles = false;
   const p = at(d, 6, d.ruts[ri].c);
   // (the groove's floor: the lowest point within a few centimetres of where it was designed)
@@ -364,6 +365,8 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (safely up
       for (const [yawErr, off] of [[0, 0], [0.05, 0.08], [-0.06, -0.05]]) { // (a 7 degree slant toward the outside climbs out of an outer rut over its spoil)
         const k = rutRide(d, ri, 4, 0, yawErr, off);
         assert.equal(k.out, null, `long steep at ${d.s}, rut ${ri}: a free wheel left it after ${k.out && k.out.toFixed(1)} m`);
+        const kl = rutRide(d, ri, 2.5, 0, yawErr, off, true);
+        assert.equal(kl.out, null, `long steep at ${d.s}, rut ${ri}: the player's free wheel at a walk left it after ${kl.out && kl.out.toFixed(1)} m`);
       }
       for (const steer of [0.5, -0.5]) {
         // walking pace (2.5 m/s, under RUT_SAFE): out of it safely. At 4 m/s (9 mph) climbing out over a wall IS a fall (the owner:
@@ -372,6 +375,11 @@ test('a rut holds a wheel nobody steers, and a firm steer gets it out (safely up
         assert.ok(!k.crashed && k.out !== null && k.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 2.5 m/s took ${k.out} m to get out (${k.crashed})`);
         const m = rutRide(d, ri, 4, steer);
         assert.ok(!m.crashed && m.out !== null && m.out < 5, `long steep at ${d.s}, rut ${ri}: steering ${steer} at 4 m/s (9 mph): ${m.out} m, ${m.crashed}`); // (10 mph is the limit before falling: the owner)
+        // the player's board turns less under 10 mph (physics.js lowTurn), and so does the groove's pull on it: still out safely
+        for (const v of [2.5, 4]) {
+          const q = rutRide(d, ri, v, steer, 0, 0, true);
+          assert.ok(!q.crashed && q.out !== null && q.out < 5, `long steep at ${d.s}, rut ${ri}: the player's board steering ${steer} at ${v} m/s took ${q.out} m (${q.crashed})`);
+        }
         steered4++;
       }
       // faster, it takes a firmer steer (the walls turn a fast wheel less, but the groove still holds it

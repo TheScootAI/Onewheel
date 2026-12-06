@@ -19,6 +19,44 @@ Every riding control is listed in the game: **Controls** on the title screen's R
     Stick steering is curved (`STEER_EXPO`) because the linear
     stick was "a tad too sensitive".
 
+## Low-speed turning (under 10 mph)
+
+The owner, 2026-12-05: "When under 10mph it turns way to sharply". Full stick used to turn at the grip-limited rate
+`min(PIVOT_RATE 2.3, A_LAT_TRAIL 6 / speed)`: at a walk 2.3 rad/s (132 deg/s, a 0.4 m circle). Now `physics.js`
+`lowTurn(speed)` scales the ground yaw rate below `LOW_TURN_V` 4.47 m/s (10 mph): on the tread, full stick turns at
+`LOW_TURN_RATE` 1.0 rad/s from a standstill to a walk, rising (smoothstep in speed) to the old 1.34 rad/s at 10 mph. At
+and above 10 mph the factor is exactly 1, so the ride there is bit for bit as before. `LOW_TURN_RATE` is the knob
+(higher: sharper at a walk and in the ramp up to 10 mph).
+
+Full stick, flat tread, the player's board (measured with `BoardSim.step`, `tests/physics.test.mjs`):
+
+| speed | before: yaw rate, radius | now: yaw rate, radius | factor |
+| --- | --- | --- | --- |
+| 1 m/s (2.2 mph) | 2.30 rad/s, 0.43 m | 1.04 rad/s, 0.96 m | 0.45 |
+| 2 m/s (4.5 mph) | 2.30 rad/s, 0.87 m | 1.14 rad/s, 1.75 m | 0.50 |
+| 3 m/s (6.7 mph) | 2.00 rad/s, 1.50 m | 1.26 rad/s, 2.39 m | 0.63 |
+| 4 m/s (8.9 mph) | 1.50 rad/s, 2.67 m | 1.33 rad/s, 3.00 m | 0.89 |
+| 4.47 m/s (10 mph) | 1.34 rad/s, 3.33 m | 1.34 rad/s, 3.33 m | 1 |
+| 4.5 m/s (10.1 mph) | 1.33 rad/s, 3.38 m | 1.33 rad/s, 3.38 m | 1 |
+| 5 m/s and up | unchanged | unchanged | 1 |
+
+**The player's board only** (`BoardSim.lowTurn`, set in `main.js`; off by default). Friends, traffic and the tests'
+plain sims ride bit for bit as before, and their steering gain (`aimOffset`, `laneOffset`) is unchanged, so it still
+matches their boards. Tried on every board first: a friend turning round on a long bridge's deck to go back to a fallen
+player then went into a rail (`tests/longbridge.test.mjs`), and every friendly ride's hash moved
+(`tests/taunt.test.mjs`); giving it to friends needs `buddy.js` turn-around work first.
+
+On the player's board the factor scales:
+- off the tread and on a bank (it multiplies whatever the grip / bank cap allows);
+- a rut's pull on the wheel (`RUT_PULL`, `RUT_ALIGN`), so steering out of a rut at a walk is as easy as it
+  was relative to the groove (without it, half stick at 2.5 m/s took up to 8 m or never got out; now 2 to 3 m),
+  and a free wheel is still held (`tests/longsteep.test.mjs`, the player's board at 2.5 and 4 m/s).
+
+Redwood (`REDWOOD_STEER`) and the Workshop's steering sensitivity shape the stick before this, so they still apply.
+Riding switch is the same (`speed` is `|v|`). In the air nothing changes (`AIR_CARVE`). Tests: `tests/physics.test.mjs`
+"low-speed turning". Side effect: full lock at a walk leans the body out less (a wider circle, less lateral
+acceleration). Not verified on a device: how it feels on the phone's or the controller's stick.
+
 ## Look behind (RB / R1, key B)
 
 - The owner, 2026-12-02: "i want to press a button to have a look behind me camera. r1 on the controller." then: "R2 should be jump. R1 should be lookback. I am using a PS5 controller". **Hold** gamepad RB / R1 (standard button 5) or the B key to look behind; let go to come back. RB / R1 is no longer a jump (Cross / A, button 0, and R2 / RT, button 7 past 0.35, are). `input.lookBack` (input.js), gated in `main.js` `tick()` (riding only; never while crashed, in a fall, respawning or with the ambulance), drawn by `camera.js`. Pinned by `tests/input.test.mjs` and `tests/lookback.test.mjs`. In the menus RB / R1 is still the next step (`padnav.js`); L1 (button 4) is not used here (another job). On a touch screen: hold the **Look** button above Jump (2026-12-03; "Touch buttons" below).

@@ -308,6 +308,23 @@ const AIR_LOOK_STEP = 0.15; // m: how finely the ground between them is checked 
 export const A_LAT_TRAIL = 6.0; // m/s^2 available cornering grip on the tread
 const A_LAT_OFF = 4.2;
 const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
+// Low-speed turning (the owner, 2026-12-05: "When under 10mph it turns way to sharply"). Below LOW_TURN_V the
+// yaw rate is scaled by lowTurn(speed): on the tread, full stick then turns at LOW_TURN_RATE at a walk, rising
+// (smoothstep) to the grip-limited rate it always had at LOW_TURN_V. At and above LOW_TURN_V the factor is
+// exactly 1 (the ride above 10 mph is bit for bit as before). The player's board only (BoardSim.lowTurn, main.js):
+// friends, traffic and the tests' plain sims ride bit for bit as before (a friend's U-turn on a bridge deck needs the old rate).
+// Table: docs/features/controls.md "Low-speed turning".
+export const LOW_TURN_V = 4.47; // m/s (10 mph): no change at or above this
+export const LOW_TURN_RATE = 1.0; // rad/s at full stick, on the tread, from a standstill to a walk: the strength (higher: sharper)
+/** The low-speed turning factor (0..1] at `speed` m/s (either way: riding switch is the same): monotone, 1 from LOW_TURN_V up. */
+export function lowTurn(speed) {
+  if (speed >= LOW_TURN_V) return 1;
+  const v = Math.max(speed, 0);
+  const t = v / LOW_TURN_V;
+  const top = A_LAT_TRAIL / LOW_TURN_V; // the old tread rate at LOW_TURN_V
+  const want = LOW_TURN_RATE + (top - LOW_TURN_RATE) * t * t * (3 - 2 * t);
+  return Math.min(1, want / Math.min(PIVOT_RATE, A_LAT_TRAIL / Math.max(v, 0.1)));
+}
 const CRASH_IMPACT = 6.2; // m/s landing speed normal to ground that throws the rider
 export const LAND_READY = 0.8; // m/s more a rider takes on landing from a preloaded or boosted bonk: they meant it and land with their legs ready (`ready`)
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
@@ -891,6 +908,7 @@ export class BoardSim {
     this.bodyCollide = true; // false: only the board's footprint meets solids, as before (see "Body")
     this.bodyHits = 0; // falls the rider's body caused (see "Body") ...
     this.bodyBumps = 0; // ... and bumps (the body touched a solid slower than BODY_CRASH)
+    this.lowTurn = false; // true: under 10 mph the ground yaw rate is scaled by lowTurn(speed) (main.js: the player's board); false: friends, bit for bit
     this.tailDrag = false; // true: the trailing end drags on a steep descent (see "Tail drag"; main.js: the player's, while riding)
     this.preloadHop = PRELOAD_HOP; // true: a preloaded release on plain ground hops (the old ollie); false: the rider stands up (PRELOAD_HOP)
     this.jumpBuffer = 0; // s: a tap in the air this long before touchdown hops on landing (JUMP_BUFFER; 0: off, the friends)
@@ -1387,7 +1405,8 @@ export class BoardSim {
       const mu = grip / G;
       const tt = -Math.sign(toX) * bank; // > 0: the bank is behind this turn
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
-      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1));
+      const slow = this.lowTurn ? lowTurn(speed) : 1; // (the player's board: 1 from 10 mph up)
+      const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * slow;
       this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
       if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
@@ -1398,11 +1417,12 @@ export class BoardSim {
       if (_g.r > 0) {
         const wall = clamp((surfaceHeight(this.x + cs * RUT_E, this.z - sn * RUT_E) - surfaceHeight(this.x - cs * RUT_E, this.z + sn * RUT_E)) / (2 * RUT_E), -RUT_WALL, RUT_WALL); // + rising toward board +X
         const free = 1 - Math.abs(this.steer);
-        this.yawRate -= (RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
+        // (slow: below 10 mph the groove turns the player's board no faster than its rider can, so steering out at a walk stays as easy as it was)
+        this.yawRate -= (slow * RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
         if (_g.g > 0) {
           let e = wrapAngle(trailHeading(_g.s) + _g.ra - this.yaw); // (the groove's own line: it may run across the tread)
           if (Math.abs(e) > Math.PI / 2) e = wrapAngle(e + Math.PI); // (riding it switch)
-          this.yawRate += RUT_ALIGN * _g.g * free * free * e;
+          this.yawRate += slow * RUT_ALIGN * _g.g * free * free * e;
         }
         this.rut = _g.g;
       }
