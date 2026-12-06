@@ -315,7 +315,7 @@ const PIVOT_RATE = 2.3; // rad/s yaw authority near standstill
 // friends, traffic and the tests' plain sims ride bit for bit as before (a friend's U-turn on a bridge deck needs the old rate).
 // Table: docs/features/controls.md "Low-speed turning".
 export const LOW_TURN_V = 4.47; // m/s (10 mph): no change at or above this
-export const LOW_TURN_RATE = 1.0; // rad/s at full stick, on the tread, from a standstill to a walk: the strength (PIVOT_RATE: off)
+export const LOW_TURN_RATE = 1.0; // rad/s at full stick, on the tread, from a standstill to a walk: the strength (higher: sharper)
 /** The low-speed turning factor (0..1] at `speed` m/s (either way: riding switch is the same): monotone, 1 from LOW_TURN_V up. */
 export function lowTurn(speed) {
   if (speed >= LOW_TURN_V) return 1;
