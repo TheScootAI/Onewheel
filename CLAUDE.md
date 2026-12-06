@@ -76,7 +76,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
 - **Bridge planks** ("a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
 - **Pushback beep and haptic buzz** ("When I hit pushback there should be a slight beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice "a bit quieter"), `rumble.js`; HUD "Ease off — nosedive risk". `physics.test`; `sound.md`. Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`). Then "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.": `V_BUZZ` 28 mph (sound and rumble). Then "also lower the volume down some more for the pushback warning.  for me, it is always on.  I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." and "The pushback sound was faster.  Was that because it is starting later so it is already at the max warning?" (yes): the buzz rises over `BUZZ_RAMP` 3 mph; Workshop "Board tuning" switch (`tf-board-tune`); `sound.md`, `workshop.md`.
 - **Voices** ("dialog voices for things like when people fall to make comments and such, or fun noises when people bonk etc. Use all the onewheel lingo"): Features, "Voices".
-- **Control modes** ("add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood ("Default a new game to Redwood controls"), a saved pick wins. The **speed picker** ("For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood: `REDWOOD_MAX` 25 mph (`vCap`). Gentler steering ("Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): reverted ("That steering change to redwood makes it to hard to turn.  Revert it"): `REDWOOD_STEER` 1. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `redwood.test`; `controls.md`.
+- **Control modes** ("add a simple control mode. You just go 13 mph and all you do is turn and jump. It is called Redwood (Easy) Mode. Current controls are Skyline (Advanced) mode"); kept in `tf-controls`; a new game defaults to Redwood ("Default a new game to Redwood controls"), a saved pick wins. The **speed picker** ("For redwood mode have a speed selection on the left. 10.15.20 mph speeds to select"; "10 mph in bottom and 20 on top and stop button at bottom") is superseded: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive." Redwood: `REDWOOD_MAX` 25 mph (`vCap`). Gentler steering ("Also maybe redwood should not only top out the speed but also make the turning less sensative so people don't go flying into the first tree."): reverted ("That steering change to redwood makes it to hard to turn.  Revert it"): `REDWOOD_STEER` 1. Slow turns ("When under 10mph it turns way to sharply"): `lowTurn`, player only, `physics.js`. Rocks never wobble a Redwood ride ("No rock wobble on redwood.": `wobbleFalls` off); roots are the logs, no more. `redwood.test`; `controls.md`.
 - **Pause / back to the menu** ("how can I get back to home screen/settings?"). P, Esc, gamepad Start, `#pauseBtn`.
 - **Goofy riders** ("have Trooper and Ranger ride goofy"): right foot forward. `GOOFY` in `rider/rider.js`; `goofy.md`.
 - **The trail has to read at a glance**: check the phone-preset screenshot before changing ground colours. Title screen fits 292 px (`menu.md`).
@@ -103,13 +103,13 @@ src/
   tutorial.js  Learn to ride
   riderload.js  rider switching
   camera.js  chase camera, four views
-  hud.js  speed, battery, health, TOP / BEST, toasts
-  audio.js voiceslice.js  all sound, synthesised; voice sprites, music
+  hud.js  speed, battery, health, toasts
+  audio.js voiceslice.js  all sound; voice sprites, music
   fpsmeter.js  FPS readout numbers
   post.js speedblur.js  post chain; edge blur
   chatter.js  who says what
   course.js sectionload.js  the ride; ?section=
-  timeofday.js  day or sunset: light presets, the pick
+  timeofday.js  day or sunset: light presets
   boardstyle.js workshop.js  Workshop
   styles.js  art styles registry
   toon/
@@ -120,8 +120,8 @@ src/
     land.js  THE world (pure)
     sidewinder.js  Sidewinder profile
     sections.js sectioncheck.js  editor sections
-    env.js  sun, sky, fog, shadows, shader patches, GLSL
-    terrain.js  quadtree ground tiles, scanned material
+    env.js  sun, sky, fog, shadows, GLSL
+    terrain.js  quadtree ground tiles
     trees.js forest.js  trees
     groundcover.js meadowcards.js  props, grass, flowers
     water.js structures.js  water; bridges, cabins, lookout
