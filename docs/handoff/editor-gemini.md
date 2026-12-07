@@ -4,7 +4,7 @@ You are another coding agent (Gemini) taking the FIRST SHOT at the trail editor.
 owns this repo day to day and will review and merge your branch. Read this whole file before writing code.
 It is written so you can work without asking anything; where a choice is yours, it says so.
 
-Repo: https://github.com/TheScootAI/Onewheel (public). Game: three.js r187 + Vite, plain ES modules, no
+Repo: https://github.com/TheScootAI/trail-float (public). Game: three.js r187 + Vite, plain ES modules, no
 framework, no physics library. `README.md` is the player overview, `CLAUDE.md` is the maintainer guide
 (READ it, but see "Do not edit" below). `docs/features/editor-plan.md` is the original plan (this file
 supersedes it for scope; read it for the reasoning).

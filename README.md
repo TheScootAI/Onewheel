@@ -4,7 +4,7 @@ Ride a onewheel in third person along endless singletrack through a procedurally
 grown forest. Built with [three.js](https://threejs.org) and Vite; no game engine,
 no physics library.
 
-Play it: https://thescootai.github.io/Onewheel/ (once GitHub Pages is enabled, see below).
+Play it: https://thescootai.github.io/trail-float/ (once GitHub Pages is enabled, see below).
 
 ## Run it
 

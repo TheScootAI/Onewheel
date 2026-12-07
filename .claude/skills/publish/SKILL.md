@@ -51,7 +51,7 @@ node tools/ship.mjs --push             # git push -u origin HEAD:<branch>; git p
 
 The owner wants every change on `main` (fast-forward only; never force). If `main` moved,
 merge `origin/main`, test and ship again. Pushing to `main` redeploys GitHub Pages
-(https://thescootai.github.io/Onewheel/, `.github/workflows/pages.yml`, about a minute):
+(https://thescootai.github.io/trail-float/, `.github/workflows/pages.yml`, about a minute):
 check `gh run list --limit 1` finished before saying the page is updated.
 
 ## 5. Tell the owner

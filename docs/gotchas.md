@@ -89,7 +89,7 @@ Moved verbatim from CLAUDE.md ("Gotchas learned the hard way"), which keeps a ti
   (details: `docs/gotchas.md`).
 
 GitHub Pages (from "Publishing targets"): `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
+  `main`. Site: https://thescootai.github.io/trail-float/ (Pages source must be "GitHub
   Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
   repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
   script in `index.html` catches that and shows "Could not load the game" with the fix. Any
@@ -148,7 +148,7 @@ GitHub Pages (from "Publishing targets"): `.github/workflows/pages.yml` builds a
 ## GitHub Pages (the long version that was in CLAUDE.md)
 
 - **GitHub Pages**: `.github/workflows/pages.yml` builds and deploys on every push to
-  `main`. Site: https://thescootai.github.io/Onewheel/ (Pages source must be "GitHub
+  `main`. Site: https://thescootai.github.io/trail-float/ (Pages source must be "GitHub
   Actions"). With the source set to "Deploy from a branch" Pages serves the unbuilt
   repository: `/src/main.js` 404s and the page never leaves the loading screen. The inline
   script in `index.html` catches that and shows "Could not load the game" with the fix. Any

@@ -242,7 +242,7 @@ board **tail down** on the bench. Rail guards **Rider** or one of 12 colours, bu
   https://claude.ai/artifact/SiWtMoF7RhGQQYa3fYfs9R. It only serves certain file types:
   no `.glb` (rider characters ship as `.glb.wasm`), which is why geometry is JSON.
 - **GitHub Pages**: `.github/workflows/pages.yml` deploys every push to `main`:
-  https://thescootai.github.io/Onewheel/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
+  https://thescootai.github.io/trail-float/ (Pages source "GitHub Actions"; the load-failure screens: `docs/gotchas.md`).
 
 ## Moved from CLAUDE.md (2026-12-02, verbatim)
 
