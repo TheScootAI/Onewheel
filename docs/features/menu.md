@@ -172,3 +172,6 @@ From "Title screen steps":
 ```text
 (the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `tests/menuflow.test.mjs`.
 ```
+
+## Launch page tightened for four tiles (2026-12-07)
+The owner, with a TV screenshot (about 1000 x 460 CSS px at 2x): "Can tighten this up now that there are less options." The sideways-phone layout (`max-height: 480px`, wide) was a 0.8fr / 1.2fr grid sized for six tiles, leaving a big gap. Now `auto auto` columns, centred (`justify-content: center`), gap `clamp(24px, 5vw, 72px)`, the tile block 296 px wide, growing to `clamp(296px, 34vw, 372px)` from 360 px high. Order, focus rows and keys are unchanged. Checked at 1000 x 460, 1160 x 480, 844 x 390, 874 x 292 (no scroll).
