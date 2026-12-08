@@ -64,7 +64,7 @@ test('the launch page plays the same track, at the same level and fade, with the
   const level = /^const LEVEL = ([\d.]+);/m.exec(audio);
   assert.ok(level, 'audio.js: const LEVEL');
   assert.equal(Number(m[4]), Number(level[1]), "master: audio.js LEVEL (the game's music route is gain x LEVEL into a compressor)");
-  assert.match(html, /createMediaElementSource\(a\)\.connect\(g\)\.connect\(k\)\.connect\(c\.destination\)/, 'a compressor like the game route');
+  assert.match(html, /createMediaElementSource\(a\)\.connect\(g\)\.connect\(k\)\.connect\(v\)\.connect\(c\.destination\)/, 'a compressor like the game route, then the master volume (volume.js)');
   const fn = /function musicMult\(s\) \{[^\n]*\}\n/.exec(html);
   assert.ok(fn, 'index.html: function musicMult(s) on one line');
   const musicMult = new Function(fn[0] + 'return musicMult;')();

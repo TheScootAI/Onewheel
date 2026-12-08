@@ -296,3 +296,7 @@ From "Controller":
 ```
 
 Right stick steering (`steerAxis`, `input.js`): the side is the direction and how hard the stick is pushed is the amount, at any angle (up-and-right fully = right fully; the owner: "Any push left or right, regardless of angle should be the same."); straight up / down steers nothing, the angle eases in from 10 to 35 degrees off the vertical (`STEER_ANGLE0` / `STEER_ANGLE1`); the Workshop's Board sensitivity scales it: `workshop.md` "Board sensitivity".
+
+## The Volume slider (2026-12-08)
+
+The Settings step's master volume ("Need a volume slider in settings."; `docs/features/sound.md`, "Master volume") is a stop for the ring: `padui.js` `shown()` takes `button, input[type=range]`. With the ring on it, left / right (D-pad, left stick, arrow keys; held: the usual repeat) change it in 5% steps instead of moving the ring (`main.js` `navMove`), with a `focus` rumble per step; up / down leave it. A (Cross) on it does nothing. Checked headless with a fake standard pad; `__tf.pad.reach()` still finds every button reachable.

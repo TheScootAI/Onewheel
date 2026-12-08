@@ -72,7 +72,7 @@ Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` i
 - **How steep is "steep"**: +18 m over 30 m (about 107% grade), climbed with side-to-side turns ("When I had said STEEP, I meant this!"); no mountain-grade defaults. `editor.md`.
 - The owner plays on a phone held sideways (about 844 x 390 CSS px). Default is **High** everywhere, a phone included ("default to high quality not low", 2026-11-29): `pickQuality`, key `tf-quality-v2`; `adapt.js` sheds load. Ultra Lite was removed ("ultra lite is still unplayable.  So no need for it."). The title screen must fit that height (`index.html`); for performance ask for the pause menu's FPS readout. **FPS readout** (the owner: "The fos always says 30 when i turn it on in the game.  And it is not true"): raw rAF timestamps (`fpsmeter.js`). `graphics-pass.md`.
 - **The HUD scales on big screens** (the owner: "The text in the top left does not scale with screen size.  I am testing on my tv and that text is tiny."): `--hud-scale` (`index.html`), phones unchanged; new HUD sizes are `calc(N px * var(--hud-scale))`. `tests/hud.test.mjs`; `hud-scale.md`.
-- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. **There is no sound on / off control** (removed at the owner's request, 2026-11-29). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
+- **Sound has to be heard on the phone's own speaker** ("I am not hearing sound"). Keep all three fixes (a tap, the silent switch, `LEVEL`: `sound.md`). The owner then said "the voices need to be louder": `VOICE_RMS` 0.11 / `VOICE_PEAK` 0.41, and the riding bed ducks to `DUCK` 0.4 under a spoken line. Later: "sound is not working from the start, i have to go in and adjust the sound to get it to work" (`sound.start()` on the first tap). Then "the sound is gone until i touch the screen again": pause only mutes. No sound on / off or mute toggle (removed 2026-11-29); "Need a volume slider in settings.": a master volume slider in Settings (`volume.js`). The wind is muted ("lets try muting the background \"Wind\" sound": `WIND_LEVEL` 0, `sound.md`).
 - **The tyre on dirt is the sound the owner cares about** ("the sound of the tire going over dirt when you are on a trail that is VERY ASMR"): `gritBuffer` in `audio.js`, separate grains. Made sandier: "less gravel and more sandy"; the gravel was "annoying, not ASMR" (10 dB down), "a smidge lower" (2 dB); then "still hard on the ears": `GRIT_LEVEL` 0.12. `sound.md`.
 - **Bridge planks** ("a sound effect for going over bridges that sounds like going over wood planks. Thump Thump Thump Thump Thump real fast"): `Sound._planks()`; `sound.md`.
 - **Pushback beep and haptic buzz** ("When I hit pushback there should be a slight beep, then haptic feedback as it approaches nosedive territory. That is what the real onewheel does"). `sim.beep`, `sim.haptic`; `Sound._warn()` ("just one beep", twice "a bit quieter"), `rumble.js`; HUD "Ease off — nosedive risk". `physics.test`; `sound.md`. Then "Also there is no haptic feedback in the controller when I hit pushback": firmer. "remove the first pushback beep": no 22 mph sound. "lower the volume of the pushback "haptics"": the buzz sound is half (`Sound._warn`). Then "change the haptic buzz pushback sound to start at 28mph.  and lower the volume of it a bit.": `V_BUZZ` 28 mph (sound and rumble). Then "also lower the volume down some more for the pushback warning.  for me, it is always on.  I think in workshop we could have some board tuning settings and turning off pushback warning could be one of them." and "The pushback sound was faster.  Was that because it is starting later so it is already at the max warning?" (yes): the buzz rises over `BUZZ_RAMP` 3 mph; Workshop "Board tuning" switch (`tf-board-tune`); `sound.md`, `workshop.md`.
@@ -99,7 +99,7 @@ src/
   ambulance.js rideover.js  ambulance; Ride over
   pileup.js health.js  pile-ups; health
   menuflow.js checkpoints.js  title screen steps; Start at
-  menumusic.js  menu music
+  menumusic.js volume.js  music; volume
   segments.js times.js  segment timing; Times
   tutorial.js  Learn to ride
   riderload.js  rider switching
@@ -126,15 +126,15 @@ src/
     trees.js forest.js  trees
     groundcover.js meadowcards.js  props, grass, flowers
     mushrooms.js  mushroom trip, drawn
-    water.js structures.js  water; bridges, cabins, lookout
+    water.js structures.js  water; bridges, cabins
     lakeplan.js greatlake.js  a great lake; drawn
-    paper.js treemetrics.js lowpoly.js  Low-poly (pure, pure, drawn)
+    paper.js treemetrics.js lowpoly.js  Low-poly
     ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
     brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js  where
     slowplan.js  boulder gardens, splits, fords
     skillplan.js skills.js  skills features; drawn
     fauna.js critters.js wildlife.js  wildlife: logic; models; drawn
-    passersby.js folk.js traffic.js rescue.js  traffic; people; drawn; ambulance
+    passersby.js folk.js traffic.js rescue.js  traffic
     blank.jpg  ez-tree photo stand-in
   rider/
     physics.js  BoardSim
@@ -144,13 +144,13 @@ src/
     stepoff.js  step off, quick stop
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
-  steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
+  steersens.test.mjs  board sensitivity
   trip.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 

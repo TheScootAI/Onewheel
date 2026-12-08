@@ -301,3 +301,29 @@ test('launch music on another context is stopped, never adopted', () => {
   assert.equal(window.__tfMusic, null);
   assert.notEqual(s.mus && s.mus.el, el);
 });
+
+// The master volume (the owner, 2026-12-08: "Need a volume slider in settings."; volume.js): one gain after the
+// compressor, so the mix, the music's and a card's routes (all into `out`) go through it; at 100% exactly 1.
+test('the master volume is one gain between the compressor and the speaker: 1 at 100%, v * v, kept from before start()', () => {
+  const s = new Sound();
+  tap(() => s.start());
+  clearTimeout(s.wakeTimer);
+  assert.equal(s.vol.gain.value, 1, 'default: a gain of exactly 1 (today’s levels, bit for bit)');
+  assert.equal(s.master.gain.value, 2.4, 'LEVEL untouched');
+  s.setVolume(0.5);
+  assert.equal(s.vol.gain.value, 0.25, 'v squared');
+  s.setVolume(0);
+  assert.equal(s.vol.gain.value, 0);
+  s.setVolume(7);
+  assert.equal(s.volume, 1, 'clamped');
+  assert.equal(s.vol.gain.value, 1);
+  s.setPaused(true);
+  s.setPaused(false);
+  assert.equal(s.vol.gain.value, 1, 'the pause mutes its own gain, never this one');
+  assert.notEqual(s.vol, s.mute);
+  const pre = new Sound();
+  pre.setVolume(0.6);
+  tap(() => pre.start());
+  clearTimeout(pre.wakeTimer);
+  assert.ok(Math.abs(pre.vol.gain.value - 0.36) < 1e-12, 'a volume set before the context exists is applied when it is built');
+});

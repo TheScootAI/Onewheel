@@ -284,6 +284,15 @@
       .seg button.info { flex: 0 0 44px; min-width: 44px; padding: 10px 0; border-radius: 50%; font-size: 18px; font-weight: 700; font-style: italic; font-family: Georgia, serif; letter-spacing: 0; }
       #startPick .arr { flex: 0 0 44px; min-width: 44px; padding: 10px 0; font-size: 22px; line-height: 1; letter-spacing: 0; } /* no colour here: an id rule once forced light text on Low-poly's cream; .seg button.aux and the style's own rules decide */
       .seg button.arr { color: var(--ink); }
+      /* the master volume slider: a 44 px tall touch target, the track in the menu's glass, the filled part and thumb in ink */
+      #volPick { align-items: center; gap: 10px; }
+      #volume { --v: 100%; flex: 1 1 auto; min-width: 0; height: 44px; margin: 0; padding: 0; background: transparent; -webkit-appearance: none; appearance: none; touch-action: pan-y; cursor: pointer; border-radius: 14px; }
+      #volume::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--ink) var(--v), var(--glass) var(--v)); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25); }
+      #volume::-moz-range-track { height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--ink) var(--v), var(--glass) var(--v)); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.25); }
+      #volume::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -8px; border-radius: 50%; background: var(--ink); border: 2px solid var(--accent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4); }
+      #volume::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); border: 2px solid var(--accent); }
+      #volume:focus { outline: none; }
+      #volOut { flex: 0 0 3.2em; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
       #startPick #startKind { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       #startPick #startMore { letter-spacing: 0; font-weight: 700; } /* \u203a| : skip on to the next of this kind (it was a word, Next, that read like the step button) */
       /* a phone held sideways: the settings' labels beside their buttons, not over them (a fifth group, Start at, made a third row) */
@@ -609,6 +618,8 @@
             <div class="grp"><span class="lbl">Start at</span><div class="seg" id="startPick"><button id="startPrev" class="aux arr" aria-label="Previous checkpoint kind">&lsaquo;</button><button id="startKind" title="Start a little before a trail feature, to try that part of the trail">Start</button><button id="startNext" class="aux arr" aria-label="Next checkpoint kind">&rsaquo;</button><button id="startMore" class="aux arr" aria-label="Next one of these along the trail" title="The next one of these along the trail" hidden>&rsaquo;|</button></div></div>
             <!-- time of day (timeofday.js); FPS and Full screen share its line -->
             <div class="grp"><span class="lbl">Time</span><div class="seg"><span class="pick" id="timePick"><button data-time="day" data-tag="Easy" title="The forest by day. The easy ride.">Day</button><button data-time="sunset" data-tag="Harder" title="Golden hour: a low sun, long shadows, tougher visibility. The harder ride.">Sunset</button></span><button id="fpsBtn" class="aux" title="Show the frame rate while riding">FPS</button><button id="fsBtn" class="aux" hidden>Full screen</button></div></div>
+            <!-- master volume (volume.js, audio.js setVolume; the owner: "Need a volume slider in settings."): drag, arrows, or a controller's left / right on it -->
+            <div class="grp"><span class="lbl" id="volLbl">Volume</span><div class="seg" id="volPick"><input type="range" id="volume" min="0" max="100" step="1" value="100" aria-label="Volume" aria-valuetext="100%"><output id="volOut" for="volume">100%</output></div></div>
           </div>
         </section>
         <section class="step" id="stepRide">
@@ -869,6 +880,10 @@
         var MUSIC = { url: 'assets/music/menu.mp3', level: 0.25, fade: 1.5, master: 2.4 };
         function musicMult(s) { var m = /[?&]music=([^&#]*)/.exec(s || ''); if (!m) return 1; var n = Number(m[1]); return isFinite(n) && m[1] !== '' ? Math.min(4, Math.max(0, n)) : 1; }
         var mult = musicMult(location.search), tune = null, fetching = false, wanted = false;
+        // the master volume (src/volume.js: ?volume=, else the saved tf-volume, else 1; gain = v * v, after the compressor as in audio.js)
+        function volumeOf(s, saved) { var m = /[?&]volume=([^&#]*)/.exec(s || ''), n = m && m[1].trim() !== '' ? Number(m[1]) : NaN; if (!isFinite(n)) n = saved == null || String(saved).trim() === '' ? 1 : Number(saved); return isFinite(n) ? Math.min(1, Math.max(0, n)) : 1; }
+        var vol = 1;
+        try { vol = volumeOf(location.search, localStorage.getItem('tf-volume')); } catch (e) { vol = volumeOf(location.search, null); }
         function fetchMusic() { // (bytes only, as the game would: the service worker keeps them)
           if (fetching || mult <= 0) return;
           fetching = true;
@@ -882,12 +897,13 @@
           if (!tune) return; // (it plays on arrival, or at the next tap)
           try {
             if (!M) {
-              var a = new Audio(URL.createObjectURL(tune)), g = c.createGain(), k = c.createDynamicsCompressor();
+              var a = new Audio(URL.createObjectURL(tune)), g = c.createGain(), k = c.createDynamicsCompressor(), v = c.createGain();
               a.loop = true;
               a.setAttribute('playsinline', '');
               g.gain.value = 0;
-              c.createMediaElementSource(a).connect(g).connect(k).connect(c.destination);
-              M = window.__tfMusic = { el: a, gain: g, comp: k, ctx: c, t0: -1, taken: false };
+              v.gain.value = vol * vol;
+              c.createMediaElementSource(a).connect(g).connect(k).connect(v).connect(c.destination);
+              M = window.__tfMusic = { el: a, gain: g, comp: k, vol: v, ctx: c, t0: -1, taken: false };
             }
             if (!M.el.paused) return;
             var p = M.el.play();
