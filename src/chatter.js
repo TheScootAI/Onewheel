@@ -666,11 +666,12 @@ export function bartLines(character) {
 // and are all talking about the trip they are on." and "And yes the dialog never mentions they did drugs, just they are
 // finding it trippy and such."). main.js passes the PLAYER's phase as s.trip (world/tripplan.js tripState: 'out',
 // 'field', 'band', 'grove', 'exit', 'tail'); this file never imports tripplan.js. On each edge, once per trip:
-//   tripField    entering the field (TRIP.field s after it begins)       a friend
+//   tripField    in the field once it is whole (s.tripThick >= TRIP.thick, tripplan.js fieldAlong)  a friend
 //   tripColor    the entry band, the ground all colours                   a friend
 //   tripHuge     the grove: the giant mushrooms (solo: the player's own rider, the one line a solo ride hears)
-//   tripAnimals  in the grove, TRIP.animals s after the giants, unless a trip conversation (CONVO_ZONE) is had there
-//   tripOut      the exit band, the world going back to normal            a friend
+//   tripAnimals  in the grove, TRIP.animals s after the giants; with a trip conversation (CONVO_ZONE) to be had, only
+//                if it has not started TRIP.fallback s after it was due: one or the other, never both
+//   tripOut      past the field's end (phase back to 'out'), the world back to normal   a friend
 // One speaker at a time and the chat's quiet as ever (P_CHAT); anything above the chat outranks it. Inside the trip
 // the ordinary conversations wait; the zoned ones play only in the grove, one a trip. Its own draws (trng): with no
 // s.trip nothing changes. THE CONTENT RULE: wonder at a world gone strange (the colours, the huge mushrooms, the animals
@@ -679,7 +680,7 @@ export function bartLines(character) {
 // Gent and Michelle have only a line or two: their sprites are at the 2,000,000 B limit (docs/voices.md).
 export const TRIP_EVENTS = ['tripField', 'tripColor', 'tripHuge', 'tripAnimals', 'tripOut'];
 export const TRIP_PHASES = ['field', 'band', 'grove', 'exit']; // in the trip: no ordinary conversation starts
-export const TRIP = { field: [3, 6], color: [1, 4], huge: [1, 3], convo: [6, 12], animals: [10, 18], out: [1, 4], wait: 12 };
+export const TRIP = { thick: 0.9, field: [1, 4], color: [1, 4], huge: [1, 3], convo: [6, 12], animals: [10, 18], fallback: 25, out: [1, 4], wait: 12 };
 export const TRIP_BANNED = [/\bdrugs?\b/i, /\bhigh\b/i, /\bstoned\b/i, /\bshrooms?\b/i, /\b(eat|eats|eating|ate|eaten)\b/i, /\btast(e|ed|es|ing|y)\b/i, /\bdosed?\b/i, /\btrip\b/i, /\btripping\b/i, /\btrips\b/i, /\bmagic\b/i, /\bhallucinat/i, /\bsober\b/i, /\blick(ed|s)?\b/i, /\btea\b/i, /\bbrownies?\b/i, /\bpsychedelic/i, /\bacid\b/i, /\bkick(s|ed|ing)? in\b/i, /\btak(e|es|ing) effect\b/i, /\b(wear|wears|wearing|wore) off\b/i, /\bcom(e|ing) down\b/i, /\bseeing things\b/i, /\bsubstances?\b/i, /\bbuzz(ed)?\b/i, /\bfungi\b/i];
 export const TRIP_LINES = {
   rootbeer: {
@@ -1096,21 +1097,25 @@ export class Chatter {
     const st = this.tripSt;
     const range = ([a, b]) => this.now + a + (b - a) * this.trng();
     const say = (event, at) => this._has('friend', event) && this._add({ at, until: at + TRIP.wait, prio: P_CHAT, speaker: 'friend', event });
+    // the field: once it is whole around the player (s.tripThick, tripplan.js fieldAlong), not at its first few mushrooms
+    if (ph === 'field' && !st.field && s.tripThick >= TRIP.thick) say('tripField', range(TRIP.field)), (st.field = true);
     if (ph === st.phase) {
-      // in the grove: the animals running along, unless a trip conversation was had here
+      // in the grove: the animals running along, unless a trip conversation was had here (one or the other)
       if (ph === 'grove' && st.animalsAt != null && this.now >= st.animalsAt) {
         st.animalsAt = null;
-        if (!st.convoHad) say('tripAnimals', this.now);
+        if (!st.convoHad) say('tripAnimals', this.now), (st.convoHad = true);
       }
       return;
     }
+    const was = st.phase;
     st.phase = ph;
     if (ph === 'out') {
+      // the field behind, the world back to normal: the way out (only after a trip's giants)
+      if (TRIP_PHASES.includes(was) || was === 'tail') if (st.huge && !st.out) say('tripOut', range(TRIP.out));
       this.tripSt = { phase: 'out' }; // (the next trip is a new one)
       return;
     }
-    if (ph === 'field' && !st.field) say('tripField', range(TRIP.field)), (st.field = true);
-    else if (ph === 'band' && !st.color) say('tripColor', range(TRIP.color)), (st.color = true);
+    if (ph === 'band' && !st.color) say('tripColor', range(TRIP.color)), (st.color = true);
     else if (ph === 'grove' && !st.huge) {
       st.huge = true;
       const at = range(TRIP.huge);
@@ -1118,8 +1123,10 @@ export class Chatter {
       if (this._has('friend', 'tripHuge')) say('tripHuge', at);
       else if (this._has('player', 'tripHuge')) this._add({ at, until: at + TRIP.wait, prio: P_CHAT, speaker: 'player', event: 'tripHuge' });
       st.convoAt = range(TRIP.convo);
-      st.animalsAt = range(TRIP.animals);
-    } else if (ph === 'exit' && !st.out) say('tripOut', range(TRIP.out)), (st.out = true);
+      // (a trip conversation this ride can have: the animals line only if it has not started by then, TRIP.fallback s on)
+      const zoned = Object.keys(CONVO_ZONE).some((i) => this._convoHave(s, +i));
+      st.animalsAt = zoned ? st.convoAt + TRIP.fallback : range(TRIP.animals);
+    }
   }
 
   /** A tail fall's remark (STEEP_AFTER): queued STEEP_AFTER s after the player is up again, by a friend, about the player. */
