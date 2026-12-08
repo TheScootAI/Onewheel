@@ -9,10 +9,10 @@
 
 import { nearest, hints } from './padnav.js';
 
-/** Buttons that are on screen now (not hidden, not in a step that is not showing). */
+/** Buttons (and the volume slider: left / right on it change it, main.js navMove) that are on screen now (not hidden, not in a step that is not showing). */
 function shown(root) {
   if (!root) return [];
-  return [...root.querySelectorAll('button')].filter((b) => !b.hidden && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden');
+  return [...root.querySelectorAll('button, input[type=range]')].filter((b) => !b.hidden && b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden');
 }
 
 export class PadUI {

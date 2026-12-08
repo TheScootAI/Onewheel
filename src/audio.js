@@ -27,6 +27,7 @@
 import { clamp } from './util.js';
 import { onDeck } from './world/land.js';
 import { MUSIC_LEVEL, MUSIC_FADE, MUSIC_URL, fadeStep, musicParam } from './menumusic.js';
+import { VOLUME_DEFAULT, clampVolume, volumeGain } from './volume.js';
 import { mp3Frames, lineSlice, sliceStart, VoiceCache, bufferBytes, lineKey, levelAt, planLines } from './voiceslice.js';
 
 const LEVEL = 2.4; // master gain
@@ -220,6 +221,7 @@ export class Sound {
   constructor() {
     this.ctx = null;
     this.paused = false;
+    this.volume = VOLUME_DEFAULT; // the Settings slider (volume.js); its gain sits after the compressor (start(), setVolume())
     this.calm = false; // Learn to ride: an empty field with no tread, so no forest bed (its gusts) and no tyre-on-grass hush (the owner: "i hear a wind noise in the tutorial.  Remove it."; "birds are fine.  Just the constant white noise needs to go"); the birds, motor and voices stay
     this.birdTimer = 2;
     // Voices (chatter.js decides who says what): voices.json lists, per character, a sprite file
@@ -632,6 +634,17 @@ export class Sound {
     return this.overOut;
   }
 
+  /** The master volume, 0..1 (the Settings slider, volume.js): eased (setTargetAtTime) so a drag never clicks. Before start(), kept for it. */
+  setVolume(v) {
+    this.volume = clampVolume(v);
+    if (!this.vol) return;
+    const g = this.vol.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(volumeGain(this.volume), t, 0.03);
+    g.setValueAtTime(volumeGain(this.volume), t + 0.3); // (then exactly there: 100% is a gain of 1 again, not 0.99999)
+  }
+
   /** The pause / menu mute: a quick fade, so nothing clicks. */
   _setMute(on) {
     if (!this.mute) return;
@@ -662,7 +675,11 @@ export class Sound {
     // the pause: a gain to 0, never ctx.suspend() (see the header)
     const mute = (this.mute = ctx.createGain());
     mute.gain.value = 1;
-    master.connect(mute).connect(comp).connect(ctx.destination);
+    // the master volume (the owner: "Need a volume slider in settings."): last, after the compressor, so the music's and a
+    // card's routes round the mute (both into `this.out`) go through it too; at 100% a gain of exactly 1 (volume.js)
+    const vol = (this.vol = ctx.createGain());
+    vol.gain.value = volumeGain(this.volume);
+    master.connect(mute).connect(comp).connect(vol).connect(ctx.destination);
     // iOS parks the context ('interrupted') when the page is hidden, a call comes in or another app
     // takes the speaker: try again whenever it says so and whenever the page comes back
     const retry = () => {
@@ -809,6 +826,7 @@ export class Sound {
       L.gain.gain.cancelScheduledValues(0);
       L.gain.disconnect();
       L.comp.disconnect();
+      if (L.vol) L.vol.disconnect(); // (the launch page's own volume gain: this route's `this.vol` takes over)
       if (L.ctx !== ctx || L.el.error) {
         L.el.pause();
         return false;

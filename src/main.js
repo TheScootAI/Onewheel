@@ -53,6 +53,7 @@ import { Input } from './input.js';
 import { Rumble, fallFeel, rutScale } from './rumble.js';
 import { PadUI } from './padui.js';
 import { Repeat, actionFor } from './padnav.js';
+import { VOLUME_KEY, startVolume, stepVolume, volumeLabel } from './volume.js';
 import { controlsHelp } from './padnav.js';
 import { Hud } from './hud.js';
 import { Post } from './post.js';
@@ -762,6 +763,8 @@ async function boot() {
   else if (RIDE_MODES.includes(AUTORIDE?.controls)) setControls(AUTORIDE.controls, false); // (the finish card's pick: leaveTutorial saved it too)
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  const volSlider = document.getElementById('volume');
+  let volumeNow = 1; // (setVolume, below: the saved or ?volume= one from boot)
   sound.speedScale = SCALE;
   sound.calm = TUTORIAL;
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
@@ -1761,6 +1764,35 @@ async function boot() {
     }
   }
 
+  // Master volume (the owner, 2026-12-08: "Need a volume slider in settings."): the Settings step's slider, so the pause
+  // screen's too. volume.js is the maths (gain v * v, 100% exactly 1), audio.js setVolume the gain after the compressor.
+  // Saved as tf-volume; ?volume=<0..1> wins for this page (saved only once the slider is moved).
+  function setVolume(v, save) {
+    volumeNow = v;
+    sound.setVolume(v);
+    const pct = Math.round(v * 100);
+    if (+volSlider.value !== pct) volSlider.value = String(pct);
+    volSlider.style.setProperty('--v', pct + '%');
+    volSlider.setAttribute('aria-valuetext', volumeLabel(v));
+    document.getElementById('volOut').textContent = volumeLabel(v);
+    if (save)
+      try {
+        localStorage.setItem(VOLUME_KEY, String(v));
+      } catch {
+        /* storage may be unavailable */
+      }
+  }
+  volSlider.addEventListener('input', () => setVolume(+volSlider.value / 100, true));
+  {
+    let saved = null;
+    try {
+      saved = localStorage.getItem(VOLUME_KEY);
+    } catch {
+      /* storage may be unavailable */
+    }
+    setVolume(startVolume(location.search, saved), false);
+  }
+
   // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It always
   // starts off (the owner asked for that); switching it on lasts until the page is reloaded.
   const fpsBtn = document.getElementById('fpsBtn');
@@ -2281,6 +2313,14 @@ async function boot() {
     const root = navRoot(s);
     if (!root) return;
     if (s === 'times' && !cardOpen && (dir === 'up' || dir === 'down')) return timesPanel.scroll(dir === 'up' ? -1 : 1); // (the list scrolls; Back is the only button. A tutorial card's buttons stack on a phone held upright: there every direction moves the ring)
+    // left / right on the volume slider change it (5%, held: repeats), as the ring sits on it or (arrow keys) a click left it focused
+    const slider = padui.ring && padui.focus === volSlider ? volSlider : document.activeElement === volSlider && s === 'menu' ? volSlider : null;
+    if (slider && (dir === 'left' || dir === 'right') && slider.getClientRects().length) {
+      const was = volumeNow;
+      setVolume(stepVolume(volumeNow, dir === 'right' ? 1 : -1), true);
+      if (volumeNow !== was) rumble.play('focus');
+      return;
+    }
     const was = padui.ring;
     padui.showRing(true);
     if (padui.move(root, dir, navPreferred(s)) || !was) rumble.play('focus');
