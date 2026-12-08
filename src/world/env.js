@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { hillView, lakeOpen, relief, groundHeight, openness } from './land.js';
 import { vistaView, rollView } from './vistaplan.js';
 import { damp, smoothstep } from '../util.js';
-import { TIME, ART, PAPER_STYLE } from '../timeofday.js';
+import { TIME, ART, PAPER_STYLE, TIME_PRESETS, TIME_NAME, styled } from '../timeofday.js';
+import { LOWPOLY } from './paper.js';
 import { KIT } from '../styles.js';
 
 const HAZE_LIFT = 0.42; // how much of the haze is left behind at the top of a mountain
@@ -295,17 +296,25 @@ void main() {
   gl_Position = p.xyww;
 }`;
 
-const DISC = TIME.disc;
-const SUN_DISC = `  col += ${glc(COLORS.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
-const SUN_GLOW = `col += ${glc(COLORS.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
-const SUN_DISC_AND_GLOW = `  col += ${glc(COLORS.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
-
-const SKY_FRAG = /* glsl */ `
+/**
+ * The sky dome's fragment shader for a time of day as a style lights it (`T`: timeofday.js TIME, or a preset styled
+ * by another look), `paper` the low-poly sky's bands, triangle clouds and ridgelines, `kit` / `art` the Pixar clouds
+ * and the cartoon's cover. The page's own sky is skyFrag(TIME, PAPER_STYLE, KIT, ART); the mushroom trip's paper sky
+ * (Environment.tripSky) is the same function with the low-poly's numbers, so neither text is written twice.
+ */
+function skyFrag(T, paper, kit, art) {
+  const C = (c) => glc(col(c));
+  const DISC = T.disc;
+  const SUN_DISC = `  col += ${C(T.sun)} * smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)}; // the disc, behind the far hills`;
+  const SUN_GLOW = `col += ${C(T.sun)} * (pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)}); // its glow, in front of them`;
+  const SUN_DISC_AND_GLOW = `  col += ${C(T.sun)} * (smoothstep(0.9993, 0.9997, sd) * ${DISC[0].toFixed(1)} + pow(sd, 180.0) * ${DISC[1].toFixed(1)} + pow(sd, 24.0) * ${DISC[2].toFixed(2)});`;
+  const band = T.band ? /* glsl */ `\n  col = mix(col, ${C(T.band)}, smoothstep(0.0, 0.035, h) * exp(-h * 9.0) * 0.9);` : '';
+  return /* glsl */ `
 precision highp float;
 varying vec3 vDir;
 uniform float uTime;
 ${ATMOSPHERE_GLSL}
-${PAPER_STYLE ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
+${paper ? 'float owSaw(float x) { return abs(fract(x * 0.159155 + 0.25) * 2.0 - 1.0) * 2.0 - 1.0; } // a sine folded into straight lines\nfloat owSawD(float x) { return 0.5 - fract(x * 0.159155 + 0.25); }\n' : ''}float fbm(vec2 p) {
   float a = 0.5, s = 0.0;
   for (int i = 0; i < 5; i++) { s += a * owNoise(p); p = p * 2.03 + 11.7; a *= 0.5; }
   return s;
@@ -314,32 +323,32 @@ void main() {
   vec3 d = normalize(vDir);
   vec3 sun = OW_SUN;
   float h = max(d.y, 0.0);
-  vec3 fogC = ${glc(COLORS.fog)};
-  vec3 zen = ${glc(COLORS.zenith)};
-  ${PAPER_STYLE ? '// (low-poly: the sky rises in a few soft-edged bands of paper)\n  float hb = pow(h, 0.55) * 6.0; hb = (floor(hb) + smoothstep(0.42, 0.58, fract(hb))) / 6.0;\n  vec3 skyMid = ' + glcs(TIME.skyMid) + ';\n  vec3 col = hb < 0.34 ? mix(fogC, skyMid, hb / 0.34) : mix(skyMid, zen, (hb - 0.34) / 0.66);' : `vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));`}${skyBandGlsl('col', 'h')}
+  vec3 fogC = ${C(T.fog)};
+  vec3 zen = ${C(T.zenith)};
+  ${paper ? '// (low-poly: the sky rises in a few soft-edged bands of paper)\n  float hb = pow(h, 0.55) * 6.0; hb = (floor(hb) + smoothstep(0.42, 0.58, fract(hb))) / 6.0;\n  vec3 skyMid = ' + glcs(T.skyMid) + ';\n  vec3 col = hb < 0.34 ? mix(fogC, skyMid, hb / 0.34) : mix(skyMid, zen, (hb - 0.34) / 0.66);' : `vec3 col = mix(fogC, zen, pow(h, ${SKY_RISE}));`}${band}
   float sd = max(dot(d, sun), 0.0);
   // same inscatter term as the fog so horizon and fogged geometry match
   col = mix(col, OW_FOG_SUN, owSunScatter(d) * (1.0 - pow(h, 0.7) * 0.6));
   // clouds
-  ${KIT === 'pixar' ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
+  ${kit === 'pixar' ? `// the Pixar look: heaped cumulus with clean edges, lit on the side toward the sun, violet underneath
   if (d.y > 0.03) {
     vec2 cp = d.xz / (d.y + 0.16) * 1.15 + vec2(uTime * 0.004, uTime * 0.0015);
     float m = fbm(cp) + (fbm(cp * 2.7 + 3.1) - 0.5) * 0.24;
-    float cov = smoothstep(${ART.cloud[0].toFixed(2)}, ${ART.cloud[1].toFixed(2)}, m) * smoothstep(0.03, 0.2, d.y);
+    float cov = smoothstep(${art.cloud[0].toFixed(2)}, ${art.cloud[1].toFixed(2)}, m) * smoothstep(0.03, 0.2, d.y);
     vec2 sl = cp + normalize(sun.xz + 1e-4) * 0.1;
     float lit = clamp((m - fbm(sl) - (fbm(sl * 2.7 + 3.1) - 0.5) * 0.24) * 5.0 + 0.6, 0.0, 1.0);
-    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, lit);
+    vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, lit);
     col = mix(col, cc, cov * 0.96);
   }` : `if (d.y > 0.02) {
     vec2 cp = d.xz / (d.y + 0.12) * 1.6 + vec2(uTime * 0.006, uTime * 0.002);
-${PAPER_STYLE ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones toward the top of a bank)
+${paper ? `    // (low-poly: clouds of flat triangles, each one tone, lit ones toward the top of a bank)
     vec2 cq = owTri(cp * 7.0) / 7.0;
     float c = fbm(cq * 0.8 + 3.1);
     float cov = step(0.6, c) * step(0.07, d.y);
-    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, clamp((c - 0.6) * 9.0 + owHash(cq * 91.7) * 0.5 + 0.25 * sd, 0.0, 1.0));
+    vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, clamp((c - 0.6) * 9.0 + owHash(cq * 91.7) * 0.5 + 0.25 * sd, 0.0, 1.0));
     col = mix(col, cc, cov * 0.92);` : `    float c = fbm(cp);
-    float cov = smoothstep(${ART ? ART.cloud[0].toFixed(2) : '0.5'}, ${ART ? ART.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
-    vec3 cc = mix(${glcs(TIME.clouds[0])}, ${glcs(TIME.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
+    float cov = smoothstep(${art ? art.cloud[0].toFixed(2) : '0.5'}, ${art ? art.cloud[1].toFixed(2) : '0.78'}, c) * smoothstep(0.02, 0.22, d.y);
+    vec3 cc = mix(${glcs(T.clouds[0])}, ${glcs(T.clouds[1])}, smoothstep(0.5, 0.9, c) * (0.5 + 0.5 * sd));
     col = mix(col, cc, cov * 0.85);`}
   }`}
   // Far ranges: three lines of hills beyond anything that is drawn, each paler than the one
@@ -349,19 +358,36 @@ ${PAPER_STYLE ? `    // (low-poly: clouds of flat triangles, each one tone, lit 
   float az = atan(d.x, d.z);
   vec3 haze = mix(fogC, OW_FOG_SUN, owSunScatter(d));
   float rise = smoothstep(-0.004, 0.03, d.y); // the ranges stand in the haze: nothing shows at their feet
-${TIME.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
+${T.discBehindHills ? SUN_DISC + '\n' : ''}  for (int i = 0; i < 3; i++) {
     float fi = float(i);
-${PAPER_STYLE ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
+${paper ? `    // (low-poly: angular ridgelines, a lit and a shaded side to each peak)
     float line = (0.135 - fi * 0.038) + (0.05 - fi * 0.01) * (0.5 * owSaw(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * owSaw(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * owSaw(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = step(d.y, line);
     float side = step(0.0, owSawD(az * (7.0 + fi * 2.0) + 4.0 + fi));
-    col = mix(col, mix(haze, ${glc(COLORS.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${KIT === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${KIT === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
+    col = mix(col, mix(haze, ${C(T.ranges)} * (0.82 + 0.36 * side), (0.3 + fi * 0.2) * rise), under);` : `    float line = ${kit === 'pixar' ? '1.5 * ' : ''}(0.125 - fi * 0.036) + ${kit === 'pixar' ? '1.7 * ' : ''}(0.042 - fi * 0.009) * (0.5 * sin(az * (3.0 + fi) + 1.3 + fi * 2.1) + 0.3 * sin(az * (7.0 + fi * 2.0) + 4.0 + fi) + 0.2 * sin(az * (13.0 + fi * 5.0) + 0.7 * fi));
     float under = smoothstep(line + 0.0035, line - 0.0035, d.y);
-    col = mix(col, mix(haze, ${glc(COLORS.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
+    col = mix(col, mix(haze, ${C(T.ranges)}, (0.3 + fi * 0.17) * rise), under);`}
   }
-  ${TIME.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
+  ${T.discBehindHills ? SUN_GLOW : '// sun disc + glow\n' + SUN_DISC_AND_GLOW}
   gl_FragColor = vec4(col, 1.0);
 }`;
+}
+const SKY_FRAG = skyFrag(TIME, PAPER_STYLE, KIT, ART);
+
+// The mushroom trip's look (docs/features/mushroom-trip.md "The look"): in its grove the sky, the haze and the light
+// are the low-poly style's (paper.js TIME_OVERLAY on this time of day), by the camera's share of the way through the
+// entry and exit bands (main.js hands it over: tripplan.js tripAt, a function of where, never of time). Only uniforms
+// and light colours move: Original's materials and their text are not touched. The haze toward the sun (OW_FOG_SUN,
+// baked into every material) stays this page's, so the paper sky keeps it at the horizon too.
+const PAPER_TIME = styled(TIME_PRESETS[TIME_NAME], LOWPOLY, TIME_NAME);
+/** The trip's paper sky dome's fragment shader: the low-poly's sky (skyFrag), its alpha the share (uMix). */
+export const tripSkyFrag = () =>
+  skyFrag(PAPER_TIME, true, null, null)
+    .replace(ATMOSPHERE_GLSL, ATMOSPHERE_GLSL + (PAPER_STYLE ? '' : TRI_GLSL))
+    .replace('uniform float uTime;', 'uniform float uTime;\nuniform float uMix;')
+    .replace('gl_FragColor = vec4(col, 1.0);', 'gl_FragColor = vec4(col, uMix);');
+/** One look's sky light: the fog's colour, the sun's and the fill's colours and strengths, the haze's scale. */
+const lookOf = (T) => ({ fog: col(T.fog), sun: col(T.sun), sunI: T.sunIntensity, hemiSky: col(T.hemiSky), hemiGround: col(T.hemiGround), hemiI: T.hemiIntensity, fogScale: T.fogScale });
 
 // --- Golden hour only: sun fans and dust motes (TIME.beams, TIME.motes; neither exists by day) ---
 //
@@ -488,7 +514,7 @@ export class Environment {
 
     this.fogDensity = quality.fogDensity * TIME.fogScale;
     scene.fog = new THREE.FogExp2(COLORS.fog, this.fogDensity);
-    scene.background = COLORS.fog;
+    scene.background = COLORS.fog.clone(); // (its own colour: the trip's look moves it with the fog, tripLook)
 
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 16),
@@ -515,7 +541,12 @@ export class Environment {
     pmrem.dispose();
     scene.environmentIntensity = TIME.envIntensity;
 
-    scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY));
+    this.hemi = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, HEMI_INTENSITY);
+    scene.add(this.hemi);
+    // the mushroom trip's look (tripLook): this page's and the low-poly's, and the share between them
+    this.looks = [lookOf(TIME), lookOf(PAPER_TIME)];
+    this.tripShare = 0;
+    this.tripSkyMesh = null;
 
     this.sun = new THREE.DirectionalLight(COLORS.sun, SUN_INTENSITY);
     this.sun.castShadow = true;
@@ -639,6 +670,72 @@ export class Environment {
     for (const m of this.fans) m.visible = false;
   }
 
+  /**
+   * The mushroom trip's paper sky (built ahead of a trip with its kit, main.js tripKit): a second dome over the page's
+   * own, drawn after it and blended by the share (opaque: before every transparent thing, so the spores and dust draw
+   * over it), hidden until a band. Returns the mesh for the warm-up.
+   */
+  tripSky() {
+    if (this.tripSkyMesh) return this.tripSkyMesh;
+    const frag = tripSkyFrag();
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: SKY_VERT,
+      fragmentShader: frag,
+      uniforms: { uTime: shared.uTime, uMix: { value: 0 } },
+      side: THREE.BackSide,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+      blending: THREE.CustomBlending, // (blended, yet in the opaque list: transparent stays false)
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+    });
+    mat.name = 'ow-trip-sky';
+    const mesh = new THREE.Mesh(this.sky.geometry, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 1000.5; // right after the page's sky
+    mesh.visible = false;
+    mesh.name = 'trip-sky';
+    this.scene.add(mesh);
+    this.tripSkyMesh = mesh;
+    this.tripLook(this.tripShare, true);
+    return mesh;
+  }
+
+  /** Drop the trip's sky (its trip far behind) and go back to the page's own look. */
+  dropTripSky() {
+    this.tripLook(0);
+    if (!this.tripSkyMesh) return;
+    this.scene.remove(this.tripSkyMesh);
+    this.tripSkyMesh.material.dispose(); // (the geometry is the page's sky's)
+    this.tripSkyMesh = null;
+    this.sky.visible = true;
+  }
+
+  /**
+   * The share (0..1) of the way from this page's sky, haze and light to the low-poly's: main.js, from tripplan.js tripAt
+   * at the camera. Colours and strengths only (no program changes); the haze's density follows in update().
+   */
+  tripLook(share, force = false) {
+    share = Math.min(1, Math.max(0, share || 0));
+    if (share === this.tripShare && !force) return;
+    this.tripShare = share;
+    const [a, b] = this.looks;
+    this.scene.fog.color.copy(a.fog).lerp(b.fog, share);
+    this.scene.background.copy(this.scene.fog.color);
+    this.sun.color.copy(a.sun).lerp(b.sun, share);
+    this.sun.intensity = a.sunI + (b.sunI - a.sunI) * share;
+    this.hemi.color.copy(a.hemiSky).lerp(b.hemiSky, share);
+    this.hemi.groundColor.copy(a.hemiGround).lerp(b.hemiGround, share);
+    this.hemi.intensity = a.hemiI + (b.hemiI - a.hemiI) * share;
+    const m = this.tripSkyMesh;
+    if (m) {
+      m.material.uniforms.uMix.value = share;
+      m.visible = share > 0.001;
+      this.sky.visible = share < 0.999; // (inside the grove only the paper sky is drawn)
+    }
+  }
+
   update(camera, dt = 1 / 60, snap = false) {
     const q = this.quality;
     // The haze lies in the valleys: it thins as the camera climbs a mountain, so there is
@@ -646,7 +743,7 @@ export class Environment {
     // and haze is what hides where they stop.
     const high = smoothstep(4, 40, relief(camera.position.x, camera.position.z));
     const roll = rollView(camera.position.x, camera.position.z);
-    const haze = this.fogDensity * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z), VISTA_LIFT * vistaView(camera.position.x, camera.position.z), ROLL_LIFT * roll));
+    const haze = this.fogDensity * (1 + (this.looks[1].fogScale / this.looks[0].fogScale - 1) * this.tripShare) * (1 - Math.max(HAZE_LIFT * high, LAKE_LIFT * lakeOpen(camera.position.x, camera.position.z), HILL_LIFT * hillView(camera.position.x, camera.position.z), VISTA_LIFT * vistaView(camera.position.x, camera.position.z), ROLL_LIFT * roll));
     this.scene.fog.density = snap ? haze : damp(this.scene.fog.density, haze, 1.5, dt);
     shared.uFar.value = snap ? roll : damp(shared.uFar.value, roll, 1.5, dt);
     camera.getWorldDirection(this._f);

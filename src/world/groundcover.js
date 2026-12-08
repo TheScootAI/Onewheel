@@ -12,7 +12,7 @@ import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
 import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
-import { tripZone, fieldAt, tripMushrooms, tripFlowers, TRIP_GROW } from './tripplan.js';
+import { tripZone, tripAt, fieldAt, tripMushrooms, tripFlowers, TRIP_GROW } from './tripplan.js';
 import { mushroomGeometries, mushroomMaterial, Spores } from './mushrooms.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
@@ -23,8 +23,8 @@ import { grassGeometry, flowerGeometry as toonFlowerGeometry } from '../toon/pro
 import { patchLeafLighting, PUSH_GLSL } from './trees.js';
 import { KIT } from '../styles.js';
 import { PAPER_STYLE } from '../timeofday.js';
-import { hex } from './paper.js';
-import { bladeTuft, flowerClump } from './lowpoly.js';
+import { hex, PAPER } from './paper.js';
+import { bladeTuft, flowerClump, lowPolyProps } from './lowpoly.js';
 
 const CELL = 12;
 const GEN_MS = 1.5; // time a frame may spend generating new cells beyond the first (see update)
@@ -387,8 +387,8 @@ function toonCoverMaterial(kind, range, sway = 1, tinted = false) {
 function paperCoverMaterial(range, { plant = false, mode = 'solid', sway = 0.5, card = false } = {}) {
   const blade = mode === 'blade' || mode === 'flower';
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: !blade, side: plant ? THREE.DoubleSide : THREE.FrontSide });
-  const stem = `vec3(${hex(PAPER_STYLE.paper.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
-  const eye = `vec3(${hex(PAPER_STYLE.paper.flower[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  const stem = `vec3(${hex(PAPER.fern[1]).map((n) => n.toFixed(4)).join(', ')})`;
+  const eye = `vec3(${hex(PAPER.flower[1]).map((n) => n.toFixed(4)).join(', ')})`;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: shared.uTime, uWind: shared.uWind, uRange: range, uRider: shared.uRider, uWake: shared.uWake, uRiderDir: shared.uRiderDir });
     shader.vertexShader = shader.vertexShader
@@ -592,6 +592,14 @@ const MUSH_LAYER_CAP = 3000; // (2200 until the owner's "More mushrooms througho
 const MUSH_HIGH_REACH = 35.2; // m: High's reach (0.55 x 64), which MUSH_LAYER_CAP was measured at
 const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, no grass, meadow flowers or ferns;
 // since "the ground should be covered with flowers and mushrooms" the field's own bright flowers stand with them: tripFlowers, below)
+// The mushroom trip's look (docs/features/mushroom-trip.md "The look"): where a style turns to paper on a trip
+// (cover.tripTurn: not Low-poly, not the tutorial), a mushroom, rock, stump or log is drawn in paper (lowpoly.js,
+// mushrooms.js 'paper') when a hash of where it stands is under tripAt there: one look per object, fixed by where it
+// stands, never by time. Into the twin layer 'P' + its key, built ahead of the trip with the tree kit (main.js tripKit:
+// buildTripTwins, showTripTwins, dropTripTwins); until they are shown the base layer draws them as launched. Nothing
+// else changes: the cell's solids and tops, every draw from its random numbers.
+const TWIN = /^(mush|rock|stump|log)\d+$/;
+const TWIN_SEED = 6277;
 const SPORE_CELLS = 2; // the spores rise from the mushrooms in the cells this many either side of the camera's (60 x 60 m)
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
@@ -657,6 +665,8 @@ export class GroundCover {
     this.layers = []; // { key, layer, reach }: key names the per-cell instance list it draws
     this.reach = 0; // furthest any layer is drawn
     this.variants = {}; // prop kind -> number of mesh variants available (0 until loaded)
+    this.tripTurn = false; // a mushroom trip turns this style's mushrooms, rocks, stumps and logs to paper (main.js; TWIN above)
+    this.twins = null; // the trip's paper twin layers: { layers, mats, geos, shown } (buildTripTwins)
 
     const d = quality.coverDensity;
     const range = { value: quality.coverRange };
@@ -698,9 +708,11 @@ export class GroundCover {
     this.tripGrow = quality.tripScale > 0 ? quality.tripScale : TRIP_GROW;
     const look = PAPER_STYLE ? 'paper' : ART ? 'vivid' : 'default';
     const range = { value: Math.min(MUSH_REACH[1], quality.coverRange * MUSH_REACH[0]) };
+    this.mushRange = range; // (and the trip's paper twins: buildTripTwins)
     const mat = mushroomMaterial(range, SHRINK_PARS, { flat: !!PAPER_STYLE });
     // (a denser or longer-reaching preset holds more: Ultra's 1.3 x and 44 m filled 3 x 3000 of 3000 at High's cap)
     const cap = Math.round(MUSH_LAYER_CAP * Math.max(Math.min(1, quality.coverDensity), quality.coverDensity * (range.value / MUSH_HIGH_REACH) ** 2));
+    this.mushCap = cap;
     mushroomGeometries(look).forEach(({ geometry }, k) => this._addLayer(`mush${k}`, new Layer(geometry, mat, cap), range.value));
     this.spores = new Spores(look);
     this.group.add(this.spores.points);
@@ -721,7 +733,7 @@ export class GroundCover {
   }
 
   _addLayer(key, layer, reach) {
-    this.layers.push({ key, layer, reach });
+    this.layers.push({ key, layer, reach, twin: TWIN.test(key) ? 'P' + key : null });
     this.reach = Math.max(this.reach, reach);
     this.group.add(layer.mesh);
     if (layer.shadow) this.group.add(layer.shadow);
@@ -805,7 +817,7 @@ export class GroundCover {
       if (!hope && plant && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
       // the mushroom trip's field (tripplan.js) takes the place of a share of them: likewise a hash of where, no draw from rng
       if (!hope && plant && trip && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 9917) / 4294967296 < MUSH_REPLACE * fieldAt(v.x, v.z)) return;
-      const p = part(key);
+      const p = part(this.tripTurn && trip && TWIN.test(key) && hash2i(Math.floor(v.x * 16), Math.floor(v.z * 16), TWIN_SEED) / 4294967296 < tripAt(v.z) ? 'P' + key : key);
       m.compose(v, q, s);
       for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);
       if (tint) p.cols.push(tint.r, tint.g, tint.b);
@@ -1317,14 +1329,17 @@ export class GroundCover {
           // the nearest the camera can get to anything in this cell before the next cull
           const nearest = Math.max(0, dist - CELL * 0.71 - CULL_MOVE);
           for (const l of this.layers) {
-            const part = cell[l.key];
-            if (!part || dist >= l.reach + CELL) continue;
-            if (l.layer.ranked) {
-              // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
-              if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
-            } else {
-              if (visible) l.layer.push(part);
-              if (l.layer.shadow && dist < shadowReach) l.layer.pushShadow(part);
+            if (dist >= l.reach + CELL) continue;
+            // (a trip's paper twins: their own layer once shown, the base layer's until then)
+            for (const part of [cell[l.key], l.twin && !(this.twins && this.twins.shown) ? cell[l.twin] : null]) {
+              if (!part) continue;
+              if (l.layer.ranked) {
+                // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
+                if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
+              } else {
+                if (visible) l.layer.push(part);
+                if (l.layer.shadow && dist < shadowReach) l.layer.pushShadow(part);
+              }
             }
           }
         }
@@ -1332,6 +1347,87 @@ export class GroundCover {
       if (pass === 0) for (const l of this.layers) l.layer.endVisible();
     }
     for (const l of this.layers) l.layer.end();
+  }
+
+  // --- the mushroom trip's paper twins (TWIN above; docs/features/mushroom-trip.md "The look") ------------------------
+  /**
+   * Build the twin layers (not yet drawn): the paper mushrooms, and, once the props are in, the paper rocks, stumps and
+   * logs (lowpoly.js lowPolyProps, the scans' own extents, so every scale and collider is the same). Returns the meshes
+   * for the warm-up (main.js compiles them before they are shown).
+   */
+  buildTripTwins() {
+    if (this.twins) return this._twinMeshes();
+    const layers = [];
+    const mats = [mushroomMaterial(this.mushRange, SHRINK_PARS, { flat: true })];
+    const geos = [];
+    mushroomGeometries('paper').forEach(({ geometry }, k) => {
+      geos.push(geometry);
+      layers.push({ key: `Pmush${k}`, layer: new Layer(geometry, mats[0], this.mushCap), reach: this.mushRange.value, twin: null });
+    });
+    if (this.rockSize) {
+      const props = lowPolyProps();
+      const byReach = new Map();
+      for (const kind of ['rock', 'stump', 'log']) {
+        const spec = PROP_KINDS[kind];
+        const reach = Math.min(spec.reach[1], this.q.coverRange * spec.reach[0]);
+        if (!byReach.has(reach)) {
+          const mat = paperCoverMaterial({ value: reach }, { mode: 'solid' });
+          byReach.set(reach, mat);
+          mats.push(mat);
+        }
+        spec.meshes.forEach((name, i) => {
+          const g = props.meshes[name].geometry;
+          props.meshes[name] = null;
+          geos.push(g);
+          const cap = Math.round(spec.cap / spec.meshes.length) + 8;
+          layers.push({ key: `P${kind}${i}`, layer: new Layer(g, byReach.get(reach), cap, { castShadow: !!spec.shadow, colors: false }), reach, twin: null });
+        });
+      }
+      for (const m of Object.values(props.meshes)) if (m) m.geometry.dispose(); // (its ferns, grass and branches: not twinned)
+    }
+    this.twins = { layers, mats, geos, shown: false };
+    return this._twinMeshes();
+  }
+
+  /** The twin layers' meshes (colour and shadow casters). */
+  _twinMeshes() {
+    const out = [];
+    for (const l of this.twins.layers) out.push(l.layer.mesh, ...(l.layer.shadow ? [l.layer.shadow] : []));
+    return out;
+  }
+
+  /** The base mushroom layers and the spores (in the scene on every page, empty until a field): for the trip's warm-up. */
+  tripMeshes() {
+    return [...this.layers.filter((l) => l.key.startsWith('mush')).map((l) => l.layer.mesh), this.spores.points];
+  }
+
+  /** Draw the twins (after their programs are warm): the trip's paper things leave the base layers at the next rebuild. */
+  showTripTwins() {
+    const t = this.twins;
+    if (!t || t.shown) return;
+    t.shown = true;
+    for (const l of t.layers) this._addLayer(l.key, l.layer, l.reach);
+    this.lastX = NaN;
+  }
+
+  /** Drop the twins (the trip far behind): every buffer, geometry and material. */
+  dropTripTwins() {
+    const t = this.twins;
+    if (!t) return;
+    this.twins = null;
+    const keys = new Set(t.layers.map((l) => l.key));
+    this.layers = this.layers.filter((l) => !keys.has(l.key));
+    for (const l of t.layers) {
+      for (const mesh of [l.layer.mesh, l.layer.shadow]) {
+        if (!mesh) continue;
+        this.group.remove(mesh);
+        mesh.dispose();
+      }
+    }
+    for (const g of t.geos) g.dispose();
+    for (const m of t.mats) m.dispose();
+    this.reach = Math.max(...this.layers.map((l) => l.reach));
+    this.lastX = NaN;
   }
 
   /** Rock / stump / log collision; same contract as Forest.collide. */

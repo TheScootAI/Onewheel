@@ -4,7 +4,7 @@ import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.j
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
-import { setTripDebug, tripZone } from './world/tripplan.js';
+import { setTripDebug, tripZone, tripAt, trailTrips } from './world/tripplan.js';
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
@@ -317,7 +317,7 @@ async function boot() {
   if (quality.msaa > 0 && KIT !== 'pixar') for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
   if (KIT !== 'pixar') await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
-  forest.tripTurn = STYLE_NAME === DEFAULT_STYLE && !TUTORIAL; // a mushroom trip turns Original's look to paper (tripKit below); giants in every style
+  forest.tripTurn = KIT !== 'lowpoly' && !TUTORIAL; // a mushroom trip turns the look to Low-poly's paper (tripKit below), unless it is Low-poly already; giants in every style
 
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
@@ -341,8 +341,12 @@ async function boot() {
     startPick = parseStart(params.get('start')) || parseStart(carried) || startPick;
   }
   let startS = TUTORIAL ? homeS : +(params.get('z') || homeS); // (the tutorial starts where its lesson does, whatever ?z= / ?start= say)
+  // ?tripgo[=m] (dev, to look at the mushroom trip's look band): start m of z past the first trip's gate (default -100:
+  // just before its entry band); as ?z= does, it wins over ?start=
+  const tripGo = params.has('tripgo') && !TUTORIAL ? trailTrips(0, 1e6)[0] : null;
+  if (tripGo) startS = Math.max(0, tripGo.g + (params.get('tripgo') === '' ? -100 : +params.get('tripgo') || 0));
   if (TUTORIAL) startPick = { kind: 'start', n: 0 };
-  if (startPick.kind !== 'start' && !params.get('z')) {
+  if (startPick.kind !== 'start' && !params.get('z') && !tripGo) {
     const st = startFor(startPick.kind, startPick.n, homeS);
     if (st) startS = st.s;
     else startPick = { kind: 'start', n: 0 };
@@ -355,6 +359,7 @@ async function boot() {
   await nextFrame();
   // (the roots across the tread wear the oaks' bark: already downloaded, see groundcover.js rootGeometry)
   const cover = new GroundCover(scene, { grassCard: await grassCardTexture, bark: protos.find((p) => p.name === 'oakA')?.barkMat }, quality);
+  cover.tripTurn = forest.tripTurn; // (and its mushrooms, rocks, stumps and logs: groundcover.js TWIN)
   const water = new Water(scene, quality);
   const structures = new Structures(scene);
   const greatLakes = new GreatLakes(scene, structures.material); // the great lakes' water, boats, dock and birds
@@ -2159,10 +2164,13 @@ async function boot() {
 
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls${friends.active.length ? '  friends ' + friends.active.length : ''}`; // (friends: how many ride along, for the group-ride trial)
-  // A mushroom trip's kit (docs/features/mushroom-trip.md "The look"): the paper trees and giants (forest.js buildAlt)
-  // are built from TRIP_LEAD m of trail before a trip in idle slices (one a frame), their programs compiled off the
-  // frame (compileAsync), and put in the scene only then; dropped once the trip is TRIP_DROP behind. A sync frame (a
-  // boot, Start at, a respawn: behind the loading screen or the fade) builds and compiles it whole at once.
+  // A mushroom trip's kit (docs/features/mushroom-trip.md "The look"): the paper trees and giants (forest.js buildAlt),
+  // the paper mushrooms, rocks, stumps and logs (groundcover.js buildTripTwins) and the paper sky (env.js tripSky) are
+  // built from TRIP_LEAD m of trail before a trip in idle slices (one a frame), their programs compiled off the frame
+  // (warmPrograms: as they will be drawn, into the post chain's scene target and the shadow pass), and put in the scene
+  // only then; dropped once the trip is TRIP_DROP behind. A sync frame (a boot, Start at, a respawn: behind the loading
+  // screen or the fade) builds and compiles it whole at once. The look itself is tripplan.js tripAt: per object by where
+  // it stands (cells), and for the sky, the haze and the light by where the camera is (env.tripLook).
   const TRIP_LEAD = 1500;
   const TRIP_DROP = 1900;
   const trip = { build: null, warming: false, warmMs: 0, programs: 0 };
@@ -2170,7 +2178,7 @@ async function boot() {
     const metric = (name) => TREE_METRICS.find((m) => m.name === name);
     const list = [];
     if (forest.tripTurn) TREE_DEFS.forEach((def, i) => list.push(buildPaperPrototype(metric(def.name), i)));
-    const look = STYLE_NAME === DEFAULT_STYLE || KIT === 'lowpoly' ? 'paper' : 'vivid';
+    const look = forest.tripTurn || KIT === 'lowpoly' ? 'paper' : 'vivid'; // (the giants are paper: the look they come with)
     for (const def of TREE_DEFS) list.push(buildPaperPrototype(metric(def.name), 0, giantGeometry(metric(def.name), look), look === 'paper'));
     return list;
   }
@@ -2179,23 +2187,57 @@ async function boot() {
     const list = tripProtos();
     yield;
     yield* forest.buildAlt(renderer, list);
+    if (cover.tripTurn) {
+      yield;
+      cover.buildTripTwins();
+      env.tripSky();
+    }
     trip.buildMs = performance.now() - t0;
   }
-  /** For the shadow pass: the trip set's casters drawn with their depth materials (compiled beside the set itself). */
-  function tripDepthScene() {
-    const g = new THREE.Group();
-    for (const m of forest.altGroup.children) {
-      if (!m.isInstancedMesh || !m.castShadow) continue;
-      const d = new THREE.InstancedMesh(m.geometry, m.customDepthMaterial, 1);
-      d.castShadow = true;
-      g.add(d);
+  // three keys a program by the target it is drawn into (the post chain's HDR scene target: linear, no tone mapping;
+  // the screen with ?nopost), and a shadow caster's depth material by the shadow pass's (its own target, no fog, the
+  // side the pass gives it): a warm-up that compiles against anything else compiles programs nobody draws with
+  const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+  let warmRT = null;
+  /** Compile `objects` (and every caster's depth material among them) as they will be drawn: a promise, or done now if `sync`. */
+  function warmPrograms(objects, sync) {
+    const prev = renderer.getRenderTarget();
+    const jobs = [];
+    const compile = (o, target) => (sync ? renderer.compile(o, camera, target) : jobs.push(renderer.compileAsync(o, camera, target)));
+    renderer.setRenderTarget(post ? post.sceneRT : null);
+    for (const o of objects) compile(o, scene);
+    // the shadow pass: each caster with its depth material, swapped in for the compile (the same object: instancing,
+    // its attributes), against the scene with no fog, into a target of its own
+    warmRT = warmRT || new THREE.WebGLRenderTarget(1, 1);
+    renderer.setRenderTarget(warmRT);
+    const fog = scene.fog;
+    scene.fog = null;
+    for (const root of objects) {
+      root.traverse((m) => {
+        if (!m.castShadow || !m.customDepthMaterial) return;
+        const keep = m.material;
+        m.customDepthMaterial.side = SHADOW_SIDE[keep.side];
+        m.material = m.customDepthMaterial;
+        try {
+          compile(m, scene);
+        } finally {
+          m.material = keep;
+        }
+      });
     }
+    scene.fog = fog;
+    renderer.setRenderTarget(prev);
+    return Promise.all(jobs);
+  }
+  /** What the warm-up compiles: the trip set, the twins, the paper sky, the field's mushrooms, spores and coloured ground. */
+  function tripWarmables() {
+    const list = [forest.altGroup, ...(cover.twins ? cover.buildTripTwins() : []), ...cover.tripMeshes()];
+    if (env.tripSkyMesh) list.push(env.tripSkyMesh);
     // the field's coloured ground (terrain.js tripTerrainVariant): its program warmed with the rest, not on the frame its first tile shows
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), terrain.tripMaterial);
     ground.receiveShadow = true;
-    ground.dispose = () => ground.geometry.dispose();
-    g.add(ground);
-    return g;
+    list.push(ground);
+    return { list, done: () => ground.geometry.dispose() };
   }
   function tripKit(z, sync) {
     if (TUTORIAL) return;
@@ -2205,6 +2247,8 @@ async function boot() {
         trip.build = null;
         trip.warming = false;
         forest.dropAlt();
+        cover.dropTripTwins();
+        env.dropTripSky();
       }
       return;
     }
@@ -2217,25 +2261,26 @@ async function boot() {
     }
     const before = renderer.info.programs.length;
     const t0 = performance.now();
-    const depth = tripDepthScene();
+    const warm = tripWarmables();
     const done = () => {
       trip.warmMs = performance.now() - t0;
       trip.programs = renderer.info.programs.length - before;
       trip.warming = false;
-      for (const d of depth.children) d.dispose();
+      warm.done();
       forest.showAlt();
+      cover.showTripTwins();
     };
     if (sync) {
-      renderer.compile(forest.altGroup, camera, scene);
-      renderer.compile(depth, camera, scene);
+      warmPrograms(warm.list, true);
       done();
     } else {
       trip.warming = true;
-      Promise.all([renderer.compileAsync(forest.altGroup, camera, scene), renderer.compileAsync(depth, camera, scene)]).then(() => trip.warming && forest.altReady && done());
+      warmPrograms(warm.list, false).then(() => trip.warming && forest.altReady && done());
     }
   }
   function present(dt, sync = false) {
     tripKit(camera.position.z, sync);
+    env.tripLook(forest.alt && cover.tripTurn ? tripAt(camera.position.z) : 0); // (the sky, haze and light: by where the camera is, once the kit is shown)
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);
     cover.update(camera, sync);
@@ -2633,7 +2678,7 @@ async function boot() {
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
     /** the mushroom trip's kit (tripKit): built, warming, buildMs, warmMs, programs compiled by its warm-up */
-    trip: () => ({ ...trip, build: !!trip.build, built: !!forest.altReady, shown: !!forest.alt }),
+    trip: () => ({ ...trip, build: !!trip.build, built: !!forest.altReady, shown: !!forest.alt, twins: cover.twins ? cover.twins.layers.length : 0, look: env.tripShare }),
     /** voice lines decoded on demand (audio.js voiceStats): resident PCM bytes, peak, decode and lateness times */
     voices: () => sound.voiceStats(),
     /** game feel (docs/features/controls.md "Game feel: buffer, coyote, hit stop"): the windows in use, and the hit stop left */

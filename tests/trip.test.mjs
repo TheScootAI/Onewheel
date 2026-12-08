@@ -457,3 +457,32 @@ test('the tread a rainbow: the spectrum along z and in bands across it, smooth a
   assert.ok(Number.isInteger(RAINBOW_ACROSS * 1000), 'across survives toFixed(3)');
   assert.ok(Number.isInteger(RAINBOW_PERIOD * 10), 'the period survives toFixed(1)');
 });
+
+test('the live look (Low-poly in the grove): per object by where it stands, the sky, haze and light by the camera; no program built in the band; Original untouched', async () => {
+  const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+  // the paper twins: a mushroom, rock, stump or log is routed by a hash of where it stands against tripAt there (no draw
+  // from the cell's random numbers, so its solids and tops and every other thing in the cell stay where they were)
+  const gc = src('world/groundcover.js');
+  const route = gc.split('\n').find((l) => l.includes("TWIN_SEED) / 4294967296"));
+  assert.ok(route && /hash2i\(Math\.floor\(v\.x \* 16\), Math\.floor\(v\.z \* 16\), TWIN_SEED\)/.test(route) && route.includes('tripAt(v.z)') && !/rng\(/.test(route), route);
+  assert.match(gc, /const TWIN = \/\^\(mush\|rock\|stump\|log\)/);
+  // env.js: the trip's look moves colours and strengths only (no material, define or needsUpdate in tripLook), and it
+  // never reads tripplan.js (main.js hands it the share: the users list above)
+  const env = src('world/env.js');
+  const look = env.slice(env.indexOf('  tripLook(share'), env.indexOf('  update(camera'));
+  assert.ok(look.length > 200 && !/needsUpdate|new THREE|defines|onBeforeCompile/.test(look), 'tripLook: uniforms and light colours only');
+  const { tripSkyFrag } = await import('../src/world/env.js');
+  const sky = tripSkyFrag();
+  assert.ok(sky.includes('uniform float uMix;') && sky.includes('gl_FragColor = vec4(col, uMix);') && sky.includes('vec2 owTri(') && sky.includes('owSaw('), 'the paper sky: bands, triangle clouds, ridgelines, faded by the share');
+  // main.js: the kit is compiled as drawn (the post chain's scene target; the shadow pass without fog, the pass's side)
+  // before it is shown, and dropped whole (trees, twins, sky) once the trip is behind
+  const main = src('main.js');
+  const warm = main.slice(main.indexOf('function warmPrograms('), main.indexOf('function tripWarmables('));
+  assert.ok(warm.includes('post ? post.sceneRT : null') && warm.includes('scene.fog = null') && warm.includes('SHADOW_SIDE[keep.side]'), 'warmPrograms: the targets the frame draws into');
+  const kit = main.slice(main.indexOf('function tripKit('), main.indexOf('function present('));
+  for (const call of ['forest.dropAlt()', 'cover.dropTripTwins()', 'env.dropTripSky()', 'forest.showAlt()', 'cover.showTripTwins()']) assert.ok(kit.includes(call), call);
+  assert.match(main, /env\.tripLook\(forest\.alt && cover\.tripTurn \? tripAt\(camera\.position\.z\) : 0\)/);
+  assert.match(main, /forest\.tripTurn = KIT !== 'lowpoly' && !TUTORIAL/); // (Low-poly is paper already; the tutorial never)
+  // tf-style is never touched by the trip
+  for (const f of ['world/env.js', 'world/groundcover.js', 'world/tripplan.js']) assert.ok(!/tf-style|ART_KEY|saveStyle/.test(src(f)), f);
+});
