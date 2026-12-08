@@ -32,10 +32,20 @@ export const BUMP_GAP = 0.46; // m between two upright riders' board capsules: t
 export const TOUCH_GAP = 2 * RIDER_R; // m: with collide on, buddy.js separate holds the player's capsule and a friend's no nearer than this (feet over the rails), so they can touch (BUMP_GAP), side by side too
 // How hard a contact has to be. History: 10 mph at first (with a softer bump, a speed trade and a wobble under it); then the owner,
 // 2026-12-05: "i am running into others and no one is going down now.  maybe tweek it a bit." (3.5 mph, a bump from 1.3 mph); then the
-// same day: "The rider collisions need a bit of forgiveness.  A bit." and "And then anything under 10mph should not count". So now ONE
-// line: closing under CRASH_V is nothing at all (no speed trade, no wobble: separate's push is all), from it both go down. Whoever rode in,
-// the player or a friend (friends ride round everyone, buddy.js _noRam: the odd leak of that guard is the same contact).
-export const CRASH_V = 4.5; // m/s closing (10 mph): the one who rode in goes down ...
+// same day: "The rider collisions need a bit of forgiveness.  A bit." and "And then anything under 10mph should not count" (one line at
+// 10 mph, nothing under it: separate's push alone, which shoved a friend along with neither speed changing). Then, 2026-12-08: "And the
+// collisions with other riders is better, but now a little to forgiving.  I keep running into them and nothing happens." So now a fall
+// from CRASH_V 7 mph closing, and a BUMP between BUMP_V and it: the one who rode in loses BUMP_TAKE of the closing, the one hit gains
+// BUMP_GIVE (they part, no more shoving a friend along), both are rocked (the knock's wobble, physics.js wob) and the board's onBump
+// fires (main.js: the knock's rumble). Speeds only, never positions (separate still holds them apart: no fling). Whoever rode in, the
+// player or a friend (friends ride round everyone, buddy.js _noRam: the odd leak of that guard is the same contact).
+export const BUMP_V = 1.3; // m/s closing (3 mph): from here a contact is a bump you feel; under it separate's push is all (abreast jostling, a friend creeping)
+export const BUMP_TAKE = 0.65; // share of the closing speed the one who rode in loses ...
+export const BUMP_GIVE = 0.35; // ... and the one it hit gains (together: they part closing at nothing)
+export const BUMP_REARM = 0.4; // s: a pair that has bumped does not bump again sooner (a side contact's closing is across both boards' way, so the trade does not end it), unless it is a fall
+export const STUMBLE_WOB = 0.65; // wobble severity per m/s of closing (physics.js WOB_ROLL: 1 is about 4.6 degrees) ...
+export const STUMBLE_MAX = 1; // ... at most this (a few degrees; none with sim.consequence off, as a rail's knock)
+export const CRASH_V = 3.1; // m/s closing (7 mph): the one who rode in goes down ...
 export const KNOCK_V = CRASH_V; // ... and the one hit goes down too (the owner, 2026-12-05: "when I ride into another rider, they should go down too")
 export const SCRAPE = 0.3; // share of the speed they slide along each other (across the line between them) added to how hard the one hit is thrown (health.js: its fall speed); it never makes a contact count
 export const UP_GRACE = 1.5; // s after getting up (a respawn puts a rider back on the line, maybe right in front of someone) that it is not solid yet, counted only while it touches nobody
@@ -101,12 +111,16 @@ export class PileUp {
     this.state = new Map(); // id -> { down, bx, bz, vx, vz, x, z, y } the stand-in body and the hazard as of the last step
     this.count = 0; // pile-ups so far (tests, __tf)
     this.collide = false; // riders who are up are solid to each other (the Workshop's "Riders collide", ?collide=1: main.js)
-    this.bumps = 0; // upright contacts that counted so far (each a fall for both) (collide; tests, __tf)
+    this.bumps = 0; // upright contacts that were a fall (for both) so far (collide; tests, __tf)
+    this.soft = 0; // upright bumps under CRASH_V so far (a speed trade and a wobble, no fall) (collide; tests, __tf)
+    this.time = 0; // s of steps (collide: BUMP_REARM)
+    this.bumped = new Map(); // 'a|b' -> time of that pair's last bump (collide: BUMP_REARM)
   }
 
   /** Forget every fall (a new ride, a reset): who is down is read again from the sims on the next step. */
   reset() {
     this.state.clear();
+    this.bumped.clear();
   }
 
   /**
@@ -174,6 +188,7 @@ export class PileUp {
     }
     const hits = [];
     if (!this.enabled) return hits;
+    this.time += dt;
     if (this.collide) this._collide(riders, hits);
     for (const u of riders) {
       const s = u.sim;
@@ -218,7 +233,8 @@ export class PileUp {
 
   /**
    * Riders collide (see the header): every pair of upright riders, once a step, before the pile-ups' check. Boards touching
-   * (BUMP_GAP) and closing at CRASH_V or more: both are pushed to `hits` ({ upright: true }) for step() to crash; anything less, nothing.
+   * (BUMP_GAP) and closing at CRASH_V or more: both are pushed to `hits` ({ upright: true }) for step() to crash; from BUMP_V a bump
+   * (speeds traded, both rocked, onBump); under it, nothing.
    */
   _collide(riders, hits) {
     for (let i = 0; i < riders.length; i++) {
@@ -251,13 +267,36 @@ export class PileUp {
         const inA = va.x * nx + va.z * nz; // a's own speed toward b ...
         const inB = -(vb.x * nx + vb.z * nz); // ... and b's toward a
         const closing = inA + inB;
-        if (closing < CRASH_V) continue; // (under 10 mph closing: no contact at all, separate's push is all)
+        if (closing < BUMP_V) continue; // (a touch: separate's push is all)
         // how hard the one hit is thrown: the closing, plus SCRAPE of the sliding (a side swipe, a nose clipping a tail while passing)
         const tx = va.x - vb.x - closing * nx;
         const tz = va.z - vb.z - closing * nz;
         const hard = closing + SCRAPE * Math.hypot(tx, tz);
         // the one who rode in: closing the more of it (a rear-ender, or the faster of two head on)
         const [rin, hit, rid, hid] = inA >= inB ? [a, b, riders[i].id, riders[j].id] : [b, a, riders[j].id, riders[i].id];
+        if (closing < CRASH_V) {
+          // a bump (see the header): once per BUMP_REARM for a pair still in the same contact
+          const key = `${riders[i].id}|${riders[j].id}`;
+          if (this.time - (this.bumped.get(key) ?? -Infinity) < BUMP_REARM) continue;
+          this.bumped.set(key, this.time);
+          const sg = rin === a ? 1 : -1; // n as seen from the one who rode in
+          const yr = rin.moveYaw ?? rin.yaw;
+          const yh = hit.moveYaw ?? hit.yaw;
+          rin.v -= BUMP_TAKE * closing * sg * (Math.sin(yr) * nx + Math.cos(yr) * nz);
+          hit.v += BUMP_GIVE * closing * sg * (Math.sin(yh) * nx + Math.cos(yh) * nz);
+          const sev = Math.min(STUMBLE_MAX, STUMBLE_WOB * closing);
+          for (const s of [rin, hit]) {
+            if (s.consequence !== false && !s.swA && sev >= (s.wob || 0)) {
+              s.wob = sev;
+              s.wobT = 0;
+              s.wobSign = (s === rin ? 1 : -1) * (Math.sign(Math.sin((s.moveYaw ?? s.yaw) - Math.atan2(nx, nz))) || 1); // (away from the side it was struck on)
+            }
+            if (s.onBump) s.onBump(closing, 'rider'); // (main.js: the knock's rumble for the player)
+          }
+          this.soft++;
+          this.lastSoft = closing; // (m/s: tests, __tf)
+          continue;
+        }
         this.bumps++;
         this.lastBump = hard; // (m/s: tests, __tf)
         hits.push({ who: rid, into: hid, v: Math.abs(rin.v), closing: hard, sim: rin, upright: true });

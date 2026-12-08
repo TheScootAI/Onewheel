@@ -132,7 +132,7 @@ same (`tests/pileup.test.mjs`).
   wheel `CLEAR_H` above the other's (one in the air): jumped over, nothing. One just up again (`UP_GRACE` 1.5 s, counted
   only while it touches nobody: a respawn on the line right on someone used up its grace and then fell with them) is not
   solid yet.
-- **One line, 10 mph closing** (`CRASH_V` 4.5 m/s, along the line between them). Under it a contact is nothing at all:
+- **One line, 10 mph closing** (superseded 2026-12-08: a bump band again and a fall from 7 mph, see "Bumps again" below) (`CRASH_V` 4.5 m/s, along the line between them). Under it a contact is nothing at all:
   no speed trade, no wobble, no fall (`separate`'s push is all). From it the one closing the more "rode in" (a
   rear-ender; head on, the faster) and goes down, `crash('pileup')`, `sim.pileInto`, `sim.pileBump` true, and the one hit
   goes down too (`KNOCK_V`, the same: the owner, "when I ride into another rider, they should go down too"), with
@@ -194,6 +194,63 @@ speeds, 120 s) hash the same as before the change. Off, unchanged (`tests/pileup
 (That was at 3.5 mph; the same day it was forgiven to the one 10 mph line above, contact only where the boards touch.)
 
 
+## Bumps again, and a lower line (2026-12-08)
+
+The owner: "And the collisions with other riders is better, but now a little to forgiving.  I keep running into them and
+nothing happens."
+
+**Why nothing happened.** Contact was found (`separate` holds the player's capsule at `TOUCH_GAP` 0.44 m from a friend's,
+inside `BUMP_GAP` 0.46, so the boards "touch" on every step of it), but under the one 10 mph line a contact was nothing, and
+`separate` moves only the friend's position, never a speed. Friends ride at about the player's pace, so a rear-ender rarely
+closed at 10 mph: riding up on a friend 1 to 4 m/s slower at 6 to 22 mph, the boards touched for 1 to 2 s on end (100 to 280
+steps at 120 Hz), closing at up to 4.4 m/s, and both speeds stayed exactly where they were: the player simply shoved the
+friend along by its position (2 to 4 cm a step). Into a friend standing still at 10 mph (closing 4.4): nothing either.
+Not the cause: the axis (closing is along the line between the boards' nearest points, which is right for a rear-ender and
+a swerve alike), the arms (they never counted, and still do not), or the friends being pushed away first (they are held at
+`TOUCH_GAP`, which counts).
+
+**Now** (`pileup.js`, the bump band of 2026-12-05 restored under a lower line):
+
+- Under `BUMP_V` 1.3 m/s (3 mph) closing: nothing, `separate`'s push is all (abreast jostling, a friend creeping past at
+  `NORAM_SOFT` 0.5).
+- From `BUMP_V` to `CRASH_V`: a **bump**. The one who rode in loses `BUMP_TAKE` 0.65 of the closing, the one hit gains
+  `BUMP_GIVE` 0.35 (they part; no more shoving a friend along), both are rocked by the knock's wobble (`STUMBLE_WOB` 0.65
+  per m/s, at most `STUMBLE_MAX` 1: a few degrees, `sim.wob`, never the speed wobble), and each board's `onBump(closing,
+  'rider')` fires (`main.js`: the knock's rumble for the player). A pair still in the same contact bumps once per
+  `BUMP_REARM` 0.4 s. Speeds only, never positions, so the 2026-12-05 fling fix (`SEP_EASE`) stands. `pileup.soft` counts
+  them, `pileup.lastSoft` keeps the last closing; `pileup.bumps` still counts only falls.
+- From `CRASH_V` **3.1 m/s (7 mph)** closing (was 4.5, 10 mph): both down, as before (`pileup`, `pileBump`, `pileStruck`,
+  `KNOCK_V` = `CRASH_V`). The owner can tune the two lines by the named constants.
+
+This sits under the owner's 2026-12-05 "And then anything under 10mph should not count" (kept in the history above); the
+2026-12-08 report is the newer word. No new voice lines: a bump is felt (rumble, wobble, the speed), a fall says what a bump
+fall said before.
+
+Measured (two real boards on the trail at z 420, stepped as `main.js` and `friends.js` step them: the player, `separate`
+with `TOUCH_GAP`, `pileup.step`; the player behind on the same line, both holding their speeds; 3 s):
+
+| player | friend slower by | before | after |
+| --- | --- | --- | --- |
+| 6 mph | 2 to 6 m/s (to standing) | touching 1 to 2 s, nothing, speeds unchanged | 3 bumps, both at 2 to 3 mph |
+| 10 mph | 2 / 3 m/s | touching 1.2 to 2.4 s, nothing (closing 1.9 / 2.9) | 5 bumps: player 10 to 7 / 5 mph, friend up to 7 / 5 |
+| 10 mph | 4 m/s, standing | nothing (closing 3.9 / 4.4) | both down |
+| 15 mph | 2 / 3 m/s | nothing (closing 1.9 / 2.8) | 4 bumps: player to 12 / 10 mph |
+| 15 mph | 4 m/s | nothing (closing 3.8) | both down |
+| 15 mph | 6 / 8 m/s | both down (5.8, 6.5) | both down |
+| 22 mph | 2 / 3 m/s | nothing (1.8 / 2.6) | 2 / 1 bumps: player to 18 / 17 mph |
+| 22 mph | 4 m/s | nothing (3.6) | both down |
+| any | 0 to 1 m/s | nothing | nothing (closing under 1.3) |
+
+Into a racing friend setting off from a stop (`tests/pileup.test.mjs`, the crew): 5.4 and 6.5 mph nothing (it is away
+first), 8.6 mph a bump, 10.7, 12.6 and 18.5 mph both down. Long crew rides (the "no friend rides into anyone" test: stop and
+go, racing from behind, 700 s each): no friend rode into anyone, no friend fell but for being knocked down, the player 0
+falls, as before.
+
+Tests (`tests/pileup.test.mjs`): the lines and the trade (pinned with stand-in boards), a side contact held for 3 s bumps
+once per `BUMP_REARM` and never falls, a swerve in at 13 m/s and 0.3 rad is a fall, a 0.12 rad graze a bump; and two real
+boards riding up on a slower friend: a bump that checks the player and pushes the friend on (fails before: "no bump"), 4 m/s
+quicker both down.
+
 ## Not verified
 
 The feel (no GPU here): how a ragdoll piling onto another looks, whether 0.6 s at 20 mph is funny or annoying, and
@@ -204,6 +261,8 @@ Moved from CLAUDE.md 2026-12-03, full text: Must not break: decided in `pileup.j
 ## Rules that must not break (moved from CLAUDE.md)
 
 Must not break: decided in `pileup.js` only, from `sim.crashed` (`PILE_V` 3 m/s; `V_PAST`); health as a fall (x0.8), never the ambulance alone; planned falls wait (`FALL_CLEAR`).
+
+Riders collide (2026-12-08): a bump (`BUMP_V` to `CRASH_V` 7 mph closing) changes speeds and the knock's wobble only, never positions; friends never ride in (`_noRam`), never fall but knocked down.
 
 ### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
 

@@ -83,8 +83,9 @@ so riding is one tap; `?step=1..4`):
 2. **Friends**: any of the other riders (HowLau and Gent unless you pick others), or **Solo**.
    **Riders collide** (off by default; `?collide=1` / `0`): on, riders who are up are solid to each
    other, so passing takes room. Only the boards and feet count (elbows and arms brushing do not),
-   and only from about 10 mph closing: slower is nothing at all; ride into one 10 mph faster than them
-   and you both go down (a pile-up, health as a pile-up); jump over them and nothing happens. Friends steer out round you to pass, or hang back until there is room
+   and only from about 3 mph closing: from there it is a bump (you lose speed, they gain it, both of you
+   rock a little); ride into one 7 mph faster than them and you both go down (a pile-up, health as a
+   pile-up); jump over them and nothing happens. Friends steer out round you to pass, or hang back until there is room
    (`docs/features/pileups.md`). From a stop (a new ride, a respawn) each friend waits its own random 0 to 5 s before setting off; a taunt ends the wait (`docs/features/friends.md`).
 3. **Settings**:
    - **Controls**: **Redwood (Easy)**, the default for a new game (a saved pick wins), is Skyline's

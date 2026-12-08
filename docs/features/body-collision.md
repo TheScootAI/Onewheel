@@ -186,9 +186,70 @@ throw a rider at 5 mph or only bump. The autopilot does not carve like a person:
 the tread, so a person cutting the inside of a bend near a trunk will meet this rule more often than any
 measurement here shows.
 
+## Bouncing off a rock (2026-12-08)
+
+The owner: "I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it".
+
+Two conditions, both in `BoardSim._advance` (`physics.js`), both found only by putting groundcover's colliders in a headless ride:
+
+1. **The list order.** `groundcover.js` keeps a copy of every boulder garden, split and editor-section boulder in its
+   `solids` (kind `rock`: for the ragdoll and the near misses), and `main.js` gives the board `cover` as a collider. The
+   board met that copy first and judged it at `CRASH_TREE` 3.2 m/s, pushed out of it, and then never touched
+   `slowplan.js BOULDERS`, so the boulders' own `CRASH_ROCK` 2.4 (the owner's "i hit a boulder and just bounced off of it.
+   Was like 9mph") never applied in the game: square into a boulder at 5.4 to 7.2 mph bounced the board back. Every test
+   built `new BoardSim([])` (no groundcover), where it was a fall. Now `BOULDERS` comes first in the board's loop; the
+   copy finds the board already pushed out.
+2. **Glancing hits.** Only the speed across a solid counted, and anything over 1 m/s of it under the line did
+   `v *= -0.25`: a boulder clipped at 45 to 70 degrees at 10 to 20 mph threw the board BACKWARDS at a quarter of its speed,
+   no fall, Skyline and Redwood alike. Now riding `CLIP_V` 4.0 m/s (9 mph) or faster, a hit more than `CLIP_VN` 1 m/s
+   across a solid of kind `rock` is a fall (cause `rock`); slower it still bounces (a bump you feel, `onBump`), and under
+   1 m/s across it is a graze as before. The same for the leaning body (`_bodyHit`) against a rock. Kind `rock` is the
+   slow areas' boulders and groundcover's scanned rocks (over 0.5 m), stumps and fallen logs; trunks, cabins, signs,
+   landmarks and rails keep their own lines.
+
+By design, unchanged: rocks and root mats ON the tread (`obstacleAt`, 9 to 18 cm) are ridden over with a knock (the
+speed loss below), and over 20 mph in Skyline start a speed wobble that throws a rider who holds on (`SW_*`); never in
+Redwood ("No rock wobble on redwood."). A bonk (jump released at the rock) is a launch, not a hit. A berm jump's boulder
+is the ramp's crest (surface, ridden off), not a solid.
+
+Measured (a board set 2.5 m short of a lone garden boulder, r 0.42 m, holding its speed, steer 0; the angle is between the
+way of travel and the line to the boulder's centre at contact; "as in the game" adds groundcover's copy as a collider):
+
+| mph (contact) | square | 15 | 30 | 45 | 60 | 70 degrees |
+| --- | --- | --- | --- | --- | --- | --- |
+| before, as in the game, 6 (6) | back | back | back | back | back | stop |
+| before, as in the game, 8 (7) | back | back | back | back | back | stop |
+| before, as in the game, 10 (9) | fall | fall | back | back | back | back |
+| before, as in the game, 15 (14) | fall | fall | fall | fall | back | back |
+| before, as in the game, 20 (19) | fall | fall | fall | fall | fall | back |
+| after, 6 (6) | back | back | back | back | back | stop |
+| after, 8 (7) | fall | fall | fall | back | back | back |
+| after, 10 (9) | fall | fall | fall | fall | fall | fall |
+| after, 15 and 20 | fall | fall | fall | fall | fall | fall |
+
+Headless before (no copy) was the "after" row for square hits and the "before" one for glancing. A split's path boulder
+(r 0.49) and a scanned rock (r 0.35) read the same; Redwood the same as Skyline. Tread rocks (the tallest, 18 cm) and roots
+(10 cm) at 10, 15, 20 and 24 mph: ridden over, 19 to 14 mph at the fastest, Skyline and Redwood.
+
+Checked: the autopilot through every boulder garden and split at 8 and 16 mph with two friends: no falls before or after
+(friends hold `V_BOULDER` 3.6 m/s there, under `CLIP_V`). One thing it changed: the tests' autopilot used to ride into an
+editor section's boulder standing in the tread (`tests/fixtures/section-timber.json`, `boulder-1`), bounce off it and
+carry on; at 13 mph that is now a fall, so the autopilot (`tests/helpers.mjs autopilotSteer`) rides round it as a friend
+does (`land.js sectionRockNear`, the rule in `buddy.js`).
+
+Tests: `tests/slowareas.test.mjs` ("a boulder in the game"): with groundcover's copy in the list, square at 6.5 mph a fall
+(fails before), clipped at 45 to 70 degrees at 15 and 20 mph a fall, Skyline and Redwood, a glancing hit at 6 mph a bump.
+
+Proposed, not done: trunks and the other solids still bounce back from a glancing hit under `CRASH_TREE` at any speed
+(the same `v *= -0.25`); the same `CLIP_V` rule would make a clipped trunk a fall too. And a graze under 1 m/s across still
+takes 40% of the speed each step it touches (`v *= 0.6`), so brushing along a boulder at speed stops the board fast
+rather than sliding along it.
+
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.
 
 Must not break (moved from CLAUDE.md): upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).
+
+Must not break (2026-12-08): the board meets `BOULDERS` before any other collider (groundcover's copies of the boulders judge at `CRASH_TREE`); a rock clipped from `CLIP_V` is a fall, never a bounce back.
 
 ## The CLAUDE.md entry in full
 

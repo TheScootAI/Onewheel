@@ -330,6 +330,12 @@ export const LAND_READY = 0.8; // m/s more a rider takes on landing from a prelo
 const SLOPE_HOLD = 0.72; // fraction of the slope a neutral rider holds without thinking
 const CRASH_TREE = 3.2; // m/s into a trunk
 const CRASH_ROCK = 2.4; // m/s into a boulder (a boulder garden's, a split's): about 5.4 mph across it (the owner: "i hit a boulder and just bounced off of it.  Was like 9mph")
+// A rock clipped at speed (the owner, 2026-12-08: "I also hit a rock and just bounced off.  Not all rocks, there is some condition that
+// causes it"): under the line above only the speed ACROSS it counted, and anything over 1 m/s of that sent the board backwards at a
+// quarter of its speed, so a boulder (or a stump, a log, a scanned rock: every solid of kind 'rock') clipped at 15 to 20 mph threw
+// it back with no fall. Now riding CLIP_V or faster, a hit more than CLIP_VN across is a fall; slower it still bounces.
+export const CLIP_V = 4.0; // m/s (9 mph, the owner's "Was like 9mph")
+export const CLIP_VN = 1; // m/s across it: less is a graze (the board slows, nothing more)
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
 export const BONK_KICK = 1.2; // m/s more from a perfectly timed bonk off a 16 cm rock
@@ -869,7 +875,7 @@ export class BoardSim {
     this.pumping = true; // false = a rider who does not pump the rollers (for measuring what it gives)
     this.onLand = null; // (impactSpeed)
     this.onBonk = null; // (obstacle height): rode over a rock or root without jumping
-    this.onBump = null; // (closing speed, collider kind): bounced off a trunk or log below CRASH_TREE, a boulder below CRASH_ROCK (kind 'rail': scraped a bridge rail)
+    this.onBump = null; // (closing speed, collider kind): bounced off a trunk or log below CRASH_TREE, a boulder below CRASH_ROCK (kind 'rail': scraped a bridge rail; 'rider': pileup.js, a bump into another rider)
     this.railHits = 0; // times the board has met a long bridge's rail (scrapes and falls)
     this.railV = 0; // m/s across the rail the last time
     this.railSide = 0; // +1: the deck lay toward board +X from the rail last met (rider.js throws the body that way)
@@ -1549,16 +1555,18 @@ export class BoardSim {
     let nz = this.z + cs * horiz * dt;
 
     if (canCrash && this.onNearMiss) this._nearMiss(dt);
-    // trunks, boulders and logs (a boulder garden's are every board's own: world/slowplan.js, after the list)
-    for (let i = 0, n = this.colliders.length; i <= n; i++) {
-      const c = i < n ? this.colliders[i] : BOULDERS;
-      if (i < n && c.board === false) continue; // (the copy of BOULDERS in a list is for the ragdoll: the board has already been run into them)
+    // trunks, boulders and logs (a boulder garden's are every board's own: world/slowplan.js, FIRST: groundcover.js holds a copy
+    // of every one of them too, kind 'rock' for the ragdoll and the near misses, and met first it judged the boulder at CRASH_TREE,
+    // so in the game one hit square at 5.4 to 7.2 mph bounced the board back; headless, with no groundcover, it was a fall)
+    for (let i = -1, n = this.colliders.length; i < n; i++) {
+      const c = i < 0 ? BOULDERS : this.colliders[i];
+      if (i >= 0 && c.board === false) continue; // (the copy of BOULDERS in a list is for the ragdoll: the board has already been run into them)
       const hit = c.collide(nx, nz, BOARD_R, _hit);
       if (!hit) continue;
       const vn = -(sn * hit.nx + cs * hit.nz) * this.v; // closing speed
       nx += hit.nx * hit.depth;
       nz += hit.nz * hit.depth;
-      if (canCrash && vn > (c === BOULDERS ? CRASH_ROCK : CRASH_TREE)) {
+      if (canCrash && (vn > (c === BOULDERS ? CRASH_ROCK : CRASH_TREE) || (c.kind === 'rock' && vn > CLIP_VN && Math.abs(this.v) >= CLIP_V))) {
         this.x = nx;
         this.z = nz;
         this.crash(c.kind);
@@ -1596,7 +1604,7 @@ export class BoardSim {
         const vn = -(sn * hit.nx + cs * hit.nz) * this.v;
         nx += hit.nx * hit.depth;
         nz += hit.nz * hit.depth;
-        if (canCrash && vn > BODY_CRASH) {
+        if (canCrash && (vn > BODY_CRASH || (hit.kind === 'rock' && vn > CLIP_VN && Math.abs(this.v) >= CLIP_V))) {
           this.x = nx;
           this.z = nz;
           this.bodyHits++;
