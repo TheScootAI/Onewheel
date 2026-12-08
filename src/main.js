@@ -763,8 +763,15 @@ async function boot() {
   else if (RIDE_MODES.includes(AUTORIDE?.controls)) setControls(AUTORIDE.controls, false); // (the finish card's pick: leaveTutorial saved it too)
   input.onTouchStick = (i, t) => hud.stick(i, t);
   const sound = new Sound();
+  // the master volume (volume.js; the slider is set up with the menu, below): set now, before anything can start() the sound
   const volSlider = document.getElementById('volume');
-  let volumeNow = 1; // (setVolume, below: the saved or ?volume= one from boot)
+  let volumeNow = 1;
+  try {
+    volumeNow = startVolume(location.search, localStorage.getItem(VOLUME_KEY));
+  } catch {
+    volumeNow = startVolume(location.search, null);
+  }
+  sound.setVolume(volumeNow);
   sound.speedScale = SCALE;
   sound.calm = TUTORIAL;
   // Voices: who says what is chatter.js; the recorded lines (assets/voices/, one mp3 sprite per
@@ -1783,15 +1790,11 @@ async function boot() {
       }
   }
   volSlider.addEventListener('input', () => setVolume(+volSlider.value / 100, true));
-  {
-    let saved = null;
-    try {
-      saved = localStorage.getItem(VOLUME_KEY);
-    } catch {
-      /* storage may be unavailable */
-    }
-    setVolume(startVolume(location.search, saved), false);
-  }
+  // the arrow keys go through navMove only (input.js lets repeats through to the page): never the slider's own 1% step too
+  volSlider.addEventListener('keydown', (e) => {
+    if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.key.startsWith('Page')) e.preventDefault();
+  });
+  setVolume(volumeNow, false); // (the slider and its label)
 
   // Frame-rate readout: F on a keyboard, or this button (the only way on a phone). It always
   // starts off (the owner asked for that); switching it on lasts until the page is reloaded.
@@ -2313,9 +2316,13 @@ async function boot() {
     const root = navRoot(s);
     if (!root) return;
     if (s === 'times' && !cardOpen && (dir === 'up' || dir === 'down')) return timesPanel.scroll(dir === 'up' ? -1 : 1); // (the list scrolls; Back is the only button. A tutorial card's buttons stack on a phone held upright: there every direction moves the ring)
-    // left / right on the volume slider change it (5%, held: repeats), as the ring sits on it or (arrow keys) a click left it focused
-    const slider = padui.ring && padui.focus === volSlider ? volSlider : document.activeElement === volSlider && s === 'menu' ? volSlider : null;
-    if (slider && (dir === 'left' || dir === 'right') && slider.getClientRects().length) {
+    // the volume slider: a click or drag left it focused, so the arrow keys start from it (the ring goes onto it); left /
+    // right on it change it (5%, held: repeats), up / down move the ring on and let go of its focus (one path for the keys)
+    if (s === 'menu' && document.activeElement === volSlider && padui.focus !== volSlider) {
+      padui.showRing(true);
+      padui.setFocus(volSlider);
+    }
+    if (padui.ring && padui.focus === volSlider && (dir === 'left' || dir === 'right') && volSlider.getClientRects().length) {
       const was = volumeNow;
       setVolume(stepVolume(volumeNow, dir === 'right' ? 1 : -1), true);
       if (volumeNow !== was) rumble.play('focus');
@@ -2324,6 +2331,7 @@ async function boot() {
     const was = padui.ring;
     padui.showRing(true);
     if (padui.move(root, dir, navPreferred(s)) || !was) rumble.play('focus');
+    if (padui.focus !== volSlider && document.activeElement === volSlider) volSlider.blur();
   }
   let padLost = false; // the menu says the controller went away until it comes back
   /** An action from input.js; true when it was a controller / arrow-key one (handled here). */
