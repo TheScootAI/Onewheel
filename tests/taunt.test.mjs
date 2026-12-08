@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BOULDER, V_PAST, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
-import { BoardSim, REDWOOD_MAX } from '../src/rider/physics.js';
+import { BoardSim, REDWOOD_MAX, trailSpeed } from '../src/rider/physics.js';
 import { autopilotSteer, autopilotThrottle, DT as DT_STEP } from './helpers.mjs';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
 import { nearestTrail, onDeck, trailAhead, trailGrandHills, trailLength, trailLongSteeps, trailRutSections } from '../src/world/land.js';
@@ -67,6 +67,7 @@ function floored(w) {
 /** The player holds 20 mph for 20 s, then floors it (`then` 25) or keeps 20; the friends in `mode`. Samples at 4, 20, 44, 60 s. */
 function floorIt(mode, then, start = 420) {
   const w = crew({ start, falls: false, speed: 20 * MPH });
+  w.player.vCap = REDWOOD_MAX; // (a Redwood player throughout, as in that report: the racing pace is keyed on the player's board, buddy.js RACE_PACE_OPEN)
   for (const b of w.buddies) b.mode = mode;
   const at = {};
   const pos = [];
@@ -118,9 +119,10 @@ test('no rubber band: a racing friend in front rides the same to the last bit wh
 });
 
 /** A racing friend set `ahead` m in front of a player at `mph` (25: floored in Redwood) from `start`; gaps every 10 s and the bursts. */
-function chase({ start, mph, ahead = 35, secs = 60 }) {
+function chase({ start, mph, ahead = 35, secs = 60, redwood = false }) {
   const w = crew({ start, falls: false, speed: mph * MPH });
   if (mph >= 25) floored(w);
+  else if (redwood) w.player.vCap = REDWOOD_MAX; // (a Redwood board below its cap: the racing pace is keyed on the player's board, buddy.js RACE_PACE_OPEN)
   for (const b of w.buddies) {
     b.mode = 'race';
     b.sim.reset(trailAhead(start, ahead + 4 * b.index));
@@ -164,14 +166,16 @@ test('catchable: a player flat out in Redwood closes a 35 m gap on a racing frie
   assert.ok(bursts >= 3, `and they defended (${bursts} bursts)`);
 });
 
-test('a 20 mph player does not catch a racing friend: the gap grows, modestly', () => {
-  for (const start of [3000, 17000]) {
-    const m = chase({ start, mph: 20 });
+test('a 20 mph player does not catch a racing friend: the gap grows, modestly (Redwood); against Skyline, faster (RACE_PACE_OPEN)', () => {
+  for (const [start, redwood] of [[3000, true], [17000, true], [3000, false], [17000, false]]) {
+    const m = chase({ start, mph: 20, redwood });
     for (let i = 0; i < 2; i++) {
       const g = m.gaps[m.gaps.length - 1][i];
       // (up to 140 m more: racing is all out through the slow places now, 2026-12-05, so from z 3000 the steep drop at z 3253
       // is ridden at 19 mph, not rolled at 7 as the autopilot player does: 156 m; it was 120 before)
-      assert.ok(g > 35 + 4 * i + 20 && g < 35 + 4 * i + 140, `${g.toFixed(0)} m at 60 s (${m.txt})`);
+      // (a Skyline player's racing friends ride 25.5 to 28.4 mph, 2026-12-08: 229 m from z 3000; still short of RACE_AWAY's sitting up)
+      if (redwood) assert.ok(g > 35 + 4 * i + 20 && g < 35 + 4 * i + 140, `Redwood: ${g.toFixed(0)} m at 60 s (${m.txt})`);
+      else assert.ok(g > 35 + 4 * i + 60 && g < RACE_AWAY[1], `Skyline: ${g.toFixed(0)} m at 60 s (${m.txt})`);
     }
     assert.equal(m.bursts, 0, 'nothing to defend');
     assert.equal(m.falls, 0);
@@ -288,6 +292,62 @@ test('taunted, a fast player does not lose them: behind a player flat out in Sky
     w.run(30);
     for (const b of w.buddies) assert.ok(b.gap > -15, `from z ${start}: ${b.gap.toFixed(0)} m at 90 s`);
     assert.equal(w.falls.friends, 0, `from z ${start}: no friend fell`);
+  }
+});
+
+// The owner (2026-12-08): "in Race mode even with all the riders they are not keeping up.  I am going around 25-28 and staying out
+// in front of them all." A Skyline player is uncapped: against them a racing friend in front rode RACE_PACE (22 to 25 mph) and was
+// passed in seconds, and one behind rode RACE_CHASE rising over RACE_BACK, so it parked where that equalled the player's speed,
+// 8 to 11 m back, for minutes. Now (keyed on the player's board, never their speed) RACE_PACE_OPEN in front, all its board has
+// behind, and ASSIST makes up all but RACE_SETTLE (docs/features/taunt.md "Keeping up with Skyline").
+/** A Skyline player who really holds `mph` where the trail allows (trailSpeed): `cruise` alone settles 2 to 3 mph short. */
+function steady(w, mph) {
+  const target = mph * MPH;
+  let i = 0;
+  const nt = {};
+  w.input = () => {
+    const p = w.player;
+    const e = Math.min(target, trailSpeed(nearestTrail(p.x, p.z, nt).s)) - p.v;
+    i = Math.max(-0.4, Math.min(0.6, i + e * 0.02));
+    return { thr: Math.max(-1, Math.min(1, e * 0.9 + i)), steer: autopilotSteer(p) };
+  };
+}
+/** One racing friend and a steady Skyline player at `mph` from `start` for `secs`, the friend `behind` m back (0: placed in front as ever). */
+function skyline({ start, mph, secs = 120, behind = 0 }) {
+  const w = crew({ start, friends: 1, falls: false, speed: mph * MPH });
+  steady(w, mph);
+  const b = w.buddies[0];
+  b.mode = 'race';
+  if (behind) b.sim.reset(trailAhead(start, -behind));
+  const p0 = nearestTrail(w.player.x, w.player.z, {}).s;
+  const f0 = nearestTrail(b.sim.x, b.sim.z, {}).s;
+  const m = { front: 0, n: 0, near: null, min: Infinity };
+  w.run(secs, (t) => {
+    m.n++;
+    if (b.gap > 0) m.front++;
+    if (t > 20) m.min = Math.min(m.min, b.gap);
+    if (m.near === null && b.gap > -5) m.near = t;
+  });
+  const avg = (s0, sim) => trailLength(s0, nearestTrail(sim.x, sim.z, {}).s) / secs / MPH;
+  Object.assign(m, { pv: avg(p0, w.player), fv: avg(f0, b.sim), gap: b.gap, falls: w.falls.friends + w.falls.player, front: m.front / m.n });
+  m.txt = `z ${start} at ${mph} mph: player ${m.pv.toFixed(1)}, friend ${m.fv.toFixed(1)} mph, in front ${(100 * m.front).toFixed(0)}%, gap ${m.gap.toFixed(0)} m, within 5 m at ${m.near === null ? '-' : m.near.toFixed(0)} s`;
+  return m;
+}
+test('keeping up with Skyline: racing friends match a 26.5 mph player and get in front, close 30 m, and hold a 28 mph one', () => {
+  for (const start of [420, 3000]) {
+    // level (a friend placed in front as ever): as fast as the player over 2 minutes, and in front a good part of it
+    const a = skyline({ start, mph: 26.5 });
+    assert.ok(a.fv > a.pv - 0.3, `as fast: ${a.txt}`);
+    assert.ok(a.front > 0.3, `in front part of the time: ${a.txt}`);
+    assert.ok(a.min > -8, `never parked behind: ${a.txt}`);
+    // 30 m back: caught up (before: never, it parked 9 m back)
+    const b = skyline({ start, mph: 26.5, behind: 30, secs: 90 });
+    assert.ok(b.near !== null && b.near < 75, `30 m back, caught: ${b.txt}`);
+    // a player at a full 28: about even, not gone (and not run away from either)
+    const c = skyline({ start, mph: 28 });
+    assert.ok(c.gap > -8 && c.gap < 60, `at 28 mph about even: ${c.txt}`);
+    assert.ok(c.fv > c.pv - 0.5, `at 28 mph as fast: ${c.txt}`);
+    assert.equal(a.falls + b.falls + c.falls, 0, 'nobody down');
   }
 });
 
@@ -531,8 +591,11 @@ test('racing is all out: no creeping past a friend who is down (it rides round t
   // race runs on and nobody else is near)
   // (on the open tread: in a narrow place, a bridge, a brush run, a boulder corridor, and where its board is not out past
   // them yet 12 m short, from z 2000 and 14000, it still creeps by at V_PAST, buddy.js _avoid)
+  // (a Redwood player standing: the race pace it was measured at, RACE_PACE. Against a Skyline board (RACE_PACE_OPEN, 2026-12-08)
+  // the friend from z 12000 meets the heap at 26 mph, is not out past it 12 m short, and creeps by after all: safe, as above)
   for (const start of [4000, 12000]) {
     const w = crew({ start, falls: false, speed: 0 });
+    w.player.vCap = REDWOOD_MAX;
     for (const f of w.buddies) (f.mode = 'race'), (f.race = 1);
     w.run(10);
     const [a, b] = w.buddies;

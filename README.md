@@ -61,7 +61,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 | Mouse drag / wheel | Look around / zoom |
 | `B` (hold) | Look behind: the camera cuts to the front of the board looking back, and straight back when you let go |
 | `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
-| `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph, slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
+| `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph in Redwood, 25.5 to 28.4 in Skyline, where one behind you rides flat out to catch up; slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen |
 | `U` | mph ↔ km/h |
