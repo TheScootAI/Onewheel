@@ -151,13 +151,13 @@ The owner (2026-12-08, verbatim): "The mushroom trip needs to be very colorful. 
   plus a finer ragged term, nothing moves), the photo's light and dark kept in it (`0.25 + 3.4 x` its luminance, 0.4
   to 1.35), off the tread (the tread is the rainbow, section 4b). `fieldGround` is the field's share
   (`along`, now whole from fa all the way to the exit e) widened: up from `GROUND_LEAD` 60 m of trail before a0 to
-  whole 60 m past it (half at a0, where the first mushrooms stand), down from e to e0 + 60 (the mirror); whole across
-  to `GROUND_WIDE` 70 m, gone by `GROUND_EDGE` 115 m (the field's wobble); none on a burn's char. The shader takes
-  `smoothstep(0.2, 0.7, aTrip)`. **The whole trip** (the owner: "The ground should be those trippy colors through the
-  whole thing until you get through it.  I like how the trees came back to "normal" first and then the ground
-  gradually did."): whole from a0 + 60 to e; the giants are gone by x1 (e + 60), where the ground is still 0.74 (the
-  shader's whole), and it fades over the next 150 m or so (to e0 + 60): trees first, then the ground, as the owner
-  liked it (`tests/trip.test.mjs` pins the order).
+  whole 60 m past it (half at a0, where the first mushrooms stand), the mirror at e0 (whole to e0 - 60, gone by
+  e0 + 60); whole across to `GROUND_WIDE` 70 m, gone by `GROUND_EDGE` 115 m (the field's wobble); none on a burn's
+  char. The shader takes `smoothstep(0.2, 0.7, aTrip)`. **The whole trip** (the owner: "The ground should be those
+  trippy colors through the whole thing until you get through it.  I like how the trees came back to "normal" first
+  and then the ground gradually did."): whole from a0 + 60 to e0 - 60 (the first trip: z 2420 to 3467); the giants
+  are gone by x1 (z 3437), the ground fades over the 120 m after e0 - 60 (to z 3587): trees first, then the ground,
+  as the owner liked it (`tests/trip.test.mjs` pins the order).
   How: a second program on the tiles by a field only (`Terrain._build`: `tripZone(tile's middle, half its size +
   GROUND_LEAD)`; those tiles carry a float attribute `aTrip`). It is `makeTerrainMaterial`'s own patch (classic or
   paper) run first and then one block put in before `diffuseColor.rgb *= col;` (`'-trip'` on the cache key; it
@@ -187,15 +187,22 @@ The owner (2026-12-08, verbatim): "What if the trail was a rainbow?"
   little paler than the pure hue (`RAINBOW_WHITE` 0.1 of white) with the photo's light and dark kept in it
   (`0.4 + 1.2 x` its luminance, 0.55 to 0.9), so the texture of the dirt still shows; and a dark rim (`RAINBOW_RIM`:
   0.8 darker at the edge, gone 0.95 m out) just outside the edge, so the trail reads against the painted ground
-  whatever the two hues are. A berm's wall counts as the tread (as in the plain ground) and takes the edge's hue.
+  whatever the two hues are. A berm's wall counts as the tread (as in the plain ground) and takes the edge's hue,
+  half as bright.
 - **Strength**: the ground's own share (`fieldGround`, `rainbowAlong` on the centre line): it comes in with the
   ground before the first mushrooms and fades with it after the exit, after the trees.
 - **Code**: `tripplan.js` `treadRainbow(z, across)` (pure, `RAINBOW_PERIOD`, `RAINBOW_PHASE`, `RAINBOW_ACROSS`);
   `terrain.js` `TRIP_GLSL` builds its GLSL from those numbers (across = `vLand.w`, the signed distance, over the
   tread's edge) in the trip's own ground program; `tests/trip.test.mjs` "the tread a rainbow" (smooth, periodic,
   bands across, with the ground's share, the shader's text from the same constants).
-- **A look only**: no physics, friction, collider or sound reads it. Not on the meshes laid over the tread: a rut
-  section's strip (`ruts.js`), a bridge's deck, a skills feature (none stand in the field; in the 450 m grove one may).
+- **A look only**: no physics, friction, collider or sound reads it. Not on the meshes laid over the tread. Listed
+  over the seven trips to 80 km, gate to e0: every grove crosses its river on a bridge (plain planks, as anywhere);
+  a skills feature in three (z 3337, 15677, 77879), a boulder garden in two (15736, 65600), berms in all (their walls
+  take the edge's hue, half as bright, with the dark rim at the ribbon's edge), 4 to 24 rocks and roots; no rut
+  section, long bridge or split. The great lake follows each trip just after e0.
+- **The berm's wall**: `RAINBOW_WALL` 0.5 (half as bright as the ribbon) and the dark rim drawn on it too, along the
+  ribbon's edge (first drawn the same as the ribbon: a berm at the exit read as one pale green slab, its edge with the
+  tread gone; looked at again at z 3400 and 3010: the ribbon's edge a dark line, the wall a deeper green).
 - **Cost**: no draw, triangle or texture: a few more instructions in the trip ground's fragment shader (a cos of a
   vec3, a mix), on the tiles by a trip only. Original's ground program is not touched.
 
@@ -205,7 +212,10 @@ Phase 2 (design section 1 A). Nothing here changes the style: `tf-style` is neve
 
 ## 6. The talk (not built)
 
-Phase 3 (design section 3): `TRIP_LINES`, the banned-word scan, `CONVO_ZONE`. The third conversation ("Nobody tells
+Phase 3 (design section 3): `TRIP_LINES`, the banned-word scan, `CONVO_ZONE`. Since the trip was cut to a third, the
+design's "zone" (the 3.2 km where `tripTalk` was to come every 70 to 130 s) is the grove, about 450 m of trail (40 s at
+20 mph): room for a line or a short conversation, not a series; `tripState` has no `'zone'` phase now (field, band,
+grove, exit, tail). The third conversation ("Nobody tells
 my wife about the giant mushrooms") was cut by the owner's answer to question 6.
 
 ## 6a. The animals (built)
@@ -232,7 +242,7 @@ frame): these counts include the shadow and post passes, so they are not the tab
 | mid-field, z 2600 | 5799 (2003 / 3000, 67%) | 3200 | 1.38 M (1.25 M) | 496 (495) |
 | before the gate, z 2810 | 6313 (2120 / 3000, 71%) | 3447 (69%) | 1.37 M | 514 |
 | the grove, z 3000 | 5703 (1927 / 3000) | 3222 | 1.89 M (1.76 M) | 581 (579) |
-| exit, z 5150 | 1376 | 739 | 1.70 M | 621 |
+| exit, z 5150 (before the trip was cut to a third: no longer in a trip) | 1376 | 739 | 1.70 M | 621 |
 | off the field, z 1000 | 0 | 888 | 1.31 M (1.31 M) | 542 (542) |
 
 Fill at z 2810 by preset (busiest mushroom layer / cap, flowers / cap): Low 546 / 1200, 800 / 2240; Medium 1228 /
@@ -290,7 +300,10 @@ a rainbow road; the first try, one hue along 70 m with no bands across, put a te
 on magenta, hence the bands and the dark rim), the grove (z 3050: giants over the rainbow, the rim clear), the exit
 band (z 3400: giants going, a berm's wall in the edge's green), past it (z 3470: ordinary trees, the ground still violet
 and the tread still a rainbow: trees first, then the ground), out (z 3560: plain dirt, grass), sunset in the grove
-(darker but the bands and rim read), Low-poly at z 2600 (flat bands, a wide dark rim each side), Pixar at z 2700.
+(darker but the bands and rim read), Low-poly at z 2600 (flat bands, a wide dark rim each side), Pixar at z 2700,
+Cartoon at z 2600 (pastel under its bloom, the bands and the rim read). `renderer.info` (the frame of `t.view`):
+z 3050 1.92 M triangles, 612 draws (`?trip=0` there: 2.26 M, 522); z 3010 1.94 M, 587; the exit z 3400 1.75 M, 637.
+The rainbow adds no draw or triangle (the same tiles, the same program as section 4a).
 
 2026-12-08, colourful (section 4a; scratch screenshots, not kept): the entry (z 2420: the ground already painted
 teal, orange and violet under the last grass, the first caps and flowers), mid-field (z 2600: violet and teal floor,

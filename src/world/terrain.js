@@ -439,6 +439,7 @@ export function terrainVariant(base, key) {
 const RAINBOW_LIGHT = [0.4, 1.2, 0.55, 0.9];
 const RAINBOW_WHITE = 0.1;
 const RAINBOW_RIM = 0.8;
+const RAINBOW_WALL = 0.5;
 export const TRIP_PALETTE = [[0.62, 0.03, 0.38], [0.3, 0.06, 0.62], [0.02, 0.3, 0.3], [0.75, 0.22, 0.02]]; // linear
 const TRIP_GLSL = /* glsl */ `
     float owTripG = smoothstep(0.2, 0.7, vTrip);
@@ -460,9 +461,10 @@ const TRIP_GLSL = /* glsl */ `
       float owAcross = clamp(vLand.w / edge, -1.0, 1.0); // (signed across the tread: its bands run along it, side by side)
       vec3 owRb = 0.5 + 0.5 * cos(6.2831853 * (vWPos.z / ${RAINBOW_PERIOD.toFixed(1)} + ${RAINBOW_ACROSS.toFixed(3)} * owAcross - vec3(${RAINBOW_PHASE.map((n) => n.toFixed(6)).join(', ')})));
       owRb = mix(owRb, vec3(1.0), ${RAINBOW_WHITE.toFixed(2)}); // (a little paler than the pure hue: lighter than any patch beside it)
+      owRb *= 1.0 - ${RAINBOW_WALL.toFixed(2)} * wall * (1.0 - ribbon); // (a berm's wall a shade deeper than the ribbon, as on the plain ground, so the tread's edge still shows)
       float owTl = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(col, owRb * clamp(${RAINBOW_LIGHT[0].toFixed(2)} + ${RAINBOW_LIGHT[1].toFixed(2)} * owTl, ${RAINBOW_LIGHT[2].toFixed(2)}, ${RAINBOW_LIGHT[3].toFixed(2)}), owTripG * tread);
-      float owRim = (1.0 - tread) * (1.0 - smoothstep(edge + 0.4, edge + 0.95, td));
+      float owRim = (1.0 - ribbon) * (1.0 - smoothstep(edge + 0.4, edge + 0.95, td)); // (on a berm's wall too: the ribbon's edge shows against it)
       col *= 1.0 - ${RAINBOW_RIM.toFixed(2)} * owRim * owTripG;
     }
     diffuseColor.rgb *= col;`;
