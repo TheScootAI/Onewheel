@@ -1,12 +1,13 @@
 // Checkpoints: start a ride a little before a trail feature, to try that part of the trail (the owner:
 // "I need a way to start at different checkpoints so i can test different areas. I did not even get to
 // any ruts that time."). Pure: no three.js, no DOM (tests/checkpoints.test.mjs). The places come from
-// the world's own pickers (land.js, skillplan.js, brushplan.js, slowplan.js, burnplan.js, vistaplan.js), which never sample the
+// the world's own pickers (land.js, skillplan.js, brushplan.js, slowplan.js, burnplan.js, vistaplan.js, tripplan.js), which never sample the
 // ground; main.js wires the title screen's "Start at" stepper and `?start=`. Details: docs/features/checkpoints.md.
 import { inFlow, trailAhead, trailFlows, trailGrandHills, trailGreatLakes, trailLandmarks, trailLongBridges, trailLongSteeps, trailPlaces, trailPumps, trailRutSections, trailSteepDrops, trailBerms } from './world/land.js';
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
+import { trailTrips } from './world/tripplan.js';
 import { trailVistas, trailRollVistas } from './world/vistaplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
 import { trailBermJumps } from './world/bermjumps.js';
@@ -39,6 +40,7 @@ export const KINDS = [
   { id: 'split', label: 'Trail split', list: trailSplits, at: (z) => z.a0 ?? z.a },
   { id: 'brush', label: 'Brush run', list: trailBrush, at: (z) => z.a },
   { id: 'burn', label: 'Burnt forest', list: trailBurns, at: (z) => z.a0 }, // (where it begins to fade in)
+  { id: 'trip', label: 'Mushroom trip', list: trailTrips, at: (t) => t.a0 }, // (the first small mushrooms: tripplan.js)
   { id: 'skill', label: 'Skills', list: trailSkills, at: (k) => k.s },
   { id: 'mountain', label: 'Mountain', list: places('mountain'), at: (p) => p.s0 - p.half },
   { id: 'vista', label: 'Vista', list: trailVistas, at: (v) => v.s }, // (the lookout: LEAD before it is the crest, and then the way down with the view)

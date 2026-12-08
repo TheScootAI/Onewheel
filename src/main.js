@@ -4,6 +4,7 @@ import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.j
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
+import { setTripDebug } from './world/tripplan.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
@@ -127,6 +128,12 @@ if (/^[\d.]+,[\d.]+$/.test(params.get('grassthin') || '')) quality.grassThin = p
 if (/^[\d.]+,[\d.]+$/.test(params.get('grassgrow') || '')) quality.grassGrow = params.get('grassgrow').split(',').map(Number); // (?grassgrow=0.4,0.15: how the kept ones grow)
 const course = pickCourse(params); // always the endless trail (the owner removed the pick; course.js)
 setCourse(course); // before anything samples the world
+// The mushroom trip (world/tripplan.js, docs/features/mushroom-trip.md), for testing: ?trip=1 lays its field just ahead
+// of the start (?z=, else the trailhead) in place of the world's own, ?trip=0 none at all; ?tripscale=<n> how many
+// times its smallest size the mushrooms grow by the gate (TRIP_GROW 2: 8 to 40 cm; 30 previews HUGE, with no collider).
+if (params.get('trip') === '1') setTripDebug({ at: +(params.get('z') || 0) + 40 });
+else if (params.get('trip') === '0') setTripDebug('off');
+if (+params.get('tripscale') > 0) quality.tripScale = +params.get('tripscale');
 // A trail editor section to ride (?section=draft, or ?section=<url of its .json>; sectionload.js, docs/features/editor.md):
 // laid over the world here, before anything samples it. Without ?section= nothing here runs and the world is the world.
 const section = params.has('section') && course !== 'sidewinder' ? await loadSection(params.get('section')) : null;

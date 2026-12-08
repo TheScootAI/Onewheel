@@ -12,6 +12,8 @@ import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
 import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
+import { tripZone, fieldAt, tripMushrooms, TRIP_GROW } from './tripplan.js';
+import { mushroomGeometries, mushroomMaterial, Spores } from './mushrooms.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
 import { clamp, hash2i, makeRng, smoothstep, CellCache, deepestOverlap, deepestOverlapAbove } from '../util.js';
@@ -581,6 +583,13 @@ const PROP_KINDS = {
 const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
+// The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
+// capped in metres), how many of each kind a frame may hold (the busiest fill well under the cap at High; 3 kinds of
+// about 40 triangles: at most 3 x MUSH_LAYER_CAP x 40, about 100k triangles), and the share of the grass, flowers and
+// ferns the mushrooms take the place of where the field is whole.
+const MUSH_REACH = [0.55, 48];
+const MUSH_LAYER_CAP = 900;
+const MUSH_REPLACE = 0.55;
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
 
@@ -648,6 +657,7 @@ export class GroundCover {
 
     const d = quality.coverDensity;
     const range = { value: quality.coverRange };
+    this._addMushrooms(quality);
     if (PAPER_STYLE) {
       // the low-poly style (lowpoly.js): tufts of paper blades, clumps of folded flowers, plain roots; no photos
       this.tiles = { value: [] };
@@ -673,6 +683,21 @@ export class GroundCover {
     else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
+  }
+
+  /**
+   * The mushroom trip's field (tripplan.js; docs/features/mushroom-trip.md): a layer per kind of mushroom (mushrooms.js,
+   * in this style's look) and the spores. Built on every page (empty until a field is near: nothing is drawn, the
+   * buffers are small); ?tripscale=<n> (quality.tripScale) how many times its smallest size they grow by the gate.
+   */
+  _addMushrooms(quality) {
+    this.tripGrow = quality.tripScale > 0 ? quality.tripScale : TRIP_GROW;
+    const look = PAPER_STYLE ? 'paper' : ART ? 'vivid' : 'default';
+    const range = { value: Math.min(MUSH_REACH[1], quality.coverRange * MUSH_REACH[0]) };
+    const mat = mushroomMaterial(range, SHRINK_PARS, { flat: !!PAPER_STYLE });
+    mushroomGeometries(look).forEach(({ geometry }, k) => this._addLayer(`mush${k}`, new Layer(geometry, mat, Math.round(MUSH_LAYER_CAP * Math.min(1, quality.coverDensity))), range.value));
+    this.spores = new Spores(look);
+    this.group.add(this.spores.points);
   }
 
   /**
@@ -772,6 +797,8 @@ export class GroundCover {
       }
       // a burnt forest (burnplan.js) has no grass, flowers or ferns: as many go as it is burnt there (a hash of where; no draw from rng, so nothing else moves)
       if (!hope && plant && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 7718) / 4294967296 < burnAt(v.x, v.z)) return;
+      // the mushroom trip's field (tripplan.js) takes the place of a share of them: likewise a hash of where, no draw from rng
+      if (!hope && plant && trip && hash2i(Math.floor(v.x * 32), Math.floor(v.z * 32), 9917) / 4294967296 < MUSH_REPLACE * fieldAt(v.x, v.z)) return;
       const p = part(key);
       m.compose(v, q, s);
       for (let i = 0; i < 16; i++) p.mats.push(m.elements[i]);
@@ -782,6 +809,7 @@ export class GroundCover {
     const solids = []; // x, z, r triples
     const tops = []; // the world height of each one's top (one per triple): physics.js holds a leaning body only against what stands above it
 
+    const trip = tripZone(z0 + CELL / 2, CELL); // (a mushroom field near: tripplan.js; null on almost every cell)
     const field = tutorialField() !== null; // (the tutorial's field is laid: land.js setTutorialField; never in any other ride, and then nothing below changes)
     let fieldIn = 0; // (the last clear spot's: 1 on the field, where the grass is kept short)
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
@@ -938,6 +966,19 @@ export class GroundCover {
         s.setScalar(Math.min(f.size + 0.3, 2 * room)); // 1.1 to 1.4 m wide (the old card is 1 m square, the atlas daisy 1 x 0.5: same look)
         if (M && M.kinds.daisy.length) s.y *= 0.5;
         put('flowers', col.setRGB(r, g, bl), M ? (M.kinds.daisy.length ? M.kinds.daisy[0] : 0) : -1, true);
+      }
+    }
+
+    // The mushroom trip's field (tripplan.js tripMushrooms): its own stream of numbers, no draw from rng, vrng or mrng,
+    // nothing in `solids` or `tops` (no collider: decor of 8 to 40 cm), so every rock, log, stump and plant stays put.
+    // Each one's size is fixed by where it stands. Kept out of water, yards, signs, landmarks, skills, brush and boulders.
+    if (trip) {
+      for (const m of tripMushrooms(x0, z0, CELL, { density: d, grow: this.tripGrow })) {
+        if (!clear(m.x, m.z, 0)) continue;
+        v.y -= 0.03 * m.h;
+        q.setFromEuler(e.set((m.tint - 1) * 0.5, m.yaw, (m.tint - 1) * 0.4)); // (a little lean, from the tint's number: no new draw)
+        s.setScalar(m.h);
+        put(`mush${m.kind}`, col.setScalar(m.tint));
       }
     }
 
@@ -1199,6 +1240,7 @@ export class GroundCover {
       for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.peek(ccx + dx, ccz + dz)) this.queue.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.queue.sort((a, b) => b[2] - a[2]);
     }
+    if (this.spores) this.spores.update(camera, groundHeight);
     const pending = this.queue.length;
     // New cells, nearest first: one a frame at least, more while under GEN_MS. A cell takes about 2 ms
     // on a desktop and several on a phone, and three a frame (as it was) made the ground cover the
