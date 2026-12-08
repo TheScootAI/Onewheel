@@ -3,11 +3,11 @@
   "file": "voices/michelle.mp3",
   "level": {
    "44100": {
-    "rms": 0.141707,
+    "rms": 0.14165,
     "peak": 0.92198
    },
    "48000": {
-    "rms": 0.14171,
+    "rms": 0.141653,
     "peak": 0.930217
    }
   },
@@ -665,6 +665,13 @@
      "d": 2.98,
      "text": "Now play! Lap it as long as you like."
     }
+   ],
+   "tripHuge": [
+    {
+     "t": 281.46,
+     "d": 1.6,
+     "text": "They're GIANT!"
+    }
    ]
   }
  },
@@ -672,11 +679,11 @@
   "file": "voices/trooper.mp3",
   "level": {
    "44100": {
-    "rms": 0.145384,
+    "rms": 0.144068,
     "peak": 0.897559
    },
    "48000": {
-    "rms": 0.145387,
+    "rms": 0.14407,
     "peak": 0.897545
    }
   },
@@ -953,6 +960,11 @@
      "t": 96.852,
      "d": 2.37,
      "text": "I can complain. I choose not to."
+    },
+    {
+     "t": 209.279,
+     "d": 3.05,
+     "text": "Agreed. Rainbow ground. Giant mushrooms."
     }
    ],
    "pileHit": [
@@ -1171,6 +1183,41 @@
      "t": 192.892,
      "d": 2.11,
      "text": "Insufficient commitment detected."
+    }
+   ],
+   "tripField": [
+    {
+     "t": 195.439,
+     "d": 2.09,
+     "text": "Mushroom density. Increasing."
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 197.729,
+     "d": 2.6,
+     "text": "Ground color. Rainbow. Unexpected."
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 200.529,
+     "d": 3.01,
+     "text": "Scale error. Mushrooms. Enormous."
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 203.739,
+     "d": 2.13,
+     "text": "Wildlife escort. Acquired."
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 206.069,
+     "d": 3.01,
+     "text": "Normal parameters. Restored. Disappointing."
     }
    ]
   }
@@ -1791,12 +1838,12 @@
   "file": "voices/rootbeer.mp3",
   "level": {
    "44100": {
-    "rms": 0.14598,
+    "rms": 0.145939,
     "peak": 0.941101
    },
    "48000": {
-    "rms": 0.145974,
-    "peak": 0.942619
+    "rms": 0.145934,
+    "peak": 0.966598
    }
   },
   "lines": {
@@ -2161,6 +2208,21 @@
      "t": 182.429,
      "d": 4.41,
      "text": "Everybody, buddy. Lesson one: eyes on the trail."
+    },
+    {
+     "t": 270.32,
+     "d": 3.29,
+     "text": "Not just you, buddy. Full rainbow."
+    },
+    {
+     "t": 273.81,
+     "d": 3.5,
+     "text": "Best ride ever, buddy. Hands down."
+    },
+    {
+     "t": 277.51,
+     "d": 3.04,
+     "text": "Just roll with it, buddy. Float on."
     }
    ],
    "pileHit": [
@@ -2380,6 +2442,41 @@
      "d": 2.6,
      "text": "Ooh. You sat back on that one."
     }
+   ],
+   "tripField": [
+    {
+     "t": 252.7,
+     "d": 3.07,
+     "text": "Whoa. Mushrooms everywhere, buddy."
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 255.97,
+     "d": 3.22,
+     "text": "Buddy, the ground is a rainbow!"
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 259.39,
+     "d": 3.92,
+     "text": "Okay, those mushrooms are HUGE!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 263.51,
+     "d": 2.67,
+     "text": "The critters are riding with us, buddy!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 266.38,
+     "d": 3.74,
+     "text": "Aw. Back to normal. That was wild."
+    }
    ]
   }
  },
@@ -2387,12 +2484,12 @@
   "file": "voices/bolt.mp3",
   "level": {
    "44100": {
-    "rms": 0.142215,
-    "peak": 0.906267
+    "rms": 0.141348,
+    "peak": 0.921003
    },
    "48000": {
-    "rms": 0.142211,
-    "peak": 0.905902
+    "rms": 0.141345,
+    "peak": 0.92222
    }
   },
   "lines": {
@@ -2668,6 +2765,11 @@
      "t": 103.204,
      "d": 2.08,
      "text": "Fun levels confirmed! Carry on!"
+    },
+    {
+     "t": 223.303,
+     "d": 2.34,
+     "text": "Measuring! Mushroom height: very!"
     }
    ],
    "pileHit": [
@@ -2887,6 +2989,41 @@
      "d": 2.39,
      "text": "Commitment at zero percent, friend!"
     }
+   ],
+   "tripField": [
+    {
+     "t": 206.933,
+     "d": 2.29,
+     "text": "Mushroom count rising! Beep boop!"
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 209.423,
+     "d": 3.66,
+     "text": "Rainbow ground detected! Colors one hundred percent!"
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 213.283,
+     "d": 3.55,
+     "text": "Giant mushrooms! Size off the charts!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 217.033,
+     "d": 2.82,
+     "text": "Animal escort! Running beside us, friend!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 220.053,
+     "d": 3.05,
+     "text": "Normal world restored! That was wild!"
+    }
    ]
   }
  },
@@ -2894,11 +3031,11 @@
   "file": "voices/ranger.mp3",
   "level": {
    "44100": {
-    "rms": 0.143676,
+    "rms": 0.143481,
     "peak": 0.925343
    },
    "48000": {
-    "rms": 0.143683,
+    "rms": 0.143486,
     "peak": 0.924956
    }
   },
@@ -3180,6 +3317,16 @@
      "t": 138.01,
      "d": 2.59,
      "text": "That, and respect the pushback."
+    },
+    {
+     "t": 204.519,
+     "d": 2.44,
+     "text": "Not in any guide I ever read, kiddo."
+    },
+    {
+     "t": 207.159,
+     "d": 2.99,
+     "text": "Strangest ride of my life. Best one too."
     }
    ],
    "pileHit": [
@@ -3399,6 +3546,41 @@
      "d": 1.67,
      "text": "Tail bit you. Gotta commit."
     }
+   ],
+   "tripField": [
+    {
+     "t": 190.319,
+     "d": 3.21,
+     "text": "Well now. Never seen that many in one spot."
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 193.729,
+     "d": 2.71,
+     "text": "Rainbow dirt. Never saw that before."
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 196.639,
+     "d": 2.29,
+     "text": "Those ain't regulation size, partner."
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 199.129,
+     "d": 2.4,
+     "text": "Critters are runnin' right alongside us."
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 201.729,
+     "d": 2.59,
+     "text": "Back to normal. I ain't writin' that up."
+    }
    ]
   }
  },
@@ -3406,11 +3588,11 @@
   "file": "voices/pixie.mp3",
   "level": {
    "44100": {
-    "rms": 0.161403,
+    "rms": 0.160595,
     "peak": 0.96907
    },
    "48000": {
-    "rms": 0.161408,
+    "rms": 0.160599,
     "peak": 0.977965
    }
   },
@@ -3727,6 +3909,16 @@
      "t": 173.853,
      "d": 3.42,
      "text": "Eyes on the trail! Respect the pushback! Got it!"
+    },
+    {
+     "t": 255.47,
+     "d": 3.06,
+     "text": "Ranger, are mushrooms supposed to be this big?"
+    },
+    {
+     "t": 258.73,
+     "d": 2.24,
+     "text": "And the animals are racing us!"
     }
    ],
    "pileHit": [
@@ -3953,6 +4145,41 @@
      "d": 1.39,
      "text": "For science!"
     }
+   ],
+   "tripField": [
+    {
+     "t": 237.81,
+     "d": 4.16,
+     "text": "Mushrooms! So many tiny mushrooms!"
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 242.17,
+     "d": 4.02,
+     "text": "The ground is all rainbows! Sparkle loves it!"
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 246.39,
+     "d": 3.25,
+     "text": "They're SO big! We're so tiny!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 249.84,
+     "d": 2.82,
+     "text": "The animals are racing us! Hi, friends!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 252.86,
+     "d": 2.41,
+     "text": "Bye, giant mushrooms! Bye!"
+    }
    ]
   }
  },
@@ -3960,11 +4187,11 @@
   "file": "voices/howlau.mp3",
   "level": {
    "44100": {
-    "rms": 0.146715,
+    "rms": 0.146858,
     "peak": 0.985154
    },
    "48000": {
-    "rms": 0.146706,
+    "rms": 0.146852,
     "peak": 0.938984
    }
   },
@@ -4301,6 +4528,16 @@
      "t": 155.807,
      "d": 2.68,
      "text": "Lesson two: respect the pushback, my man."
+    },
+    {
+     "t": 219.107,
+     "d": 2.96,
+     "text": "Is it just me, or is the ground a rainbow?"
+    },
+    {
+     "t": 222.267,
+     "d": 2.58,
+     "text": "And the mushrooms are as big as trees!"
     }
    ],
    "pileHit": [
@@ -4520,6 +4757,41 @@
      "d": 1.92,
      "text": "Tail grabbed you. Commit next time!"
     }
+   ],
+   "tripField": [
+    {
+     "t": 205.627,
+     "d": 2.38,
+     "text": "Check out all these mushrooms, my man!"
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 208.207,
+     "d": 2.77,
+     "text": "The trail went full rainbow, my man!"
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 211.177,
+     "d": 2.61,
+     "text": "That mushroom is bigger than my house!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 213.987,
+     "d": 1.9,
+     "text": "Look! They're running right with us!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 216.087,
+     "d": 2.82,
+     "text": "And we're back. Nobody's gonna believe us."
+    }
    ]
   }
  },
@@ -4527,11 +4799,11 @@
   "file": "voices/mannequin.mp3",
   "level": {
    "44100": {
-    "rms": 0.150583,
+    "rms": 0.150054,
     "peak": 0.980321
    },
    "48000": {
-    "rms": 0.15058,
+    "rms": 0.150052,
     "peak": 0.95598
    }
   },
@@ -4828,6 +5100,16 @@
      "t": 148.676,
      "d": 2.72,
      "text": "Whoa. Eyes on the trail. Got it, dude."
+    },
+    {
+     "t": 223.279,
+     "d": 3.25,
+     "text": "Dude. This is the trippiest ride ever."
+    },
+    {
+     "t": 226.729,
+     "d": 3.12,
+     "text": "Floating on, bro. Totally floating on."
     }
    ],
    "pileHit": [
@@ -5046,6 +5328,41 @@
      "t": 205.273,
      "d": 2.05,
      "text": "Tail caught you, bro. Commit!"
+    }
+   ],
+   "tripField": [
+    {
+     "t": 207.769,
+     "d": 2.47,
+     "text": "Dude. Mushroom city."
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 210.439,
+     "d": 3.65,
+     "text": "Bro, the trail's a rainbow. So trippy."
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 214.289,
+     "d": 2.79,
+     "text": "Dude! That mushroom's, like, a building!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 217.279,
+     "d": 2.84,
+     "text": "Bro, the animals are cruising with us!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 220.319,
+     "d": 2.76,
+     "text": "Aw, dude. Everything's normal again."
     }
    ]
   }

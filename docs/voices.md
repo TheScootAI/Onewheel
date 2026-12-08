@@ -555,4 +555,34 @@ the END of `TUTORIAL_VOICE`: "Now play! Lap it as long as you like." (said once 
 - **Cost**: 121 credits (account 71,307 -> 71,428 of 128,620; 57,192 left).
 - Nobody has heard it.
 
+### Mushroom trip talk (2026-12-08)
+
+`TRIP_LINES` and conversations 57 to 59 (`chatter.js`; why and when: `docs/features/mushroom-trip.md` section 6). One
+`eleven_v4` take per speaker with the character's own voice and tag (`prompt <id> --from N --take K`), one
+`eleven_scribe_v1` transcription of each attached mp3, then `voice_add.mjs append <id> --cut words --words <take>.words.json`
+(the Trooper's take is named `mannequin.9`, the Mannequin's `trooper.9`, as before).
+
+| speaker | take, flow | new lines | sprite before -> after (B) | credits (take + words) |
+| --- | --- | --- | --- | --- |
+| rootbeer | rootbeer.12, DYjrXSa7fq9yLwllzlUn | 5 + 3 turns | 1,767,720 -> 1,965,754 | 886 + 187 |
+| howlau | howlau.10, jF2WhUCAxnovVwzJKwtA | 5 + 2 | 1,438,213 -> 1,575,904 | 632 + 133 |
+| pixie | pixie.10, fFu29CqiLnxCQToOD32h | 5 + 2 | 1,663,492 -> 1,828,612 | 780 + 158 |
+| ranger | ranger.9, iVxsWGyWr27mAvfTFmPs | 5 + 2 | 1,331,057 -> 1,472,954 | 823 + 241 |
+| bolt | bolt.8, WAmA6ieuaDeP7WAnmN38 | 5 + 1 | 1,447,355 -> 1,581,389 | 921 + 130 |
+| trooper | mannequin.9, L2yPfWNoYGx1xtwjL61m | 5 + 1 | 1,366,898 -> 1,488,132 | 563 + 128 |
+| mannequin | trooper.9, ICMDOpxVQVoj5Qv3MDxR | 5 + 2 | 1,453,207 -> 1,610,829 | 736 + 160 |
+| michelle | michelle.12, GlJPcPSkY9cFUez2Q4Zq | 1 (`tripHuge`) | 1,969,047 -> 1,983,309 | 87 + 12 |
+| gent | gent.10, FiLUzDb0dmsQ8IbxhpvG | none (unused) | 1,980,750, unchanged | 89 + 18 |
+
+49 new lines (36 trip lines, 13 conversation turns). Every append: old part 0 samples differ, other speakers
+unchanged, no old line moved.
+
+- **Transcriptions**: every take's words as scripted, punctuation aside, except: Ranger's take said four lines twice
+  (and a stray "Thank you"), so its align (`tools/data/voice_takes/ranger.9.align.json`) was set by hand to the first
+  of each; Bolt's "one hundred percent" came back as "100%" (the cut covers the whole line).
+- **Gent**: his one line, "Good heavens! Enormous!", joined to 2,002,875 B, 2,875 B over the 2,000,000 B cap, so it was
+  not appended and Gent has no trip lines. Michelle was cut to one line before recording for the same reason.
+- **Cost**: 6,684 credits (account 74,655 -> 81,339 of 128,620; 47,281 left).
+- Nobody has heard them; levels are as `voice_add.mjs` set them.
+
 **Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.

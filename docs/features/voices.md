@@ -552,3 +552,17 @@ Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 ```text
 Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session, at a random time (`CATCH`, `catchHeard`, sessionStorage `tf-catch`).
 ```
+
+## Mushroom trip talk (2026-12-08)
+
+The owner (verbatim): "are all talking about the trip they are on." and "And yes the dialog never mentions they did
+drugs, just they are finding it trippy and such." Events `tripField`, `tripColor`, `tripHuge`, `tripAnimals`, `tripOut`
+(`TRIP_LINES` in `chatter.js`, one line per character and event, scripted by `tools/voices.mjs` after the tutorial
+block) and conversations 57 to 59, zoned to the trip (`CONVO_ZONE`, `CONVO_TRIP`; `castable` skips zoned ones). When
+and why: `mushroom-trip.md` section 6. Banned words: `TRIP_BANNED`, scanned by `tests/chatter.test.mjs`.
+
+Who has what: Rootbeer, HowLau, Pixie, Ranger, Bolt, the Trooper, the Mannequin 5 trip lines each; Michelle 1
+(`tripHuge` "They're GIANT!"); Gent none. Gent's line ("Good heavens! Enormous!", take `gent.10`) was recorded but
+the joined sprite came to 2,002,875 B, over the 2,000,000 B cap, so it is unused. The cap (37e1418) dates from whole-sprite
+decoding; since `voiceslice.js` decodes one line at a time it could be raised, which would give Gent and Michelle room.
+

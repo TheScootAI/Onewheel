@@ -210,13 +210,27 @@ The owner (2026-12-08, verbatim): "What if the trail was a rainbow?"
 
 Phase 2 (design section 1 A). Nothing here changes the style: `tf-style` is never read or written.
 
-## 6. The talk (not built)
+## 6. The talk (built)
 
-Phase 3 (design section 3): `TRIP_LINES`, the banned-word scan, `CONVO_ZONE`. Since the trip was cut to a third, the
-design's "zone" (the 3.2 km where `tripTalk` was to come every 70 to 130 s) is the grove, about 450 m of trail (40 s at
-20 mph): room for a line or a short conversation, not a series; `tripState` has no `'zone'` phase now (field, band,
-grove, exit, tail). The third conversation ("Nobody tells
-my wife about the giant mushrooms") was cut by the owner's answer to question 6.
+Phase 3 (design section 3). The owner (verbatim): "are all talking about the trip they are on." and "And yes the dialog
+never mentions they did drugs, just they are finding it trippy and such." `chatter.js` TRIP section; `main.js` passes
+`chatState.trip` (`tripState(sim.z).phase`) and `chatState.tripThick` (its `field`); chatter.js never imports tripplan.js.
+
+- **Events**, one line each a trip, all friend lines (`TRIP_LINES`, one per character and event): `tripField` once the
+  field is whole (`tripThick >= 0.9`), `tripColor` on reaching the band, `tripHuge` on reaching the grove (a friend; solo,
+  the player says it: the one solo line), `tripAnimals` in the grove only when no trip conversation can be had, `tripOut`
+  once the player is back `'out'` past the exit and tail. At most 5 utterances a trip; a later trip says them again.
+- **Conversations** 57 to 59 (`CONVOS` 56, 57, 58), zoned `CONVO_ZONE[i] = 'trip'`: only in the grove (6 to 12 s in),
+  never anywhere else, and no ordinary conversation starts inside a trip. HowLau and Rootbeer; Pixie, Ranger and Bolt;
+  the Mannequin, the Trooper and Rootbeer. Nothing invented about Rootbeer or HowLau. The "my wife" one stays cut.
+- **No drugs**: `TRIP_BANNED` (drugs, high, stoned, shrooms, eating or tasting, dose, trip / tripping, magic,
+  hallucinate, sober, kick in, take effect, wear off, come down, seeing things, ...); "trippy" is allowed (the owner's
+  word). `tests/chatter.test.mjs` scans `TRIP_LINES`, the zoned conversations and every trip line in `voices.json`.
+- **Gent has no trip lines and is in no trip conversation; Michelle has one line (`tripHuge`)**: their sprites are at
+  the 2,000,000 B cap (`tests/chatter.test.mjs`). The default ride (Rootbeer with HowLau and Gent) hears HowLau's lines
+  and the HowLau-Rootbeer conversation. Recording: `docs/voices.md` "Mushroom trip talk".
+- Simulated on the first trip (z 2360 to 3527) at 15 and 25 mph with the recorded lengths: field line about z 2490,
+  band z 2840, grove z 2950, conversation z 3010 to 3200, way-out line z 3545. Nobody has heard it.
 
 ## 6a. The animals (built)
 
