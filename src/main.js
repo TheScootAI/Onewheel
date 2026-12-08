@@ -4,7 +4,7 @@ import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.j
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
-import { setTripDebug, tripZone, tripAt, trailTrips } from './world/tripplan.js';
+import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/tripplan.js';
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
@@ -993,6 +993,9 @@ async function boot() {
     chatState.inRut = sim.inRuts; // (Rootbeer's rut song: chatter.js RUT)
     chatState.scraping = sim.faceScrape >= 0.15; // (the tail dragging on a face: no commit shout then, chatter.js STEEP)
     chatState.crashed = sim.crashed || rider.fall.active || respawning;
+    const tripNow = tripState(sim.z); // (the mushroom trip's talk, by the player's place: chatter.js TRIP)
+    chatState.trip = tripNow.phase;
+    chatState.tripThick = tripNow.field;
     friends.slots.forEach((slot, i) => {
       const b = slot.buddy;
       const p = bodyOf(slot.rider, b.sim);

@@ -285,7 +285,7 @@ Catch phrase: "rootbeer seems to always say his line at the start.  Want to make
 Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`.
 Must not break: as `docs/rules.md` "Moved (skillbail)" lists; the rut song (`rutsong`) at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), the PLAYER's Rootbeer only.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
-Conversations (`CONVOS`, 56): `voices.md`.
+Conversations (`CONVOS`, 59): `voices.md`.
 Details: `voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
@@ -440,8 +440,8 @@ Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushroom
 Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy.": `terrain.js`, `tripFlowers`.
 Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
 Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": 1.3 km in all (was 3.9), the ground and a rainbow tread whole to the exit (`treadRainbow`).
-Low-poly look in the grove: env.js `tripLook`, groundcover.js `TWIN`, warmed before the gate; `?tripgo`.
-Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section.
+Low-poly look in the grove: `tripLook`, `TWIN`; `?tripgo`.
+Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section. Talk: `TRIP_LINES`, never drugs (`TRIP_BANNED`).
 Details: `mushroom-trip.md`.
 
 ### Body varial

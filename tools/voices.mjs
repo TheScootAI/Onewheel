@@ -23,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
-import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines } from '../src/chatter.js';
+import { CONVO_SPEAKERS, convoLines, PILEUP_LINES, pileupLines, BART_LINES, bartLines, CONVO_TRIP, TRIP_LINES, tripLines } from '../src/chatter.js';
 import { TUTORIAL_VOICE, TUTORIAL_RIDER, tutorialFriends } from '../src/tutorial.js';
 
 /** Event of each line, in script order (chatter.js picks among an event's lines). */
@@ -201,7 +201,7 @@ for (const c of Object.keys(BART_LINES)) {
 // Conversations from CONVO_FIRST on (54 to 56, 2026-12-02: Bart Miller), recorded after the Bart lines: one more take for
 // each speaker in them (gent.7, rootbeer.9, howlau.7, michelle.6, trooper.6 = the Mannequin, pixie.6, ranger.6).
 for (const name of CONVO_SPEAKERS) {
-  const more = convoLines(name, CONVO_FIRST);
+  const more = convoLines(name, CONVO_FIRST, CONVO_TRIP);
   if (more.length) convoEvents(name, more);
 }
 SCRIPTS.parkranger = { style: 'stern American park ranger shouting at a rider, firm, not cruel (ElevenLabs "Declan Sage", eleven_v4)', lines: SHOUTS.ranger };
@@ -380,6 +380,19 @@ for (const [c, ev] of Object.entries(STEEP_LINES)) {
     SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), event];
     SCRIPTS[c].lines.push(text);
   }
+}
+
+// The mushroom trip (2026-12-08, docs/features/mushroom-trip.md; the owner: "are all talking about the trip they are on"):
+// TRIP_LINES in src/chatter.js (tripLines: TRIP_EVENTS order), then each speaker's turns of the trip conversations
+// (CONVOS from CONVO_TRIP), after the tutorial lines. One more eleven_v4 take per rider (docs/voices.md), appended.
+for (const c of Object.keys(TRIP_LINES)) {
+  const more = tripLines(c);
+  SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
+  SCRIPTS[c].lines.push(...more.map(([, text]) => text));
+}
+for (const name of CONVO_SPEAKERS) {
+  const more = convoLines(name, CONVO_TRIP);
+  if (more.length) convoEvents(name, more);
 }
 
 export const SR = 44100;
