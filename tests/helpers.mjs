@@ -33,7 +33,7 @@ export function offLine(x, z, nt = {}) {
   return Math.min(Math.abs(nt.d - trailLane(nt.s, 1)), Math.abs(nt.d - trailLane(nt.s, -1)));
 }
 
-/** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()). */
+/** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()), but for an editor section's boulder in the tread, which this one rides round (main.js's does not). */
 export function autopilotSteer(sim) {
   const nt = nearestTrail(sim.x, sim.z, {});
   const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail

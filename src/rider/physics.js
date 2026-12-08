@@ -335,7 +335,9 @@ const CRASH_ROCK = 2.4; // m/s into a boulder (a boulder garden's, a split's): a
 // quarter of its speed, so a boulder (or a stump, a log, a scanned rock: every solid of kind 'rock') clipped at 15 to 20 mph threw
 // it back with no fall. Now riding CLIP_V or faster, a hit more than CLIP_VN across is a fall; slower it still bounces.
 export const CLIP_V = 4.0; // m/s (9 mph, the owner's "Was like 9mph")
-export const CLIP_VN = 1; // m/s across it: less is a graze (the board slows, nothing more)
+export const CLIP_VN = 1; // m/s across it: less is a graze ...
+export const GRAZE_KEEP = 0.98; // ... which from CLIP_V keeps this share of the speed each step it touches (slower: 0.6, the old stop; at speed that
+// took 40% a step, so a board or a leaning body brushing along a boulder was stopped dead in a few steps and then bounced back)
 const MIN_AIR_SPEED = 2.2; // m/s below which the board cannot take off
 export const V_HOP = 1.9; // m/s upward from a jump on plain ground (about 18 cm of air)
 export const BONK_KICK = 1.2; // m/s more from a perfectly timed bonk off a 16 cm rock
@@ -1574,7 +1576,7 @@ export class BoardSim {
         return;
       }
       if (vn > 1 && this.onBump && !this.crashed) this.onBump(vn, c.kind); // bounced off it below crash speed (once: the bounce turns it away; not the riderless board after a fall, as at a rail)
-      if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+      if (vn > 0) this.v *= vn > 1 ? -0.25 : c.kind === 'rock' && Math.abs(this.v) >= CLIP_V ? GRAZE_KEEP : 0.6;
     }
     // a sign's panel, at the rider's height (land.js signPanelCollide: the mesh's own numbers). Only a
     // rider has a body: the board alone after a fall rolls under it.
@@ -1614,7 +1616,7 @@ export class BoardSim {
         }
         if (vn > 0) this.bodyBumps++;
         if (vn > 1 && this.onBump) this.onBump(vn, hit.kind);
-        if (vn > 0) this.v *= vn > 1 ? -0.25 : 0.6;
+        if (vn > 0) this.v *= vn > 1 ? -0.25 : hit.kind === 'rock' && Math.abs(this.v) >= CLIP_V ? GRAZE_KEEP : 0.6;
       }
     }
     // a long bridge's rails: every board's own, as the boulders are

@@ -202,8 +202,11 @@ Two conditions, both in `BoardSim._advance` (`physics.js`), both found only by p
 2. **Glancing hits.** Only the speed across a solid counted, and anything over 1 m/s of it under the line did
    `v *= -0.25`: a boulder clipped at 45 to 70 degrees at 10 to 20 mph threw the board BACKWARDS at a quarter of its speed,
    no fall, Skyline and Redwood alike. Now riding `CLIP_V` 4.0 m/s (9 mph) or faster, a hit more than `CLIP_VN` 1 m/s
-   across a solid of kind `rock` is a fall (cause `rock`); slower it still bounces (a bump you feel, `onBump`), and under
-   1 m/s across it is a graze as before. The same for the leaning body (`_bodyHit`) against a rock. Kind `rock` is the
+   across a solid of kind `rock` is a fall (cause `rock`); slower it still bounces (a bump you feel, `onBump`). Under
+   1 m/s across it is a graze: it took 40% of the speed every step it touched (`v *= 0.6`), so a board or a leaning body
+   brushing along a boulder at speed was stopped in a few steps and then bounced back; from `CLIP_V` a graze on a rock
+   now keeps `GRAZE_KEEP` 0.98 a step and rides on (slower, the old stop). The same for the leaning body (`_bodyHit`)
+   against a rock. Kind `rock` is the
    slow areas' boulders and groundcover's scanned rocks (over 0.5 m), stumps and fallen logs; trunks, cabins, signs,
    landmarks and rails keep their own lines.
 
@@ -239,17 +242,18 @@ does (`land.js sectionRockNear`, the rule in `buddy.js`).
 
 Tests: `tests/slowareas.test.mjs` ("a boulder in the game"): with groundcover's copy in the list, square at 6.5 mph a fall
 (fails before), clipped at 45 to 70 degrees at 15 and 20 mph a fall, Skyline and Redwood, a glancing hit at 6 mph a bump.
+`tests/bodycollide.test.mjs` ("the leaning body clipping a rock"): carving at 5 m/s, a rock post 0.35 m beyond the hips is
+a fall (body); at 6 m/s the same post is a graze ridden past at over 3 m/s (both went backwards before).
 
 Proposed, not done: trunks and the other solids still bounce back from a glancing hit under `CRASH_TREE` at any speed
-(the same `v *= -0.25`); the same `CLIP_V` rule would make a clipped trunk a fall too. And a graze under 1 m/s across still
-takes 40% of the speed each step it touches (`v *= 0.6`), so brushing along a boulder at speed stops the board fast
-rather than sliding along it.
+(the same `v *= -0.25`), and a graze along one still takes 40% a step; the same `CLIP_V` and `GRAZE_KEEP` rules would
+cover them too. Under `CLIP_V` a glancing rock hit still bounces the board back (6 to 8 mph at 45 degrees and more).
 
 Moved from CLAUDE.md 2026-12-03, full text: Must not break: upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`), never a second copy; a collider without `collideAbove` counts as tall; tread rocks, sign panels, bridge rails keep their own rules.
 
 Must not break (moved from CLAUDE.md): upright is as before; heights come from the solid's own source (`boulderTall`, cover `tops`, lake `top`).
 
-Must not break (2026-12-08): the board meets `BOULDERS` before any other collider (groundcover's copies of the boulders judge at `CRASH_TREE`); a rock clipped from `CLIP_V` is a fall, never a bounce back.
+Must not break (2026-12-08): the board meets `BOULDERS` before any other collider (groundcover's copies of the boulders judge at `CRASH_TREE`); a rock clipped from `CLIP_V` is a fall, never a bounce back; a graze from `CLIP_V` rides on (`GRAZE_KEEP`).
 
 ## The CLAUDE.md entry in full
 

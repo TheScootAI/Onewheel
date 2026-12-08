@@ -4,7 +4,7 @@
 // (bodyPoints) is tested at its own height against what stands tall enough to reach it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, bodyPoints, BODY_CRASH, BODY_PARTS } from '../src/rider/physics.js';
+import { BoardSim, bodyPoints, BODY_CRASH, BODY_PARTS, CLIP_V } from '../src/rider/physics.js';
 import { cabinCollide, cabinParts, groundHeight, solidClearance, trailCabins, trailGreatLakes, trailObstacles, LANDMARK_CLEAR } from '../src/world/land.js';
 import { lakeCollide, lakePlan } from '../src/world/lakeplan.js';
 import { boulderTall, trailBoulders, trailSplits } from '../src/world/slowplan.js';
@@ -124,6 +124,30 @@ test('a tall boulder beside the line the board clears throws the leaning rider; 
   // the dry run's path exactly (the log changed nothing)
   assert.equal(log.trace.at(-1).x, dry.trace.at(-1).x);
   assert.equal(log.trace.at(-1).z, dry.trace.at(-1).z);
+});
+
+// (the owner, 2026-12-08: "I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it".) The
+// leaning body clipping a rock at speed: more than CLIP_VN across from CLIP_V is a fall; a graze keeps its speed (GRAZE_KEEP). Before,
+// both sent the board backwards (a graze took 40% of the speed a step, then the slow hit bounced).
+test('the leaning body clipping a rock at speed: a fall from CLIP_V; a graze rides on; never thrown backwards', () => {
+  const hips = (speed) => {
+    const dry = circle([], { speed });
+    const { f, p } = leanest(dry.trace, 'pelvis');
+    const sd = Math.sign(p.off);
+    return { f, p, out: (d) => [p.x + Math.cos(f.yaw) * sd * d, p.z - Math.sin(f.yaw) * sd * d] };
+  };
+  const ride = (speed, d) => {
+    const { p, out } = hips(speed);
+    const [x, z] = out(d);
+    const run = circle([post(x, z, 0.1, p.y + 0.5, 'rock')], { speed });
+    return run.sim;
+  };
+  assert.ok(5 > CLIP_V && 4.5 > CLIP_V);
+  const clip = ride(5, 0.35);
+  assert.ok(clip.crashed && clip.crashCause === 'rock' && clip.bodyHit, `5 m/s, 0.35 m out: ${clip.crashCause}`);
+  const graze = ride(6, 0.35);
+  assert.equal(graze.crashed, false, '6 m/s, 0.35 m out: a graze');
+  assert.ok(graze.bodyBumps > 0 && graze.v > 3, `touched, and rode on at ${graze.v.toFixed(2)} m/s`);
 });
 
 test('a slow touch of the body is a bump, not a fall', () => {
