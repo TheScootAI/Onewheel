@@ -1,8 +1,8 @@
 // Shared helpers for the headless tests: everything here runs in plain Node, with no
 // browser and no three.js, because physics / land / ragdoll / util are kept free of both.
 import { aimOffset, BoardSim, steerShape, bodyPoints, laneOffset, steerToward, trailAim, trailSpeed, airPace } from '../src/rider/physics.js';
-import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight, circuitNearest, circuitPoint } from '../src/world/land.js';
-import { wrapAngle } from '../src/util.js';
+import { trailAhead, trailDX, trailX, nearestTrail, groundHeight, surfaceHeight, circuitNearest, circuitPoint, sectionRockNear, trailLength } from '../src/world/land.js';
+import { smoothstep, wrapAngle } from '../src/util.js';
 import { trailLane } from '../src/world/slowplan.js';
 import { applyControls, holdThrottle } from '../src/controls.js';
 
@@ -33,13 +33,22 @@ export function offLine(x, z, nt = {}) {
   return Math.min(Math.abs(nt.d - trailLane(nt.s, 1)), Math.abs(nt.d - trailLane(nt.s, -1)));
 }
 
-/** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()). */
+/** The same trail-following autopilot the game uses for its menu backdrop (main.js autopilot()), but for an editor section's boulder in the tread, which this one rides round (main.js's does not). */
 export function autopilotSteer(sim) {
   const nt = nearestTrail(sim.x, sim.z, {});
   const aim = trailAim(nt.s, sim.v); // look-ahead in metres of trail
   const tz = trailAhead(nt.s, aim);
   const dx = trailDX(tz);
-  const off = (aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick)) / Math.sqrt(1 + dx * dx); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
+  let side = aimOffset(nt.s, tz, sim.v, aim) + laneOffset(nt.s, tz, sim.v, aim, autopilotSteer.pick); // (outward in a bend, or it cuts the inside; a boulder garden's corridor, a split's path)
+  // an editor section's boulder in the tread (land.js sectionRockNear): round it, as a friend rides round it (buddy.js). It used to be
+  // ridden into and bounced off; a rock clipped at speed is a fall now (physics.js CLIP_V). No section: nothing (null).
+  const rk = sectionRockNear(nt.s) || sectionRockNear(tz);
+  if (rk && side > rk.lo && side < rk.hi) {
+    const k = 1 - smoothstep(5, 12, Math.min(Math.abs(trailLength(rk.s, nt.s)), Math.abs(trailLength(rk.s, tz))));
+    const left = rk.lo < -1.3 || (rk.hi <= 1.3 && rk.hi - side < side - rk.lo);
+    if (k > 0) side += ((left ? rk.hi : rk.lo) - side) * k;
+  }
+  const off = side / Math.sqrt(1 + dx * dx);
   const st = steerToward(wrapAngle(Math.atan2(trailX(tz) + off - sim.x, tz - dx * off - sim.z) - sim.yaw));
   return sim.steerGain === undefined || sim.steerGain === 1 ? st : unshape(st, sim.steerGain); // (a plain {x, z, yaw, v} is Skyline)
 }

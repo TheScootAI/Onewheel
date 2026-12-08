@@ -165,7 +165,7 @@ const NORAM_OUT = 0.95; // ... it moves out to this far from theirs, on its own 
 const NORAM_EDGE = 1.25; // ... and no further than this off the centre line (the tread is 1.6 m)
 const NORAM_GAP = 1.4; // m short of them it would have matched their speed (separate holds centres 1.25 apart)
 const NORAM_BRAKE = 3; // m/s^2 it plans to brake at (and they at least, or as hard as they are) ...
-const NORAM_SOFT = 0.5; // ... to close on them at no more than this (m/s: well under pileup.js CRASH_V 4.5, under which a contact is nothing), none at NORAM_GAP (no creeping into someone stopped)
+const NORAM_SOFT = 0.5; // ... to close on them at no more than this (m/s: well under pileup.js BUMP_V 1.3, under which a contact is nothing), none at NORAM_GAP (no creeping into someone stopped)
 // ... and friendly, it makes room for the player coming up behind or beside it (from NORAM_BEHIND m back, closing, or
 // NORAM_LEVEL m and nearer either way): its own side, NORAM_OUT from the player's line, where it is free to and there is
 // room. Separate no longer shoves it aside (pileup.js TOUCH_GAP), so a player passing down the middle would clip a friend on

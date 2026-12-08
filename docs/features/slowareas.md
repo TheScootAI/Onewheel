@@ -116,6 +116,9 @@ from footprints and from fords (half + 40 / + 30); posts 30 m (`postSpotOk`); an
 - Solid: `boulderCollide` (circles), run by every BoardSim after its collider list (`BOULDERS` in a list
   is skipped by the board: `board: false`); faster into one than `CRASH_TREE` 3.2 m/s is cause 'rock',
   slower bounces / stops. In the game the same circles are ground cover `solids` (ragdoll, near misses).
+  (2026-12-08, the owner: "I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it":
+  the board met that ground-cover copy first, at `CRASH_TREE`, so `CRASH_ROCK` 2.4 never applied in the game; now
+  `BOULDERS` comes first. And a boulder clipped from `CLIP_V` 9 mph is a fall, not a bounce back: `body-collision.md`.)
 - **A couple more in the corridor** (2026-12-01, "couple more boulders in the trail"): `BOULDER_MID` 2 to 4 more
   ('mid'), each just beside the corridor's line between two gates, the line still `BOULDER_HALF` clear (the
   corridor test: >= 1.0 m everywhere; the autopilot at 12 and 20 mph and the friends at `V_BOULDER` pass).

@@ -9,9 +9,9 @@
 // Everything here is checked on EVERY area of the first 31 km (z 0 to 31200), not the first.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULDER, V_SPLIT, SLOW_CRASH, SLOW_BACK, slowSpeed, trailSpeed } from '../src/rider/physics.js';
-import { holdThrottle } from '../src/controls.js';
-import { wrapAngle } from '../src/util.js';
+import { BoardSim, steerToward, trailAim, aimOffset, laneOffset, V_FORD, V_BOULDER, V_SPLIT, SLOW_CRASH, SLOW_BACK, slowSpeed, trailSpeed, CLIP_V, CLIP_VN } from '../src/rider/physics.js';
+import { applyControls, holdThrottle } from '../src/controls.js';
+import { wrapAngle, deepestOverlap } from '../src/util.js';
 import {
   surfaceHeight, groundHeight, nearestTrail, cabinDistance, trailLength, trailAhead, trailX, trailDX, placeAt, PLACE_PERIOD, waterAt, landmarkCollide, trailPlaces, trailSteepDrops,
   trailLongSteeps, trailRutSections, trailPumps, bermStrength, trailSigns, trailSlowSigns, signCollide, trailObstacles, trailBridges, trailDrops, SIGN_OFFSET, TRAIL_HALF_WIDTH,
@@ -434,6 +434,45 @@ test('a boulder is solid: ridden into fast it is a wipe-out (rock); brushed slow
     assert.equal(mid.crashed, null, `${name(z)}: down the centre line at 2.0 m/s: ${mid.crashed}`);
     assert.ok(mid.bumps >= 1, `${name(z)}: no bump reported at 2.0 m/s`);
   }
+});
+
+// (the owner, 2026-12-08: "I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it".) Two:
+// in the game groundcover.js holds a copy of every boulder (kind 'rock'), and met before the boulders' own list it judged a square
+// hit at CRASH_TREE 3.2, not CRASH_ROCK 2.4: 5.4 to 7.2 mph square into a boulder bounced the board back (headless, with no
+// groundcover, it was a fall, so no test saw it). And a boulder clipped at an angle at any speed sent the board backwards at a
+// quarter of its speed with no fall (only the speed across it counted): now from CLIP_V (9 mph) a clip is a fall.
+test('a boulder in the game (with groundcover\'s copy of it in the list): square at 6.5 mph a fall, clipped at 15 and 20 mph a fall, Skyline and Redwood; under CLIP_V a glancing hit still bounces', () => {
+  const rocks = [...gardens, ...splits].flatMap((z) => z.rocks);
+  const solids = new Float32Array(rocks.flatMap((b) => [b.x, b.z, b.r]));
+  const cover = { kind: 'rock', collide: (x, z, r, out) => deepestOverlap(solids, x, z, r, out, null) }; // (groundcover.js's circles, as main.js lists it)
+  // a garden boulder on the tread with open ground for 2 m before it
+  const b = gardens.flatMap((z) => z.rocks).find((q, _, all) => q.r >= 0.3 && q.role !== 'flank' && !all.some((o) => o !== q && Math.hypot(o.x - q.x, o.z - q.z) < o.r + q.r + 2 && o.z < q.z + 0.5));
+  assert.ok(b, 'a lone garden boulder');
+  const ride = (mph, deg, mode = 'skyline') => {
+    const v = mph / 2.23694;
+    const a = (deg * Math.PI) / 180;
+    const rt = b.r + 0.2; // (physics.js BOARD_R)
+    const x = b.x + rt * Math.sin(a);
+    const z = b.z - rt * Math.cos(a) - 2.5;
+    const sim = new BoardSim([cover], z);
+    if (mode === 'redwood') applyControls(sim, 'redwood');
+    sim.obstacles = false;
+    const y = surfaceHeight(x, z);
+    Object.assign(sim, { x, z, yaw: 0, v, y, fy: y, groundY: y });
+    let bumps = 0;
+    sim.onBump = () => bumps++;
+    for (let t = 0; t < 1.6 && !sim.crashed && sim.v >= 0; t += DT) sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (v - sim.v) * 0.7)), steer: 0, jump: false });
+    return { crashed: sim.crashed ? sim.crashCause : null, back: sim.v < 0, bumps };
+  };
+  for (const mode of ['skyline', 'redwood']) {
+    assert.equal(ride(7.5, 0, mode).crashed, 'rock', `${mode}: square at about 6.5 mph (5.4 to 7.2: bounced before)`);
+    for (const deg of [45, 60, 70]) for (const mph of [15, 20]) assert.equal(ride(mph, deg, mode).crashed, 'rock', `${mode}: clipped at ${deg} degrees, ${mph} mph`);
+  }
+  assert.ok(CLIP_V * 2.23694 > 8.5 && CLIP_V * 2.23694 < 9.5 && CLIP_VN === 1);
+  // slower than CLIP_V a glancing hit is still a bump, not a fall: the board stopped and pushed back, felt (onBump)
+  const slow = ride(6, 45);
+  assert.equal(slow.crashed, null, 'a glancing hit at 6 mph');
+  assert.ok(slow.back && slow.bumps >= 1);
 });
 
 test('a split\'s island is off the tread like any other ground (no drag of its own); either path rides as tread', () => {
