@@ -589,7 +589,9 @@ const ROOT_REACH = [0.85, 60];
 // ferns the mushrooms take the place of where the field is whole.
 const MUSH_REACH = [0.55, 48];
 const MUSH_LAYER_CAP = 3000; // (2200 until the owner's "More mushrooms throughout": tripplan.js MUSH_CELL 250 to 330; measured in mushroom-trip.md)
-const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, nothing else grows)
+const MUSH_HIGH_REACH = 35.2; // m: High's reach (0.55 x 64), which MUSH_LAYER_CAP was measured at
+const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, no grass, meadow flowers or ferns;
+// since "the ground should be covered with flowers and mushrooms" the field's own bright flowers stand with them: tripFlowers, below)
 const SPORE_CELLS = 2; // the spores rise from the mushrooms in the cells this many either side of the camera's (60 x 60 m)
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
@@ -664,7 +666,7 @@ export class GroundCover {
       this.tiles = { value: [] };
       this.meadow = null;
       this._addLayer('grass', new Layer(bladeTuft(4), paperCoverMaterial(range, { plant: true, mode: 'blade', sway: 1, card: true }), Math.round(26000 * d)), range.value);
-      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8, card: true }), Math.round(5000 * d)), range.value);
+      this._addLayer('flowers', new Layer(flowerClump(3), paperCoverMaterial(range, { plant: true, mode: 'flower', sway: 0.8, card: true }), Math.round(5600 * d)), range.value);
       const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
       const rootMat = rootMaterial(null, rootRange);
       rootMat.flatShading = true;
@@ -680,8 +682,9 @@ export class GroundCover {
     // meadow plants arrive (addMeadowCards; meadowcards.js), then a baked plant per instance
     this.tiles = { value: Array.from({ length: MAX_TILES }, () => new THREE.Vector4(0, 0, 1, 1)) };
     this.meadow = null; // { kinds, tiles } once the Valley cards are in
-    if (KIT === 'pixar') this._addLayer('flowers', new Layer(toonFlowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5000 * d)), range.value);
-    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5000 * d), { tiles: true }), range.value);
+    // (5600 a frame at full density: 5000 until a mushroom field's flowers, tripFlowers, filled 90% of it at Ultra)
+    if (KIT === 'pixar') this._addLayer('flowers', new Layer(toonFlowerGeometry(), toonCoverMaterial('card', range, 0.35, true), Math.round(5600 * d)), range.value);
+    else this._addLayer('flowers', new Layer(crossCardGeometry(2), cardMaterial(flowerTexture(), { alphaTest: 0.45, sway: 0.8, range, tiles: this.tiles }), Math.round(5600 * d), { tiles: true }), range.value);
     const rootRange = { value: Math.min(ROOT_REACH[1], quality.coverRange * ROOT_REACH[0]) };
     this._addLayer('roots0', new Layer(rootGeometry(), rootMaterial(textures.bark, rootRange), 128, { colors: false }), rootRange.value);
   }
@@ -696,7 +699,9 @@ export class GroundCover {
     const look = PAPER_STYLE ? 'paper' : ART ? 'vivid' : 'default';
     const range = { value: Math.min(MUSH_REACH[1], quality.coverRange * MUSH_REACH[0]) };
     const mat = mushroomMaterial(range, SHRINK_PARS, { flat: !!PAPER_STYLE });
-    mushroomGeometries(look).forEach(({ geometry }, k) => this._addLayer(`mush${k}`, new Layer(geometry, mat, Math.round(MUSH_LAYER_CAP * Math.min(1, quality.coverDensity))), range.value));
+    // (a denser or longer-reaching preset holds more: Ultra's 1.3 x and 44 m filled 3 x 3000 of 3000 at High's cap)
+    const cap = Math.round(MUSH_LAYER_CAP * Math.max(Math.min(1, quality.coverDensity), quality.coverDensity * (range.value / MUSH_HIGH_REACH) ** 2));
+    mushroomGeometries(look).forEach(({ geometry }, k) => this._addLayer(`mush${k}`, new Layer(geometry, mat, cap), range.value));
     this.spores = new Spores(look);
     this.group.add(this.spores.points);
   }

@@ -111,7 +111,7 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   bigger ramp (still no collider: a preview only; the tread clearance holds at the bigger size).
 - **The plants they replace**: grass, flowers and ferns go with the chance `MUSH_REPLACE` 1 times `fieldAt`, by a
   hash of where (as the burn's), so nothing else moves: where the field is whole there is nothing but mushrooms
-  (the owner's quote 5).
+  (the owner's quote 5) and, since section 4a, the field's own bright flowers (`tripFlowers`) with them.
 - **Drawn**: one instanced layer per kind (`mush0..2`), ranked like the plants (they never appear in a wave),
   shrinking at the edge of their range `MUSH_REACH` (0.55 of the cover range, at most 48 m), cap `MUSH_LAYER_CAP`
   3000 each (2200 before section 4a; times the cover density). No shadows. One material, `ow-mushroom` (Lambert,
@@ -154,7 +154,10 @@ The owner (2026-12-08, verbatim): "The mushroom trip needs to be very colorful. 
 - **Rainbow caps**: each mushroom's hue is one of `TRIP_HUES` by a hash of where it stands (no draw from its stream);
   the small ones' caps are pale (`PALE_CAP`) and take the instance colour times `CAP_HUE` 0.72; the stalk only its
   brightness. Every cap glows a little (`CAP_GLOW` 0.32 of the emissive; kind 2's as before).
-- **More**: `MUSH_CELL` 250 to 330, `MUSH_LAYER_CAP` 2200 to 3000 (measured below).
+- **More**: `MUSH_CELL` 250 to 330, `MUSH_LAYER_CAP` 2200 to 3000 at High, and now scaled by a preset's density
+  times the square of its reach over High's (`MUSH_HIGH_REACH` 35.2 m): Low 1200, Medium 2100, Ultra 6094 (before,
+  Ultra was held to High's cap and its three layers filled it, 3000 of 3000: whole cells dropped). The `flowers`
+  layer's cap 5000 to 5600 times the density (Ultra filled 5857 of 6500, 90%; now 80%). Measured below.
 
 ## 5. The look (not built)
 
@@ -188,6 +191,10 @@ frame): these counts include the shadow and post passes, so they are not the tab
 | the grove, z 3000 | 5703 (1927 / 3000) | 3222 | 1.89 M (1.76 M) | 581 (579) |
 | exit, z 5150 | 1376 | 739 | 1.70 M | 621 |
 | off the field, z 1000 | 0 | 888 | 1.31 M (1.31 M) | 542 (542) |
+
+Fill at z 2810 by preset (busiest mushroom layer / cap, flowers / cap): Low 546 / 1200, 800 / 2240; Medium 1228 /
+2100, 1877 / 3920; High 2120 / 3000 (71%), 3447 / 5600 (62%); Ultra 3546 / 6094 (58%), 5857 / 7280 (80%), 1.86 M
+triangles.
 
 About 10% more triangles in the field and one more draw (the flowers' layer, empty there before); the ground's
 program costs no draw (the same tiles). Off the field nothing changed (z 1000: the same counts; `tools/imgdiff.mjs`
@@ -237,7 +244,8 @@ the burns warm (section 3). Frame time on a phone: not measured.
 teal, orange and violet under the last grass, the first caps and flowers), mid-field (z 2600: violet and teal floor,
 flower clumps in every colour, rainbow caps; the tread a plain dirt ribbon, the brightest warm thing), the grove
 (z 3000: the giants over a teal and violet floor), the exit (z 5150, by the great lake: magenta and violet), sunset
-at z 2600 (no blow-out from the caps' glow), Low-poly, Pixar and Cartoon at z 2600 (each painted, the tread clear).
+at z 2600 (no blow-out from the caps' glow), Low-poly and Pixar at z 2600 (each painted, the tread clear), Cartoon
+at z 2600 (paler, pastel under its bloom; the tread clear).
 
 2026-12-08, the field as its own place (`/tmp` screenshots, not kept): the entry (z 2420: grass still, the first
 small caps), mid-field (z 2600: red, tan and violet caps out to the cover range on both sides, no grass, the tread
