@@ -3,7 +3,7 @@
 // do not wait for one who is down, they get up, chase you and take the front again. If you
 // simply ride past one ("if I send it and get in front for a bit that is fine"), they let you,
 // follow a few metres behind, and only after a while drift gently back to the front. Unless the player taunts them (race
-// mode, below: each rides its own pace, 22 to 25 mph, slower in the bends, with one burst per approach to hold off a
+// mode, below: each rides its own pace, 22 to 25 mph (25.5 to 28.4 with a Skyline player), slower in the bends, with one burst per approach to hold off a
 // player closing on it) until a second taunt makes them friendly again.
 //
 // A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
@@ -214,7 +214,7 @@ export function sideAt(side, k) {
 // 2026-12-03: "They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in
 // front of me at the same distance. They need some racing logic if we can."):
 //   * rides a pace of its OWN, as the trail allows, WHATEVER THE PLAYER'S SPEED: the target has no player's speed in it. In
-//     front it holds racePace() (RACE_PACE, 22 to 25 mph, wandering over 25 to 31 s), not flat out (the owner, of flat out: "The race
+//     front it holds racePace() (RACE_PACE, 22 to 25 mph, wandering over 25 to 31 s; RACE_PACE_OPEN with a Skyline player), not flat out (the owner, of flat out: "The race
 //     a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all."), so a
 //     player at Redwood's cap closes on it, most in the bends (RACE_CORNER) and slow places; a 20 mph player still drops back. With the player in
 //     front it chases at RACE_CHASE. No lead to hold, no FOLLOW_GRACE, no rubber band.
@@ -238,7 +238,16 @@ export const V_RACE = 13.0; // m/s (29.1 mph): a racing friend's ceiling in a bu
 // A Redwood player flat out holds 24.0 mph on a straight (physics.js vCap: CAP_MARGIN, CAP_BAND), not 25: a pace of 24 to 26.5 was
 // never slower than them there, and a 35 m gap held for minutes. 22 to 25 averages under them, well over a casual 20.
 export const RACE_PACE = [9.83, 11.18]; // m/s (22 to 25 mph): a racing friend's own pace in front, wandering between the two (RACE_PACE_T)
+// A Skyline player (no cap: physics.js vCap null) rides 25 to 28 mph and more, and against them those two were a pace to pass in
+// seconds and a chase that parked 10 m behind (the owner, 2026-12-08: "in Race mode even with all the riders they are not keeping
+// up.  I am going around 25-28 and staying out in front of them all."). So the pace is keyed on the player's BOARD, never their
+// speed: Redwood (capped at 25, it holds 24.0) keeps RACE_PACE; against an uncapped board a friend in front holds RACE_PACE_OPEN, and one
+// behind rides all its board has (topSpeed) from right behind, not RACE_CHASE rising over RACE_BACK (docs/features/taunt.md "Keeping up with Skyline").
+export const RACE_PACE_OPEN = [11.4, 12.7]; // m/s (25.5 to 28.4 mph): a racing friend's own pace in front of an uncapped (Skyline) player
 const RACE_PACE_T = [4, 5]; // s: the wander's sin(age / T): a cycle of 25 s (friend 0) and 31 s (friend 1), out of step with each other
+// The motor settles about 0.4 m/s short of what a friend asks for (_drive: ASSIST only past that), so a racing friend asked for
+// 29 mph rode 28.1. Racing, ASSIST makes up all but RACE_SETTLE of it: it rides what it means to (and never over: NOSE_MARGIN holds).
+const RACE_SETTLE = 0.1; // m/s
 export const RACE_CHASE = 11.4; // m/s (25.5 mph): its pace with the player just in front of it ...
 export const RACE_BACK = [4, 14]; // ... rising, from this many metres of trail behind them to this many, to all its board has (topSpeed): by how far back it is, never by the player's speed. A player holding 28 mph is not gone for good (the owner: "Even if I taunt them they can't catch up")
 export const RACE_DEFEND = 12; // m: a player closing to within this behind sets off a burst ...
@@ -503,6 +512,7 @@ export class Buddy {
     this.mode = 'friendly'; // or 'race' (the player's taunt: friends.js setMode); kept by place(), a respawn and Resume
     this.race = 0; // 0..1: how far the race has eased in (see "race mode" above)
     this.coolV = 0; // m/s: toggled back from a race, the speed it is easing down from (RACE_COOL); 0 none
+    this.open = false; // racing an uncapped (Skyline) player: RACE_PACE_OPEN (set each racing step from player.vCap)
     this.block = 0; // 0..1: closing the door on a player coming up behind (racing only)
     this.raceHold = false; // true: race mode pauses (main.js: while the ambulance has the ride)
     this.burst = 0; // s left of a defending burst (racing only: RACE_BURST)
@@ -523,8 +533,8 @@ export class Buddy {
     return a + this.rng() * (b - a);
   }
   /** Racing, in front of the player: the pace this friend holds on its own (RACE_PACE), wandering slowly. */
-  racePace() {
-    const [a, b] = RACE_PACE;
+  racePace(open = false) {
+    const [a, b] = open ? RACE_PACE_OPEN : RACE_PACE;
     return a + (b - a) * (0.5 + 0.5 * Math.sin(this.age / (this.index > 1 ? more(RACE_PACE_T_MORE, this.index) : RACE_PACE_T[this.index ? 1 : 0]) + this.phase + 1.3));
   }
   /** The speed this friend likes to ride at. */
@@ -777,6 +787,10 @@ export class Buddy {
       // Racing: none of the above. Its own pace, whatever the player does (see "race mode" at the top): `want` no longer
       // has the player's speed in it, so a friend ahead pulls away from a slower player and is caught by a faster one.
       if (race > 0) {
+        // (an uncapped player's board, Skyline: RACE_PACE_OPEN, all out behind them, RACE_SETTLE. Not in single file, a split, a
+        // boulder garden, a ford, a brush run or on a long deck: all out was measured there at RACE_PACE, and at 26 mph one went down
+        // on a split's path)
+        const open = (this.open = player.vCap == null && !single);
         // its own pace in front, RACE_CHASE behind, a burst toward V_RACE when a closing player gets within RACE_DEFEND
         if (gap > RACE_REARM || gap < -2) this.armed = true;
         if (this.burst > 0) this.burst -= dt;
@@ -786,8 +800,8 @@ export class Buddy {
           this.burstRest = RACE_REST;
           this.armed = false;
         }
-        const back = gap < 0 ? smoothstep(RACE_BACK[0], RACE_BACK[1], -gap) : 0; // (left behind: see RACE_BACK)
-        let fast = this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? RACE_CHASE + back * (Math.max(RACE_CHASE, this.topSpeed(_b.s, -gap)) - RACE_CHASE) : Math.min(V_MAX, this.racePace());
+        const back = gap < 0 ? (open ? 1 : smoothstep(RACE_BACK[0], RACE_BACK[1], -gap)) : 0; // (left behind: see RACE_BACK)
+        let fast = this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? RACE_CHASE + back * (Math.max(RACE_CHASE, this.topSpeed(_b.s, -gap)) - RACE_CHASE) : open ? Math.min(this.topSpeed(_b.s), this.racePace(true)) : Math.min(V_MAX, this.racePace());
         // (beside the player, coming by faster than them round a bend: only as fast as it holds its line, as friendly above)
         if (fast > pv && gap > -this.follow - 4 && gap < RACE_NEAR) {
           const k = Math.max(trailCurvature(_b.s), trailCurvature(aimS));
@@ -815,7 +829,10 @@ export class Buddy {
         if (gap > 0) want = Math.max(want, pv + 1.5);
         else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
       }
-      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race, gap < 0 ? smoothstep(RACE_BACK[0], RACE_BACK[1], -gap) : 0)), 0, this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? this.topSpeed(_b.s, single ? 0 : -gap) : V_MAX) : clamp(Math.min(want, trailSpeed(_b.s), this.state === 'chase' || (want > V_MAX && !single) ? this._chaseSpeed(_b.s) : Infinity), 0, this.topSpeed(_b.s, single ? 0 : -gap)); // slow for the hairpins ahead (single file: no V_FAR in a brush run, a slow area, on a deck)
+      want = race > 0 ? clamp(Math.min(want, this._raceSpeed(_b.s, race, gap < 0 ? (this.open ? 1 : smoothstep(RACE_BACK[0], RACE_BACK[1], -gap)) : 0)), 0, this.burst > 0 ? this._raceMax(_b.s, race) : gap < 0 ? this.topSpeed(_b.s, single ? 0 : -gap) : this.open ? this.topSpeed(_b.s) : V_MAX) : clamp(Math.min(want, trailSpeed(_b.s), this.state === 'chase' || (want > V_MAX && !single) ? this._chaseSpeed(_b.s) : Infinity), 0, this.topSpeed(_b.s, single ? 0 : -gap)); // slow for the hairpins ahead (single file: no V_FAR in a brush run, a slow area, on a deck)
+      // (racing a Skyline player, in a brush run just ahead of them: kept ahead as friendly is, up to trailSpeed, not held back by
+      // the race's bend laws: held to raceBend there, a friend was caught and shoved into the bushes by the player riding by)
+      if (race > 0 && player.vCap == null && gap > 0 && gap < BRUSH_AHEAD && pv > want && brushStrength(trailAhead(_b.s, -gap)) + brushStrength(_b.s) > 0) want = Math.max(want, Math.min(pv + 0.5, trailSpeed(_b.s)));
       want = this._ponder(dt, gap, pv, want); // ... and stop to look at a steep drop
       // toggled back to friendly from a race: the target falls no faster than RACE_COOL (from flat out, way ahead, friendly
       // pulls over to wait: without this it stood on the brake), never over what the trail allows here (trailSpeed)
@@ -1287,7 +1304,11 @@ export class Buddy {
     // A buddy is a better rider than its motor: it gets ASSIST on top of what the motor gives (or it
     // could never get back in front of a fast player), and it never nosedives.
     sim.overload = 0;
-    if (sim.grounded && want > sim.v + 0.4) sim.v += Math.min(want - sim.v, ASSIST * dt);
+    // (racing a Skyline player, ASSIST makes up all but RACE_SETTLE, and never past NOSE_MARGIN under this board's nosedive speed:
+    // topSpeed's floor, V_MAX, is over that up a 28 mph climb, where the 0.4 short kept it under)
+    const settle = this.race > 0 && this.open;
+    const to = settle ? Math.min(want, sim.noseV - NOSE_MARGIN) : want;
+    if (sim.grounded && to > sim.v + (settle ? RACE_SETTLE : 0.4)) sim.v += Math.min(to - sim.v, ASSIST * dt);
   }
 }
 

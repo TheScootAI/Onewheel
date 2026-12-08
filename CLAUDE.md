@@ -104,8 +104,8 @@ src/
   tutorial.js  Learn to ride
   riderload.js  rider switching
   camera.js  chase camera, four views
-  hud.js  speed, battery, health, toasts
-  audio.js voiceslice.js  all sound; voice sprites, music
+  hud.js  the HUD
+  audio.js voiceslice.js  all sound
   fpsmeter.js  FPS readout numbers
   post.js speedblur.js  post chain; edge blur
   chatter.js  who says what
@@ -126,15 +126,15 @@ src/
     trees.js forest.js  trees
     groundcover.js meadowcards.js  props, grass, flowers
     mushrooms.js  mushroom trip, drawn
-    water.js structures.js  water; bridges, cabins, lookout
-    lakeplan.js greatlake.js  a great lake; drawn
-    paper.js treemetrics.js lowpoly.js  Low-poly (pure, pure, drawn)
+    water.js structures.js  water; structures
+    lakeplan.js greatlake.js  great lakes
+    paper.js treemetrics.js lowpoly.js  Low-poly
     ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
     brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js  where
     slowplan.js  boulder gardens, splits, fords
-    skillplan.js skills.js  skills features; drawn
-    fauna.js critters.js wildlife.js  wildlife: logic; models; drawn
-    passersby.js folk.js traffic.js rescue.js  traffic; people; drawn; ambulance
+    skillplan.js skills.js  skills features
+    fauna.js critters.js wildlife.js  wildlife
+    passersby.js folk.js traffic.js rescue.js  traffic; ambulance
     blank.jpg  ez-tree photo stand-in
   rider/
     physics.js  BoardSim
@@ -144,7 +144,7 @@ src/
     stepoff.js  step off, quick stop
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
-  steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
+  steersens.test.mjs  board sensitivity
   trip.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
@@ -266,6 +266,7 @@ Details: `menu-music.md`.
 ### Taunt
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly; lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `taunt.test`.
 Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
+Then (2026-12-08): "in Race mode even with all the riders they are not keeping up.  I am going around 25-28 and staying out in front of them all.": vs Skyline, `RACE_PACE_OPEN`.
 Then (2026-12-05): "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.": no stop, no slow places; capped only at a drop's lip and a boulder garden (`raceSlowSpeed`).
 Details: `taunt.md`.
 

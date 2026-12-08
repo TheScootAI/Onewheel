@@ -109,6 +109,70 @@ on to `V_FAR` 33 mph from 15 to 40 m behind (`FAR_BACK`; not in single file); th
 over the same 4 to 14 m. In front nothing changed: its own 22 to 25 mph, one burst per approach, catchable. Numbers
 and the friendly side: `friends.md` "Keeping up with a fast player".
 
+### Keeping up with Skyline (2026-12-08)
+
+The owner: "in Race mode even with all the riders they are not keeping up.  I am going around 25-28 and staying out in
+front of them all."
+
+**Why.** Reproduced headless (`tests/pileup-crew.mjs`, one, two and four racing friends, a Skyline player who really holds
+25, 26.5 or 28 mph where the trail allows it: the test helpers' `cruise` alone settles 2 to 3 mph short). Three causes, all
+in the racing target, none a scale or clock bug (`main.js tick` steps the friends on the same `FIXED_STEP` world clock as
+the player):
+
+1. **In front**, a friend held `RACE_PACE` 22 to 25 mph, tuned for a Redwood board that holds 24.0. A Skyline player at
+   25 to 28 went past in seconds.
+2. **Behind**, it rode `RACE_CHASE` 25.5 mph up to 4 m back, rising to `topSpeed` (29) by 14 m back (`RACE_BACK`). That is
+   a spring on the gap: it parked where the ramp equalled the player's speed, **8 to 11 m behind for minutes** (from 30 m
+   back too: never closer at z 420 and 7000).
+3. **The motor settles about 0.4 m/s (0.9 mph) short** of what a friend asks for (`_drive`: `ASSIST` only past that), so
+   asked for 29 it rode 28.1, and up a climb (`V_MAX` 27.3) 26.4: never quicker than a 26.5 mph player there.
+
+**Fix (keyed on the player's board, never their speed: still no rubber band).** With an uncapped player (`vCap` null,
+Skyline), outside single file: a friend in front holds `RACE_PACE_OPEN` 11.4 to 12.7 m/s (**25.5 to 28.4 mph**, the same
+wander, under `topSpeed` instead of `V_MAX`); one behind rides `topSpeed` from right behind (no `RACE_BACK` ramp, no
+`RACE_CORNER` handicap); and `ASSIST` makes up all but `RACE_SETTLE` 0.1 m/s, never past `NOSE_MARGIN` under its board's
+nosedive speed. A Redwood player's race is bit for bit as before (`RACE_PACE`, `RACE_CHASE`, `RACE_BACK`). In a split, a
+boulder garden, a ford, a brush run or on a long deck the old race rules hold whatever the board: at 26 mph one went down
+on a split's path (all out there was measured at `RACE_PACE`).
+
+Headless, one friend, 120 s, five starts (z 420, 3000, 7000, 9000, 17000), the player's and friend's average speed over
+the trail (bends and slow places included), the share of time the friend is in front, the gaps at 120 s, and from 30 m
+back when it first got within 5 m:
+
+| player holds | before: player / friend mph, in front | gaps at 120 s | after: player / friend mph, in front | gaps at 120 s |
+| --- | --- | --- | --- | --- |
+| 25, level | 22.1 / 22.0, 42% | -7 -10 -8 40 -9 | 22.1 / 23.0, 90% | 5 70 12 171 21 |
+| 26.5, level | 22.8 / 22.7, 29% | -9 -9 -8 21 -5 | 22.8 / 23.1, 77% | -1 22 -4 99 6 |
+| 28, level | 23.2 / 23.1, 28% | -8 -9 -7 1 -2 | 23.2 / 23.5, 62% | -1 -3 3 107 -3 |
+| 26.5, 30 m back | 15%; within 5 m at never, 29, never, 53, 31 s | -9 -9 -8 22 -5 | 33%; at 57, 29, 44, 53, 11 s | -1 9 -4 127 -4 |
+| 28, 30 m back | 14%; never, 29, never, 53, 87 s | -8 -9 -7 -7 -2 | 28%; at 85, 29, 58, 53, 11 s | -1 -4 3 83 -3 |
+
+Two friends (z 420, 3000, 9000): in front 40% / 38% of the time at 26.5 / 28 before, 74% / 68% after. Four friends: 43% /
+38% before, 72% / 69% after (these two measured before the single-file and brush rules; the one-friend table is the final code). On open trail (z 420, 3000) a 28 mph player and the pack now ride within a few metres of each
+other; at z 9000 they get 100 m up the road, where the autopilot player keeps to the friendly slow-place limits (`trailSpeed`)
+and racing friends are all out: a real player there is quicker than that autopilot.
+
+**Passing.** Riders who are up are held `RIDER_SPACE` 1.25 m apart (`separate`, riders collide off), and the autopilot player
+rides the centre line, so a quicker friend right behind can only get by where the player drifts or a bend opens a line: it
+sits about a metre back until then. A wider passing line (1.3 m off the player's) was tried and dropped: out there the board
+is on the rough verge (`onTrail` 0.25) and lost 5 mph.
+
+**What it costs.** With the friends now beside a fast player, the player riding past them where they are held (`separate`
+moves friends only) can shove them off the tread. In a brush run a racing friend held to `raceBend` just ahead of a quicker
+Skyline player was swept into the bushes ("taunted, a fast player does not lose them" from z 6100): there it is now kept
+ahead as a friendly one is (`pv + 0.5`, up to `trailSpeed`). Falls, final code, 11 starts (z 420 to 25000), 120 s, the player steady at 26.5 / 28 mph:
+
+| | before | after |
+| --- | --- | --- |
+| two friends | 0 / 0 | 0 / 1 friend `brush` (z 21679, the two racing friends nose to tail in a brush run) and a pile-up of the other friend and the player |
+| four friends | 3 / 4 (`brush`, `rock`, `landing`) | 2 / 4 (`landing` off a short bridge, `brush`, `water`) plus 2 friends and the player in one pile-up at z 21678 |
+
+A Skyline player at 26 or 28 mph riding up behind racing friends through every brush run (7 runs, one and two friends, 28
+rides): 18 friend falls before (they were caught there at 22 to 25), 13 now (20 without the brush keep-ahead).
+
+`tests/taunt.test.mjs` "keeping up with Skyline" (fails on the old code: in front 13% at z 420); the Redwood tests (`floorIt`,
+`chase`, "no creeping" now set the player's `vCap`) unchanged.
+
 ### Numbers (headless, `tests/pileup-crew.mjs`: autopilot player, two friends, no planned falls)
 
 The owner's first report replayed from z 420: the player at 20 mph for 20 s, then flat out in Redwood (`vCap`, full lean,
