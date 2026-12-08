@@ -32,6 +32,7 @@ import { sectionSolid, nearestTrail, trailX, trailDX, groundHeight, waterAt, cab
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
 import { inSlow } from './slowplan.js';
+import { tripAt } from './tripplan.js'; // (the mushroom trip: read through tripMood below, and nowhere else)
 import { clamp, damp, hash2i, makeRng, wrapAngle, CellCache } from '../util.js';
 
 export const SPAWN_CELL = 40; // m of z per spawn cell
@@ -290,6 +291,91 @@ export const RARE = {
 };
 const speciesOf = (name) => SPECIES[name] || RARE[name];
 
+// --- The mushroom trip (the owner, 2026-12-08: "When they are on their trip there should be more animals and they
+// should run along sise of them rather than away from them.  It is a good vibe trip!") ------------------------------
+// docs/features/wildlife.md "On the trip". Where the trip's mood is 0 (everywhere but a trip) nothing below runs and
+// every animal does what it always did, bit for bit. The extra animals are their own seeded stream per spawn cell
+// (tripFaunaCell), never in faunaCell / faunaBetween (skillplan.js reads those: no skills feature moves).
+/**
+ * 0..1: how far the trip has taken hold at z (0 outside one; up across the entry band at the gate, down across the
+ * exit band). THE ONE DOOR to tripplan.js: a rename there is a change to this line only.
+ */
+export const tripMood = (z) => tripAt(z);
+export const TRIP_ENCOUNTER = 0.68; // chance per cell of an extra encounter where the mood is whole (the ordinary ENCOUNTER is 0.26: about 3.5 times as many)
+const TRIP_WHO = ['deer', 6, 'rabbit', 3, 'fox', 3, 'turkey', 1.5, 'squirrel', 1.2]; // nothing scary: no bear
+const TRIP_SEED = 61813;
+export const PACE_MAX = 8; // animals running along at once
+export const PACE_JOIN = 42; // m from the player within which one comes over to run along
+export const PACE_LANE = [2, 4.8]; // m from the centre line a runner keeps (never nearer than PACE_LANE[0]: the tread is 0.8)
+const PACE_ALONG = [-4, 10]; // m along the trail from the player: its place in the pack (+ ahead)
+const PACE_PULL = 0.9; // 1/s: how hard it closes on its place
+const PACE_LOST = 14; // m behind its place: it cannot keep up, and peels off
+const PACE_STINT = [14, 34]; // s it runs along before it peels off, slows and watches you go
+const PACE_REST = 30; // s before one that peeled off may come again
+const COMPANY = new Set(['pace', 'peel', 'watch']);
+// m/s a runner may go to keep up: near their real top speeds (deer and foxes 30 mph, a cottontail 25, a wild turkey
+// about 19 on its feet, a grey squirrel 15). `run` in SPECIES is the everyday bolt from a rider, kept as it was.
+export const PACE_TOP = { deer: 13.4, fox: 12.5, rabbit: 11, turkey: 8.5, squirrel: 6.7 };
+
+const tripCells = new Map();
+/**
+ * The trip's extra animals in spawn cell k, whatever the mood (wake gates them by it: `gate` < tripMood(z)): the
+ * same records as faunaCell's, ids from -1e6 down (no other animal's). A pure function of the world. Read-only.
+ */
+export const tripFaunaCell = (k) => tripCells.get(k) || baseWorld(() => makeTripCell(k));
+function makeTripCell(k) {
+  const list = [];
+  tripCells.set(k, list);
+  if (tripCells.size > 256) tripCells.delete(tripCells.keys().next().value);
+  if ((k + 1) * SPAWN_CELL <= START_CLEAR) return list;
+  const rng = makeRng(hash2i(k, 5521, TRIP_SEED));
+  const spot = { x: 0, z: 0, side: 1 };
+  for (let e = 0; e < 2; e++) {
+    // (two tries a cell, at half the chance each: the encounters spread along the cell)
+    const zc = k * SPAWN_CELL + (e + rng()) * SPAWN_CELL * 0.5;
+    const roll = rng() / (TRIP_ENCOUNTER * 0.5);
+    const gate = rng();
+    const side = rng() < 0.5 ? -1 : 1;
+    const species = pick(rng, TRIP_WHO);
+    if (roll >= 1) continue;
+    const sp = SPECIES[species];
+    let lead = null;
+    for (let i = 0; i < 6 && !lead; i++) {
+      const off = sp.minOff + (sp.maxOff - sp.minOff) * Math.pow(rng(), 1.6);
+      lead = spotBeside(zc + (i ? (rng() - 0.5) * 12 : 0), (i < 3 ? side : -side) * off, species, spot);
+      if (lead && skillTimber(lead.x, lead.z) < 2) lead = null; // (not on a skills feature: skillplan.js knows only faunaCell's)
+    }
+    if (!lead) continue;
+    const n = sp.group[0] + Math.floor(rng() * (sp.group[1] - sp.group[0] + 1));
+    const herd = 10 + e;
+    const at = [{ x: lead.x, z: lead.z, side: lead.side }];
+    for (let i = 1; i < n; i++) {
+      for (let t = 0; t < 4; t++) {
+        const ang = rng() * Math.PI * 2;
+        const r = sp.spread * (0.45 + 0.55 * rng());
+        if (spotAt(at[0].x + Math.sin(ang) * r, at[0].z + Math.cos(ang) * r, sp, species, spot) && skillTimber(spot.x, spot.z) >= 2) {
+          at.push({ x: spot.x, z: spot.z, side: spot.side });
+          break;
+        }
+      }
+    }
+    for (const p of at) {
+      list.push({ id: -1e6 - (k * 16 + list.length), species, x: p.x, z: p.z, side: p.side, yaw: rng() * Math.PI * 2, rank: roll, herd, buck: species === 'deer' && rng() < 0.3, size: 0.92 + rng() * 0.16, seed: (rng() * 4294967296) >>> 0, gate });
+    }
+  }
+  return list;
+}
+/** Every extra trip animal with z in [z0, z1) that a preset of this density keeps and the trip's mood lets in now. */
+export function tripFaunaBetween(z0, z1, density = 1, out = []) {
+  for (let k = Math.floor(z0 / SPAWN_CELL) - 1; k * SPAWN_CELL < z1 + SPAWN_CELL; k++) {
+    if (tripMood(k * SPAWN_CELL) <= 0 && tripMood((k + 1) * SPAWN_CELL) <= 0) continue;
+    for (const a of tripFaunaCell(k)) if (a.rank < density && a.z >= z0 && a.z < z1 && a.gate < tripMood(a.z)) out.push(a);
+  }
+  return out;
+}
+/** A number 0..1 fixed by an animal's id and a salt (no draw from its rng). */
+const idHash = (id, salt) => hash2i(Math.round(id), salt, TRIP_SEED) / 4294967296;
+
 const bigBlocks = new Map();
 /**
  * Bigfoot's spawn for block b (z from b * BIGFOOT_BLOCK), or null: { id, species: 'bigfoot',
@@ -369,6 +455,8 @@ export class Fauna {
     this.time = 0;
     this.bigfoot = new Map(); // Bigfoot awake now, by id (his own blocks: bigfootBlock)
     this.gone = new Set(); // ids of Bigfoots who have vanished this ride: they do not come back
+    this.pack = new Map(); // the trip's runners (and those who just peeled off), by id: kept awake wherever they run to
+    this.ref = null; // the player on the trail this step, for the runners (_ref)
   }
 
   /** Wake or sleep Bigfoot near the player. Never woken within BIGFOOT_WAKE of the player (no popping in). */
@@ -418,6 +506,17 @@ export class Fauna {
       if (!herd) herds.set(s.herd, (herd = { alarm: -1 }));
       list.push(this._make(s, herd));
     }
+    if (tripMood(k * SPAWN_CELL) > 0 || tripMood((k + 1) * SPAWN_CELL) > 0) {
+      // the trip's own extra animals, let in by the mood where each stands (so they thicken across the gate)
+      for (const s of tripFaunaCell(k)) {
+        if (s.rank >= this.density || s.gate >= tripMood(s.z)) continue;
+        if (sectionCurved(s.z, 30) || sectionSolid(s.x, s.z, 3)) continue;
+        let herd = herds.get(s.herd);
+        if (!herd) herds.set(s.herd, (herd = { alarm: -1 }));
+        list.push(this._make(s, herd));
+      }
+      for (const a of list) a.cellK = k; // (a runner is let go into this cell again: _packUp)
+    }
     return list;
   }
 
@@ -431,7 +530,7 @@ export class Fauna {
       state: 'idle', sub: '', t: 0, dur: 0, pin: false,
       phase: rng(), gallop: 0, head: 0, look: 0, up: 0, flag: 0, age: rng() * 100,
       dr: Infinity, rx: 0, rz: 1, rv: 0, closing: 0, ad: Infinity, fleeing: false, crossing: false,
-      mode: 'ground', stand: false, trunk: null, ang: 0, climbTop: 0, spin: 1, lag: 0, calm: 0, reared: false,
+      mode: 'ground', stand: false, pacing: false, trunk: null, ang: 0, climbTop: 0, spin: 1, lag: 0, calm: 0, reared: false,
       cx: s.cx, cz: s.cz, r: s.r, alt: s.alt, dir: s.dir || 1, bank: 0, flap: 0, cryIn: 6 + rng() * 20,
     };
     if (a.species === 'hawk') {
@@ -479,12 +578,16 @@ export class Fauna {
     this.active.length = 0;
     const k0 = Math.floor((me.z - this.range) / SPAWN_CELL);
     const k1 = Math.floor((me.z + this.range) / SPAWN_CELL);
-    for (let k = k0; k <= k1; k++) for (const a of this.cells.get(0, k)) this.active.push(a);
+    if (this.pack.size) {
+      for (let k = k0; k <= k1; k++) for (const a of this.cells.get(0, k)) if (!this.pack.has(a.id)) this.active.push(a);
+      this._packUp(me, k0, k1);
+    } else for (let k = k0; k <= k1; k++) for (const a of this.cells.get(0, k)) this.active.push(a);
     this._bigfoots(me);
     for (const a of this.extra) this.active.push(a);
     if (!(dt > 0)) return;
     dt = Math.min(dt, 0.1);
     this.time += dt;
+    this.ref = null;
     for (const a of this.active) {
       this._threat(a, riders);
       a.age += dt;
@@ -554,6 +657,7 @@ export class Fauna {
   }
 
   _animal(a, dt) {
+    if (!a.pin && a.mode === 'ground' && ((a.mood = tripMood(a.z)) > 0 || COMPANY.has(a.state))) return this._trip(a, dt);
     const sp = a.sp;
     const pinned = a.pin;
     // a faster rider is heard from further off
@@ -674,6 +778,181 @@ export class Fauna {
     a.up = damp(a.up, up, a.species === 'bear' ? 2.2 : 7, dt);
     a.look = damp(a.look, look, 5, dt);
     a.flag = damp(a.flag, flag, 8, dt);
+  }
+
+  /**
+   * The runners are kept awake wherever they run to (their home cell may be out of range by now), and let go once they
+   * are back to their own business: into the cell that still holds them, or far behind and out of sight.
+   */
+  _packUp(me, k0, k1) {
+    for (const [id, a] of this.pack) {
+      if (!COMPANY.has(a.state) || a.mood <= 0) {
+        const home = this.cells.peek(0, a.cellK);
+        const housed = a.cellK >= k0 && a.cellK <= k1 && home && home.includes(a); // (its cell is awake and holds it)
+        if (housed || Math.hypot(a.x - me.x, a.z - me.z) > 80) {
+          this.pack.delete(id);
+          a.pacing = false;
+          if (!housed) continue; // (far behind, out of sight: gone; its cell's own copy is at home if it is woken again)
+        }
+      }
+      this.active.push(a); // (the cell loop skipped it this step)
+    }
+  }
+
+  /** The player on the trail, once a step: trail parameter, the way they ride it (either way), their velocity. */
+  _ref() {
+    if (this.ref) return this.ref;
+    const r = this.riders[0];
+    nearestTrail(r.x, r.z, _blk);
+    const dx = trailDX(_blk.s);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const vx = r.vx || 0;
+    const vz = r.vz || 0;
+    const vt = vx * dx * inv + vz * inv;
+    if (Math.abs(vt) > 0.3) this.lastDir = vt < 0 ? -1 : 1;
+    const dir = this.lastDir || 1;
+    let n = 0;
+    for (const a of this.pack.values()) if (a.state === 'pace') n++;
+    this.ref = { s: _blk.s, inv, dir, fx: dx * inv * dir, fz: inv * dir, vx, vz, v: Math.hypot(vx, vz), n };
+    return this.ref;
+  }
+
+  /**
+   * On the trip: nobody is frightened. An animal goes about its business, looks up at the riders going by, and when
+   * the player comes near (riding, and no faster than it can run) it comes over to the trail and runs along beside
+   * them, PACE_LANE metres out on its own side, a little ahead or behind, at their speed up to its own top speed;
+   * after a stint, or as the trip lets go of the world, or when it cannot keep up, it peels off, slows, stops and
+   * watches them go. A bear only watches. No sound, no raised tail (that is the alarm), never on the tread.
+   */
+  _trip(a, dt) {
+    const sp = a.sp;
+    const mood = a.mood;
+    const P = this._ref();
+    const toRider = Math.atan2(-a.rx, -a.rz);
+    let wantV = 0;
+    let wantYaw = a.yaw;
+    let head = 0;
+    let up = 0;
+    let look = 0;
+    let turn = 2.5;
+    if (a.joinAt === undefined) {
+      a.joinAt = 0.08 + 0.84 * idHash(a.id, 1); // the mood at which this one comes (so they come one by one across the gate)
+      a.along = PACE_ALONG[0] + (PACE_ALONG[1] - PACE_ALONG[0]) * idHash(a.id, 2);
+      a.lane = clamp(Math.max(PACE_LANE[0], sp.keep + 0.5) + 1.5 * idHash(a.id, 3), PACE_LANE[0], PACE_LANE[1]);
+      a.stint = PACE_STINT[0] + (PACE_STINT[1] - PACE_STINT[0]) * idHash(a.id, 4);
+      a.ran = 0;
+    }
+    if (mood <= 0) {
+      // out of the trip (it ran out of the exit band): back to its own ways, calm a while
+      a.pacing = false;
+      a.calm = 6;
+      this._idle(a);
+      return this._animal(a, dt);
+    }
+    if (a.state !== 'idle' && !COMPANY.has(a.state)) {
+      // frightened or crossing as the trip took hold: that is over (a squirrel on its trunk stays there)
+      if (a.mode === 'trunk') return this._onTrunk(a, dt);
+      this._idle(a);
+    }
+    const mayRun = sp !== SPECIES.bear && a.calm <= 0 && mood > a.joinAt && P.v > 2 && P.v < (PACE_TOP[a.species] || 0) * 1.05 && a.dr < PACE_JOIN && a.dr * (a.rx * P.fx + a.rz * P.fz) > -8; // (not one already left behind)
+
+    if (a.state === 'idle') {
+      const kind = IDLE_KIND[a.sub] || IDLE_KIND.look;
+      head = kind[0];
+      up = kind[2];
+      wantV = kind[1] * sp.walk;
+      wantYaw = a.wantYaw;
+      if (mayRun && P.n < PACE_MAX && this._slot(a, P)) this._join(a, P);
+      else if (a.dr < sp.alert * 0.8 && a.calm <= 0) {
+        this._set(a, 'watch');
+        a.dur = 3 + a.rng() * 3;
+      } else if (a.t >= a.dur) this._idle(a);
+      a.calm -= dt;
+    } else if (a.state === 'watch') {
+      // stock still (a bear too: it does not rear on the trip), watching the riders go by
+      look = clamp(wrapAngle(toRider - a.yaw), -1.5, 1.5);
+      if (a.species === 'squirrel' || a.species === 'rabbit') up = 1;
+      if (sp === SPECIES.bear) {
+        wantYaw = toRider;
+        turn = 1.2;
+        look = clamp(look, -0.5, 0.5);
+      }
+      if (a.pacing && a.ran < a.stint && mayRun && this._slot(a, P)) this._set(a, 'pace'); // (the player stopped, and goes on again)
+      else if (a.t > a.dur && (!a.pacing || P.v > 2 || a.dr > PACE_JOIN)) {
+        a.calm = a.pacing ? PACE_REST : 8;
+        a.pacing = false;
+        a.homeX = a.x;
+        a.homeZ = a.z;
+        this._idle(a);
+      }
+    } else if (a.state === 'pace') {
+      a.ran += dt;
+      const ok = this._slot(a, P);
+      const ex = a.tx - a.x;
+      const ez = a.tz - a.z;
+      const vx = P.vx + PACE_PULL * ex;
+      const vz = P.vz + PACE_PULL * ez;
+      wantV = Math.min(Math.hypot(vx, vz), PACE_TOP[a.species]);
+      wantYaw = Math.atan2(vx, vz);
+      turn = sp.turn;
+      head = 0.1;
+      const lost = ex * P.fx + ez * P.fz > PACE_LOST; // (its place is that far on ahead of it)
+      if (P.v < 0.8) {
+        this._set(a, 'watch'); // the player stopped: so does it, and waits
+        a.dur = 4 + a.rng() * 4;
+      } else if (!ok || lost || a.ran > a.stint || mood < a.joinAt * 0.8 || P.v > PACE_TOP[a.species] * 1.15) {
+        a.ran = a.stint;
+        this._set(a, 'peel');
+      }
+    } else if (a.state === 'peel') {
+      // easing off: a few strides more, slowing, out from the trail a little
+      nearestTrail(a.x, a.z, _nt);
+      const tdx = trailDX(_nt.s);
+      const inv = 1 / Math.sqrt(1 + tdx * tdx);
+      const sd = _nt.d < 0 ? -1 : 1;
+      const out = Math.atan2(P.fx + sd * inv * 0.5, P.fz - sd * tdx * inv * 0.5);
+      wantYaw = a.yaw + clamp(wrapAngle(out - a.yaw), -0.6, 0.6);
+      wantV = Math.max(0, a.v - PACE_TOP[a.species] * 0.6 * dt);
+      turn = 1.5;
+      if (a.v < 0.35 || a.t > 6) {
+        this._set(a, 'watch');
+        a.dur = 3 + a.rng() * 3;
+      }
+    }
+    this._go(a, wantYaw, wantV, dt, turn);
+    a.head = damp(a.head, head, 4, dt);
+    a.up = damp(a.up, up, sp === SPECIES.bear ? 2.2 : 7, dt);
+    a.look = damp(a.look, look, 5, dt);
+    a.flag = damp(a.flag, 0, 8, dt);
+  }
+
+  /** Come over and run along: into the pack, on the side of the trail it is on. */
+  _join(a, P) {
+    this._set(a, 'pace');
+    a.pacing = true;
+    a.ran = 0;
+    if (a.cellK === undefined) a.cellK = Math.floor(a.homeZ / SPAWN_CELL);
+    this.pack.set(a.id, a);
+    P.n++;
+  }
+
+  /**
+   * Where its place beside the player is now (a.tx, a.tz), and whether that is ground it may be on: not blocked
+   * (water, yards, gardens, brush, a long steep...), and beside THIS leg of the trail (not over on a switchback's next).
+   * Asked of the ground four times a second; between, the place moves with the player.
+   */
+  _slot(a, P) {
+    const s1 = P.s + P.dir * a.along * P.inv;
+    const dx = trailDX(s1);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const sd = a.pacing && a.state !== 'idle' ? a.paceSide : (nearestTrail(a.x, a.z, _nt).d < 0 ? -1 : 1);
+    if (!a.pacing || a.state === 'idle' || a.state === 'watch') a.paceSide = sd;
+    a.tx = trailX(s1) + inv * a.lane * sd;
+    a.tz = s1 - dx * inv * a.lane * sd;
+    if (a.state === 'pace' && this.time - a.slotAt < 0.25) return a.slotOk;
+    a.slotAt = this.time;
+    a.slotOk = !blocked(a.tx, a.tz) && !noGo(a.tx, a.tz) && Math.abs(Math.abs(nearestTrail(a.tx, a.tz, _blk).d) - a.lane) < 1.2 && Math.abs(_blk.s - s1) < 6;
+    return a.slotOk;
   }
 
   /**
@@ -842,6 +1121,7 @@ export class Fauna {
     nearestTrail(px, pz, _nt);
     const ad = Math.abs(_nt.d);
     if (!a.crossing && ad < a.sp.keep && ad < a.ad) return true; // not onto the tread
+    if (a.pacing && ad < PACE_LANE[0] && ad < a.ad) return true; // (a runner keeps its lane)
     if (a.fleeing && !a.crossing && a.dr < 35 && (px - a.x) * a.rx + (pz - a.z) * a.rz < 0) return true; // never nearer the rider
     if (a.trunk && Math.hypot(px - a.trunk.x, pz - a.trunk.z) < a.trunk.r + 0.6) return false; // (the tree it is making for is not in its way)
     if (this.trees && this.trees.collide(px, pz, a.sp.radius + 0.1, _hit)) return true;
@@ -887,6 +1167,7 @@ export class Fauna {
         nearestTrail(nx, nz, _nt);
         ad = Math.abs(_nt.d);
         if (!a.crossing && ad < sp.keep && ad < a.ad) ok = false;
+        if (a.pacing && ad < PACE_LANE[0] && ad < a.ad) ok = false;
       }
       if (ok) {
         a.x = nx;

@@ -2,7 +2,7 @@
 
 The full write-up, moved verbatim from CLAUDE.md (its "Features" entry there keeps the rules that must not break). Paths are from the repository root.
 
-Deer, bears, squirrels, rabbits, foxes, turkeys, a hawk and, rarely, Bigfoot, seeded per 40 m of trail, reacting to the player; never solid, nothing downloaded.
+Deer, bears, squirrels, rabbits, foxes, turkeys, a hawk and, rarely, Bigfoot, seeded per 40 m of trail, reacting to the player; never solid, nothing downloaded. On the mushroom trip, more of them, running along beside the riders ("On the mushroom trip" below).
 Code: `world/fauna.js` (logic), `world/critters.js` (models), `world/wildlife.js` (drawing); `tests/fauna.test.mjs`.
 
 **Wildlife** (the owner: "Add some animals. Deer, a bear, squirrels, etc."; `world/fauna.js`
@@ -136,6 +136,52 @@ Code: `world/fauna.js` "Bigfoot" (`bigfootBlock`, `bigfootBetween`, `RARE.bigfoo
   plump paint, Low-poly's facets). Built only when one is awake (`LAZY`, `buildCritter`), dropped 20 s after
   the last (`LAZY_KEEP`); the shared material, so no new shader; `CAP` 2.
 - **No HUD toast**: toasts are used only for a new top speed, not for sightings.
+
+## On the mushroom trip
+
+The owner (2026-12-08, verbatim): "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!"
+
+`fauna.js` "The mushroom trip"; `tests/tripfauna.test.mjs`; the trip itself is `docs/features/mushroom-trip.md`.
+- **One door.** `tripMood(z)` (exported) is the only line that reads `tripplan.js` (today `tripAt(z)`: 0 outside a
+  trip, up across the entry band at the gate, 1 through the zone, down across the exit band). A rename there is a
+  change to that line only. Where the mood is 0 every animal runs the old code, bit for bit: `_animal` turns to
+  `_trip` only for an unpinned animal on the ground with mood > 0 (or one still in a trip state), and nothing else
+  draws from an animal's rng. Measured before and after the change: the same `faunaBetween` and the same scripted
+  rides (z 100 to 2800, 7200 to 9500) hash the same; the test rides with trips on and `?trip=0` and compares.
+- **More animals.** `tripFaunaCell(k)`, a seeded stream of its own (two tries a cell at `TRIP_ENCOUNTER` / 2 each),
+  ids from -1e6 down: deer 6, rabbit 3, fox 3, turkey 1.5, squirrel 1.2 (no bear). NOT in `faunaCell` /
+  `faunaBetween` (`skillplan.js` reads those: no skills feature moves, and the "who lives where" and "a sighting
+  every 100 to 320 m" tests stand); kept off skills timber. Each candidate has a `gate` 0..1 and is woken only where
+  the mood at its spot is above it, so they thicken across the gate and thin across the exit (no pop at a line).
+  Measured on the first trip (z 3306 to 5422 whole, 3.10 km): 6.8 animals per km of the ordinary stream plus 15.5
+  extra, against 6.3 per km outside: **3.5 times** (the test holds 2.8 to 4.5).
+- **They run along.** Nobody is frightened on the trip (no alert, flee, cross, rear; no snort, huff or any event:
+  no sound). An animal idles; looks up at riders going by (`watch`); and when the player comes within `PACE_JOIN`
+  42 m, riding (over 2 m/s) and no faster than it can run, not already behind them, and the mood is above its own
+  `joinAt` (0.08 to 0.92 by its id: one by one across the gate), it joins the pack (`pace`, at most `PACE_MAX` 8):
+  a place `PACE_ALONG` -4 to +10 m along the trail from the player, `PACE_LANE` 2 to 4.8 m out on its own side
+  (`max(2, keep + 0.5)` plus up to 1.5 m), never nearer the line than 2 m (`a.pacing` adds that floor to `_bad` and
+  `_go`). Its velocity is the player's plus 0.9/s times the gap to its place, capped at `PACE_TOP` (near the real
+  top speeds: deer 13.4, fox 12.5, rabbit 11, turkey 8.5, squirrel 6.7 m/s; `run` stays the everyday bolt). It
+  faces the way the player rides, either way along the trail. The tail stays down (raised is the alarm).
+- **They drift off.** After a stint (`PACE_STINT` 14 to 34 s), when the mood falls below 0.8 of its `joinAt`
+  (the exit band), when the player outruns it or it falls 14 m behind its place, or its place is ground nobody may
+  be on (`blocked`, `noGo`, or the other leg of a switchback; asked four times a second): `peel` (a few slowing
+  strides out from the trail), `watch` (stops, looks after them), then back to idle there, not coming again for
+  `PACE_REST` 30 s. When the player stops they stop and watch, and go on with them when the player does.
+- **Kept awake.** A runner may run far from its spawn cell: `Fauna.pack` keeps it in `active` wherever it is, and
+  lets it go once it is idle again, into its cell if that cell is awake and still holds it, else once it is 80 m
+  behind (its cell's own copy is at home if the cell is woken again).
+- **Measured** (headless, a rider on the centre line through the first trip, no trees): 5 m/s 52 ran along, 6 at
+  once, at 4.93 m/s; 8 m/s 40, 7 at once, 7.86; 11 m/s 30, 6, 10.74; 14 m/s only deer, at 13.4. Never nearer a
+  rider than 1.73 m (a rabbit watching from its spawn spot); runners 2 m and more off the line. Peak awake over
+  three trips at Ultra's range (160 m): 22 (15 deer, 10 turkeys, 4 foxes, 6 squirrels, 4 rabbits); outside 15. So
+  `wildlife.js` `CAP` has deer 18 and foxes 6 (were 12 and 4); `MAX_SLOTS` 48 and the 32 shade blobs hold.
+- **Not verified:** the look in motion (the gait at a matched speed, how a pack reads beside the camera, trees in
+  the way in the real forest: the headless rides have none), frame cost on a phone.
+
+Must not break: no change where the mood is 0; the extra animals never in `faunaBetween`; nobody frightened or heard
+on the trip; a runner never nearer the centre line than `PACE_LANE[0]` and never solid; `tripMood` the one door.
 
 ## Rules that must not break (moved from CLAUDE.md)
 

@@ -136,6 +136,16 @@ Phase 2 (design section 1 A). Nothing here changes the style: `tf-style` is neve
 Phase 3 (design section 3): `TRIP_LINES`, the banned-word scan, `CONVO_ZONE`. The third conversation ("Nobody tells
 my wife about the giant mushrooms") was cut by the owner's answer to question 6.
 
+## 6a. The animals (built)
+
+The owner (2026-12-08, verbatim): "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!"
+
+`fauna.js` reads the trip through one adapter, `tripMood(z)` (= `tripAt(z)`): about 3.5 times the animals, nothing
+scary, none frightened or heard; near the player they come to the trail and run along 2 to 4.8 m out on either side
+at the player's speed (up to the species' real top speed), and drift off (slow, stop, watch) after a while, as the
+exit band lets the world go, or when the player stops. No collider, no sound. Details and measurements:
+`wildlife.md` "On the mushroom trip"; `tests/tripfauna.test.mjs`.
+
 ## 7. Cost
 
 The all-mushroom field (2026-12-08, the first field at its own place; headless SwiftShader, High, 844 x 390, one
@@ -210,7 +220,7 @@ compiles when the first field comes into view: a possible hitch).
 - No collider: nothing the trip adds goes into `solids` or `tops`; forest and cover colliders are the same with the
   field on and off.
 - Off the tread: a cap's edge stays `MUSH_CLEAR` off it at its own size; the tread is never touched.
-- Never in the tutorial or with an editor section; nothing that lays the world out imports `tripplan.js`.
+- Never in the tutorial or with an editor section; nothing that lays the world out imports `tripplan.js`. (`fauna.js` reads it for the animals' behaviour only, through `tripMood`: no spawn of `faunaBetween`'s, no collider; `tests/trip.test.mjs` lists it.)
 - The field is land.js's place: every picker lays out what it did before (`pickPlaceAt` and the `pick*` lists) and
   only leaves out what would stand in a field (`inMushroomField`); a new picker reads the `pick*` lists, never the
   world's (`tests/trip.test.mjs` "laid out as before and left out of the world").
