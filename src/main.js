@@ -2920,6 +2920,7 @@ async function boot() {
   Object.assign(window.__tf, { course, placeAt, time: TIME_NAME }); // (the game's own land.js: a script that imports the module afresh may get a copy still on the endless course)
 
   if (params.has('play') || TUTORIAL || AUTORIDE) start(); // (the tutorial starts riding: no title screen first; its Ride the trail too)
+  tripKit(sim.z, true); // (a boot within a mushroom trip's lead: its kit built and warmed behind the loading screen, never popped in view)
   hud.progress(1, 'Ready');
   requestAnimationFrame(frame);
 }

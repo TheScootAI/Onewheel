@@ -482,6 +482,8 @@ test('the live look (Low-poly in the grove): per object by where it stands, the 
   const kit = main.slice(main.indexOf('function tripKit('), main.indexOf('function present('));
   for (const call of ['forest.dropAlt()', 'cover.dropTripTwins()', 'env.dropTripSky()', 'forest.showAlt()', 'cover.showTripTwins()']) assert.ok(kit.includes(call), call);
   assert.match(main, /env\.tripLook\(forest\.alt && cover\.tripTurn \? tripAt\(camera\.position\.z\) : 0\)/);
+  assert.ok(main.includes('tripKit(sim.z, true);'), 'a boot inside the lead builds and warms the kit before the first frame');
+  assert.ok(gc.includes('this.twins.keys.has(l.twin)'), 'a base layer gives up only the twins that exist (a kit built before the props)');
   assert.match(main, /forest\.tripTurn = KIT !== 'lowpoly' && !TUTORIAL/); // (Low-poly is paper already; the tutorial never)
   // tf-style is never touched by the trip
   for (const f of ['world/env.js', 'world/groundcover.js', 'world/tripplan.js']) assert.ok(!/tf-style|ART_KEY|saveStyle/.test(src(f)), f);

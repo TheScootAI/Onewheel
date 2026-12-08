@@ -249,7 +249,10 @@ a frame): the paper trees and giants and their impostor atlas, then the twins (`
 shown (`forest.showAlt`, `cover.showTripTwins`): until then the twins' objects draw in the base layers as launched (none
 is in view: the lead is far beyond every range). Dropped whole (`forest.dropAlt`, `cover.dropTripTwins`,
 `env.dropTripSky`) once the trip is `TRIP_DROP` 1900 m behind. A boot, Start at or a respawn within the lead builds and
-compiles it at once (behind the loading screen or the fade).
+compiles it at once (behind the loading screen or the fade): the boot by one sync `tripKit` before the first frame (before
+this phase a boot inside the lead, `?tripgo`, `?start=trip:1`, showed the launch look and built the kit a slice a frame in
+view). A rock, stump or log whose twin layer does not exist (the kit built before the props arrived) stays in its base
+layer: the base layer gives up only the twins that were shown (`twins.keys`).
 
 **No program compiled at the gate.** three keys a program by where it is drawn: the frame draws the scene into the
 post chain's HDR target (linear, no tone mapping; the screen with `?nopost`), and a caster's depth material in the
@@ -262,7 +265,11 @@ own, on the side the pass gives it. Measured (headless, High, `?z=800`, the kit 
 then ridden through both bands to z 3650 rendering every 3 s of riding; `renderer.info.programs` cache keys before and
 after): **0 trip programs compiled after the kit was shown** (before: 9: the mushrooms, the spores, 4 paper tree and
 2 depth programs, 1 more paper leaf). The ones that remain on that ride are the world's own first sights, the same at
-HEAD: a landmark at z 2052, a depth program at 2224, the great lake at 3130. The warm-up: 12 programs, 0.9 s of
+HEAD: a landmark at z 2052, a depth program at 2224 (there with `?trip=0` too), the great lake at 3130. The same ride in
+Pixar: 0 trip programs too. Not measured: sunset, Cartoon, the Low and Medium presets, `?nopost`.
+
+Colliders: the cover cells' solids and tops and the forest cells' trunks over z 2700 to 3500, x -168 to 180 (6679
+solids) hash the same in this build at the gate, at HEAD, and in Low-poly. The warm-up: 12 programs, 0.9 s of
 SwiftShader (a CPU rasteriser; a phone: not measured).
 
 **`?tripgo[=m]`** (dev): start m of z past the first trip's gate (default -100: just before the entry band; e.g. 0 the

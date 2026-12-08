@@ -1330,17 +1330,11 @@ export class GroundCover {
           const nearest = Math.max(0, dist - CELL * 0.71 - CULL_MOVE);
           for (const l of this.layers) {
             if (dist >= l.reach + CELL) continue;
-            // (a trip's paper twins: their own layer once shown, the base layer's until then)
-            for (const part of [cell[l.key], l.twin && !(this.twins && this.twins.shown) ? cell[l.twin] : null]) {
-              if (!part) continue;
-              if (l.layer.ranked) {
-                // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
-                if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
-              } else {
-                if (visible) l.layer.push(part);
-                if (l.layer.shadow && dist < shadowReach) l.layer.pushShadow(part);
-              }
-            }
+            const part = cell[l.key];
+            if (part) this._push(l, part, visible, nearest, dist < shadowReach);
+            // (a trip's paper twin: drawn by its own layer once that is shown, by this one until then, or if it never was)
+            const twin = l.twin && cell[l.twin];
+            if (twin && !(this.twins && this.twins.shown && this.twins.keys.has(l.twin))) this._push(l, twin, visible, nearest, dist < shadowReach);
           }
         }
       }
@@ -1385,7 +1379,7 @@ export class GroundCover {
       }
       for (const m of Object.values(props.meshes)) if (m) m.geometry.dispose(); // (its ferns, grass and branches: not twinned)
     }
-    this.twins = { layers, mats, geos, shown: false };
+    this.twins = { layers, mats, geos, shown: false, keys: new Set(layers.map((l) => l.key)) }; // (keys: the twins there are: a rock built before the props has none, and stays in its base layer)
     return this._twinMeshes();
   }
 
@@ -1428,6 +1422,17 @@ export class GroundCover {
     for (const m of t.mats) m.dispose();
     this.reach = Math.max(...this.layers.map((l) => l.reach));
     this.lastX = NaN;
+  }
+
+  /** One cell's part into a layer (update): plants ranked by how near the camera can come, solids also to the casters. */
+  _push(l, part, visible, nearest, casts) {
+    if (l.layer.ranked) {
+      // plants whose own range (RANK_NEAR..1 of the layer's, by rank) is shorter than that cannot show
+      if (visible) l.layer.push(part, clamp(1 - (nearest / l.reach - RANK_NEAR) / (1 - RANK_NEAR), 0, 1));
+    } else {
+      if (visible) l.layer.push(part);
+      if (l.layer.shadow && casts) l.layer.pushShadow(part);
+    }
   }
 
   /** Rock / stump / log collision; same contract as Forest.collide. */
