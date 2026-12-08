@@ -16,8 +16,9 @@
 //   trees have come back (the owner: "I like how the trees came back to "normal" first and then the ground gradually did.").
 //
 // Built: the field (groundcover.js draws its mushrooms, mushrooms.js shapes them and the spores rising off their
-// caps), the giants (forest.js treeLook) and the trip's tree kit. The live look on the ground and sky and the talk are
-// later phases (docs/features/mushroom-trip.md).
+// caps), the giants (forest.js treeLook), the trip's tree kit and the live Low-poly look (tripAt: per object in forest.js
+// and groundcover.js, the sky, haze and light by the camera in env.js tripLook, handed over by main.js). The talk is a
+// later phase (docs/features/mushroom-trip.md).
 //
 // How it fits the world:
 //   * NOTHING that lays the world out reads this file: only the pictures (groundcover.js, forest.js, mushrooms.js, the

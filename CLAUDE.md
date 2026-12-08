@@ -440,6 +440,7 @@ Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushroom
 Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy.": `terrain.js`, `tripFlowers`.
 Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
 Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": 1.3 km in all (was 3.9), the ground and a rainbow tread whole to the exit (`treadRainbow`).
+Low-poly look in the grove: env.js `tripLook`, groundcover.js `TWIN`, warmed before the gate; `?tripgo`.
 Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section.
 Details: `mushroom-trip.md`.
 

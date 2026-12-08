@@ -249,9 +249,12 @@ with spores rising off them. At its far end the trees become giant mushrooms for
 itself is a rainbow and the ground stays painted all the way through, about 1.3 km in all, fading
 back to dirt after the trees have come back. Only a look, nothing to hit. On the trip a herd of deer, foxes, rabbits
 and the odd turkey or squirrel runs along beside you, on both sides, ten times the animals of the
-ordinary forest, none of them frightened. Next: the change to the Low-poly world
-and the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
-`?trip=0` none, `?tripscale=<n>` how much they grow.
+ordinary forest, none of them frightened. Riding into the giants the world turns Low-poly (unless you
+launched in Low-poly already): the trees, the mushrooms, rocks, stumps and logs fold into paper and the
+sky, haze and light become the Low-poly's, and they turn back at the exit, before the ground does.
+Next: the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
+`?trip=0` none, `?tripscale=<n>` how much they grow, `?tripgo[=m]` starts m past the first trip's gate
+(default 100 m before it).
 
 **Vistas and long views.** Down every third mountain (the first about 1.4 km in) the forest is gone
 from the face: open meadow, thinner haze, the trail winding away across the valley far below. From

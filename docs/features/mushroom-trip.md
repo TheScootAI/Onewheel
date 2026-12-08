@@ -3,8 +3,9 @@
 `docs/handoff/mushroom-trip-design.md` is the approved design. Built: the field as a place of its own (all
 mushrooms, the spores rising off their caps), the giant mushrooms on the trees' own colliders and the trip's tree
 kit (paper trees and giants, built ahead and warmed: `forest.js` `buildAlt`, `main.js` `tripKit`), and the colour
-(section 4a: painted ground, flowers, rainbow caps). **Not built**:
-the live Low-poly look on the ground, sky, fog and light (section 5) and the talk (section 6).
+(section 4a: painted ground, flowers, rainbow caps), the rainbow tread (4b) and the live Low-poly look in the grove
+(section 5: paper mushrooms, rocks, stumps and logs, the paper sky, haze and light). **Not built**: the talk (section 6;
+another helper), and the rest in paper (riders, water, cabins, bridges, animals, traffic: design phase 4).
 
 ## 1. The owner's words (2026-12-08, verbatim)
 
@@ -133,7 +134,7 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   of the water by `clear`). The exit band and the field after it mirror the entry: smaller and fewer to e0. (Before
   the trip was cut to a third, a `TRACE` scatter of 0.12 ran over the 3.2 km between the two groves.)
 - **Per style**: the same rainbow caps everywhere (section 4a); Original, Cartoon and Pixar smooth; Low-poly 5-sided
-  caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`). All are new programs: Original's shader text is
+  caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`); since the live look (section 5) they are 'paper' in every style (they stand where the look has turned). In the grove the small ones of every style but Low-poly are drawn in paper too (section 5). All are new programs: Original's shader text is
   not touched (`tests/original-shader.test.mjs`).
 - **Spores** (the owner: "I like the floating things coming from the mushrooms."): `Spores`, one `Points` draw of
   720 motes that rise from the caps themselves. `groundcover.js` keeps each cell's cap tops (`cell.mush`) and hands
@@ -206,9 +207,66 @@ The owner (2026-12-08, verbatim): "What if the trail was a rainbow?"
 - **Cost**: no draw, triangle or texture: a few more instructions in the trip ground's fragment shader (a cos of a
   vec3, a mix), on the tiles by a trip only. Original's ground program is not touched.
 
-## 5. The look (not built)
+## 5. The look (built)
 
-Phase 2 (design section 1 A). Nothing here changes the style: `tf-style` is never read or written.
+Phase 2 (design section 1 A). The owner (verbatim): "I am thinking that they ride through the mushroom field and the art
+style changes to the low poly one as they ride through"; "You were doing it with the Journey art style before"; and,
+after playing the giants, "The giant mushroom areas are fantastic." Nothing here changes the style: `tf-style` is never
+read or written (`tests/trip.test.mjs` "the live look"), `__tf.style` stays the launch pick.
+
+**Which styles**: every style but Low-poly (`forest.tripTurn` = `cover.tripTurn` = `KIT !== 'lowpoly'`, never the
+tutorial): Original, Cartoon and Pixar turn; Low-poly is paper already and gets the field, giants and colour only. (The
+design's version 1 left Cartoon and Pixar alone; the brief for this phase asked for every style that is not Low-poly.)
+
+**What turns, and how** (the Journey's rule: the look is a function of where, never of time):
+
+| Thing | How | When |
+| --- | --- | --- |
+| trees, impostors | the trip's set (`forest.js` `buildAlt`): paper trees (`trees.js` `buildPaperPrototype`) and paper giants | per tree, `treeLook` (a hash of where it stands against `tripAt` there; giants by `giantAt`) |
+| the field's small mushrooms | twin layers `Pmush0..2` (`mushrooms.js` 'paper': 5-sided caps, 4-sided stalks, flat; the instance's rainbow hue kept) | per mushroom, `groundcover.js` `TWIN`: `hash2i(x, z, TWIN_SEED)` under `tripAt(z)` |
+| rocks, stumps, logs | twin layers `Prock0..5`, `Pstump0..1`, `Plog0` (`lowpoly.js` `lowPolyProps`, built at the scans' own extents, `PROP_METRICS`; `paperCoverMaterial` 'solid', flat) | the same, per object |
+| sky | a second dome, `env.js` `tripSky` (the low-poly sky: bands, triangle clouds, angular ridgelines, from the same `skyFrag` the page's own sky is built by), blended over the page's own by the share (opaque list, `renderOrder` 1000.5: before every transparent thing, so the spores and dust draw over it); in the grove the page's dome is hidden | by the CAMERA's `tripAt` |
+| haze, sun, fill | `env.js` `tripLook`: the fog's colour and density, the background, the sun's colour and strength, the hemisphere light's two colours and strength, lerped from this page's to the low-poly's (`paper.js` `TIME_OVERLAY` on this time of day) | by the camera's `tripAt` |
+| the ground and the tread | unchanged: the painted ground and the rainbow tread (sections 4a, 4b) are the trip's own and the owner's favourite; no paper ground program | (fades after the trees, as before) |
+| grass, ferns, flowers | not twinned: in the field and the grove the mushrooms take their place (`MUSH_REPLACE`); the trip's own bright flowers stay cards | |
+| riders, water, cabins, bridges, animals, traffic, dust, signs; the post chain's grade and bloom | not turned (design phase 4; the post chain's text is pinned by `tests/original-shader.test.mjs`) | |
+
+So in the entry band (f0 to f1, 120 m of trail round the gate) the two looks stand side by side, each object in the look
+of its own place, and the sky, haze and light cross over as the camera rides through it; in the grove it is all paper;
+in the exit band (x0 to x1) the trees, mushrooms, props, sky and light go back together, and the painted ground and
+rainbow fade after (to e0 + `GROUND_LEAD`): the owner's order ("I like how the trees came back to "normal" first and then
+the ground gradually did.") is kept (`tests/trip.test.mjs` pins it).
+
+**Only uniforms and light colours move at run time**: `tripLook` never makes a material, a define or a `needsUpdate`
+(a test reads it). What stays this page's inside the grove: the haze toward the sun (`OW_FOG_SUN`, baked into every
+material: the paper sky keeps it at the horizon too, so the far haze meets the sky), Low-poly's stepped haze and cut
+paper dapple (chunk patches), the post grade, the image light (`scene.environment`), the water's mirror of the sky
+(`water.js` bakes `COLORS.fog`: a river under a grove bridge reflects the page's sky).
+
+**The kit** (stream, use, drop; `main.js` `tripKit`): from `TRIP_LEAD` 1500 m of trail before a trip, in idle slices (one
+a frame): the paper trees and giants and their impostor atlas, then the twins (`cover.buildTripTwins`) and the paper sky
+(`env.tripSky`); then every program is compiled off the frame (`warmPrograms`, `compileAsync`), and only then is the set
+shown (`forest.showAlt`, `cover.showTripTwins`): until then the twins' objects draw in the base layers as launched (none
+is in view: the lead is far beyond every range). Dropped whole (`forest.dropAlt`, `cover.dropTripTwins`,
+`env.dropTripSky`) once the trip is `TRIP_DROP` 1900 m behind. A boot, Start at or a respawn within the lead builds and
+compiles it at once (behind the loading screen or the fade).
+
+**No program compiled at the gate.** three keys a program by where it is drawn: the frame draws the scene into the
+post chain's HDR target (linear, no tone mapping; the screen with `?nopost`), and a caster's depth material in the
+shadow pass (its own target, no fog, the material's side flipped). The first warm-up (the tree kit) compiled against
+the screen and the fogged scene, so every one of its programs was compiled again on the frame the first paper tree
+showed (measured: 7 programs at the entry band, and the field's mushrooms and spores, never warmed, at the first
+mushrooms). `warmPrograms` now compiles into the post chain's scene target, and each caster with its own depth material
+swapped in (the same object: instancing, its attributes) against the scene with its fog taken off, into a target of its
+own, on the side the pass gives it. Measured (headless, High, `?z=800`, the kit built and warmed on the ride-in path,
+then ridden through both bands to z 3650 rendering every 3 s of riding; `renderer.info.programs` cache keys before and
+after): **0 trip programs compiled after the kit was shown** (before: 9: the mushrooms, the spores, 4 paper tree and
+2 depth programs, 1 more paper leaf). The ones that remain on that ride are the world's own first sights, the same at
+HEAD: a landmark at z 2052, a depth program at 2224, the great lake at 3130. The warm-up: 12 programs, 0.9 s of
+SwiftShader (a CPU rasteriser; a phone: not measured).
+
+**`?tripgo[=m]`** (dev): start m of z past the first trip's gate (default -100: just before the entry band; e.g. 0 the
+gate, 230 the grove, 510 the exit band, 760 out). As `?z=`, it wins over `?start=`.
 
 ## 6. The talk (not built)
 
@@ -232,6 +290,24 @@ speed, and drift off (slow, stop, watch) after a while, as the exit band lets th
 stops. No collider, no sound. Details and measurements: `wildlife.md` "On the mushroom trip"; `tests/tripfauna.test.mjs`.
 
 ## 7. Cost
+
+The live look (section 5; headless SwiftShader, High, 844 x 390, the chase camera at `?tripgo=<m>`, one frame after
+two synced ones, `renderer.info.render` of that frame; HEAD = the commit before):
+
+| Where (camera z) | Look share | Triangles (HEAD) | Draw calls (HEAD) | Paper twins drawn |
+| --- | --- | --- | --- | --- |
+| before the band, 2705 | 0 | 0.97 M (0.97 M) | 217 (217) | 0 |
+| the gate, 2865 | 0.36 | 0.82 M (1.08 M) | 295 (275) | 3023 |
+| the grove, 3094 | 1 | 0.53 M (1.07 M) | 265 (264) | 4944 |
+| the exit band, 3374 | 0.56 | 1.02 M (1.21 M) | 323 (299) | 2274 |
+| out, 3624 | 0 | 1.14 M (1.15 M) | 253 (255) | 0 |
+
+Up to 24 more draws in the bands (both looks' layers of a kind, and the two skies) and none in the grove; fewer
+triangles everywhere in it (a paper mushroom is 36 triangles to 72). Memory while the kit is held (from 1.5 km before a
+trip to 1.9 km after): the twins' instance buffers (3 mushroom layers of `MUSH_LAYER_CAP` x 20 floats, about 0.7 MB at
+High, and 9 small prop layers) and their geometries, one sky material (the dome's geometry is the page's): about 1 MB
+next to the tree kit's. Build: the twins and the sky one slice after the trees (a few ms in node terms; not timed on a
+phone).
 
 Colourful (section 4a; the same headless SwiftShader, High, 844 x 390, through `t.view` (a synced present, then one
 frame): these counts include the shadow and post passes, so they are not the table below's; HEAD = the commit before):
@@ -293,6 +369,18 @@ the burns warm (section 3). Frame time on a phone: not measured.
 
 ## 8. What was looked at
 
+2026-12-08, the live look (section 5; headless SwiftShader, High, 844 x 390, scratch screenshots, not kept), Original:
+before the band (`?tripgo=-160`: smooth rainbow caps, painted ground, the page's sky), the gate (0: the grove ahead
+already paper under a warmer, peach-tinted haze; the near mushrooms still smooth, as they stand before the band), the
+grove (230: the small mushrooms faceted, still in their rainbow hues, the giants over a magenta floor, the sky peach and
+pale blue; side by side with HEAD's shot the change is the mushrooms' facets and the warmer sky and haze, the painted
+ground and the rainbow as bright as before), a free view up into the sky from the grove (150: the paper sky behind the
+giants), deeper in (380: a paper aspen by the tread, paper giants, faceted mushrooms), the exit band (510: ordinary
+trees ahead, the painted ground and the rainbow still there), out (760: plain dirt, grass, the lake), the entry close up
+(-40: the band's far side paper, the near side as launched); sunset in the grove (the low sun through the giants, the
+bands and the bridge read); Pixar at the gate and in the grove and Cartoon in the grove (each turns: paper giants and
+mushrooms over its own ground and riders); Low-poly in the grove (unchanged: nothing to turn, no twins built).
+
 2026-12-08, a third as long with the rainbow tread (sections 2, 4b; headless SwiftShader, High, 844 x 390, the chase
 camera's own view through `t.view` so the trip's kit is shown; scratch screenshots, not kept): the entry (z 2420: the
 rainbow already whole on the tread, teal and violet ground, grass still), mid-field (z 2600 and 2700: the bands read as
@@ -338,6 +426,12 @@ Headless screenshots (software GL, 844 x 390, High; `tools/shotset.cjs`, not kep
 
 ## 9. Not verified
 
+Section 5: frame rate in the bands on a phone (both looks' layers and two skies drawn there: ask for the FPS readout);
+whether iOS Safari compiles the warm-up off the frame (`compileAsync` without `KHR_parallel_shader_compile` waits on
+the next frames; headless reports the extension missing), so a hitch 1.5 km before a trip is possible; whether the sky
+and light crossing over 120 m of trail reads as a change of world in motion rather than as weather; the paper sky's
+look on a real screen.
+
 Sections 2, 4b: whether 1.3 km now feels the right length in play (the owner's call; `TRIP_LEN` is the one number);
 how the rainbow reads in motion and at a real phone's brightness (the bands drift by z only, they never animate);
 whether the berm walls' single edge hue looks right on a real screen; the trip ground shader's few extra instructions
@@ -353,6 +447,11 @@ compiles when the first field comes into view: a possible hitch).
 
 ## 10. Rules that must not break
 
+- The look (section 5): per object by a hash of where it stands against `tripAt` there, the sky, haze and light by the
+  camera's `tripAt`; never by time, never `tf-style`; not in Low-poly or the tutorial. `tripLook` moves uniforms and
+  light colours only. The kit is compiled as drawn (`warmPrograms`: the post chain's scene target; the shadow pass with
+  no fog, the pass's side) before it is shown: no program is compiled at a gate. The ground and the tread stay the
+  trip's own painted ones; the trees come back before the ground.
 - By z only: `tripAt`, `tripRamp`, `fieldAt` are functions of place; never of time, never `tf-style`.
 - No collider: nothing the trip adds goes into `solids` or `tops`; forest and cover colliders are the same with the
   field on and off.
