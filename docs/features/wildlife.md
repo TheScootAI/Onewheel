@@ -79,7 +79,7 @@ decides, `world/critters.js` is the models and poses, `world/wildlife.js` draws;
 - **Drawing** (`wildlife.js`): one `InstancedMesh` per species and one for the soft blob of
   shade under each animal; `count` is managed there (frustum test per animal), so a species
   with nobody in view costs nothing. Bones go to the GPU as a float texture, a row per animal
-  on screen (`MAX_SLOTS` 48), written on the CPU each frame and read with `texelFetch`. The
+  on screen (`MAX_SLOTS` 80, was 48 before the mushroom trip's herd), written on the CPU each frame and read with `texelFetch`. The
   material is a patched `MeshLambertMaterial` (so the fog and shadow chunks apply) with the
   same patch on a `customDepthMaterial`; the patch warns if three's chunks change. A coat also
   keeps `SHADE_GLOW` (0.16) of its own colour unlit: under dense pines a deer at 25 m was a dark
@@ -140,6 +140,8 @@ Code: `world/fauna.js` "Bigfoot" (`bigfootBlock`, `bigfootBetween`, `RARE.bigfoo
 ## On the mushroom trip
 
 The owner (2026-12-08, verbatim): "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!"
+Then (2026-12-08, verbatim): "And it needs like 10x the animals running along with us." (the herd below; the first
+version's numbers are kept under "Before the herd").
 
 `fauna.js` "The mushroom trip"; `tests/tripfauna.test.mjs`; the trip itself is `docs/features/mushroom-trip.md`.
 - **One door.** `tripMood(z)` (exported) is the only line that reads `tripplan.js` (today `tripAt(z)`: 0 outside a
@@ -148,37 +150,58 @@ The owner (2026-12-08, verbatim): "When they are on their trip there should be m
   `_trip` only for an unpinned animal on the ground with mood > 0 (or one still in a trip state), and nothing else
   draws from an animal's rng. Measured before and after the change: the same `faunaBetween` and the same scripted
   rides (z 100 to 2800, 7200 to 9500) hash the same; the test rides with trips on and `?trip=0` and compares.
-- **More animals.** `tripFaunaCell(k)`, a seeded stream of its own (two tries a cell at `TRIP_ENCOUNTER` / 2 each),
-  ids from -1e6 down: deer 6, rabbit 3, fox 3, turkey 1.5, squirrel 1.2 (no bear). NOT in `faunaCell` /
+- **More animals.** `tripFaunaCell(k)`, a seeded stream of its own (`TRIP_TRIES` 6 tries a cell at
+  `TRIP_ENCOUNTER` 2.6 / 6 each: 2.6 encounters a cell where the ordinary stream has 0.26), ids
+  `-1e6 - (k * 64 + i)` (64 a cell: they were 16, too few for a herd's cell), species deer 8, rabbit 3.5, fox 3.5,
+  turkey 1, squirrel 1 (no bear; mostly the fast ones, so a herd keeps up at 20 to 30 mph). NOT in `faunaCell` /
   `faunaBetween` (`skillplan.js` reads those: no skills feature moves, and the "who lives where" and "a sighting
   every 100 to 320 m" tests stand); kept off skills timber. Each candidate has a `gate` 0..1 and is woken only where
   the mood at its spot is above it, so they thicken across the gate and thin across the exit (no pop at a line).
-  Measured on the first trip (z 3306 to 5422 whole, 3.10 km): 6.8 animals per km of the ordinary stream plus 15.5
-  extra, against 6.3 per km outside: **3.5 times** (the test holds 2.8 to 4.5).
+  Measured on the first trip (z 2926 to 5038 whole): 0.64 animals per 100 m of the ordinary stream plus 6.12 extra,
+  against 0.62 outside: **10.9 times** (the test holds 8 to 13). Before the herd: 0.64 + 1.32, 3.2 times.
 - **They run along.** Nobody is frightened on the trip (no alert, flee, cross, rear; no snort, huff or any event:
   no sound). An animal idles; looks up at riders going by (`watch`); and when the player comes within `PACE_JOIN`
   42 m, riding (over 2 m/s) and no faster than it can run, not already behind them, and the mood is above its own
-  `joinAt` (0.08 to 0.92 by its id: one by one across the gate), it joins the pack (`pace`, at most `PACE_MAX` 8):
-  a place `PACE_ALONG` -4 to +10 m along the trail from the player, `PACE_LANE` 2 to 4.8 m out on its own side
-  (`max(2, keep + 0.5)` plus up to 1.5 m), never nearer the line than 2 m (`a.pacing` adds that floor to `_bad` and
+  `joinAt` (0.08 to 0.92 by its id: one by one across the gate), it joins the pack (`pace`, at most `PACE_MAX` 32):
+  a place `PACE_ALONG` -6 to +26 m along the trail from the player (mostly ahead, where the camera looks),
+  `PACE_LANE` 2 to 4.8 m out on its own side (`max(2, keep + 0.5)` plus up to 1.5 m or the rest of the lane), never nearer the line than 2 m (`a.pacing` adds that floor to `_bad` and
   `_go`). Its velocity is the player's plus 0.9/s times the gap to its place, capped at `PACE_TOP` (near the real
   top speeds: deer 13.4, fox 12.5, rabbit 11, turkey 8.5, squirrel 6.7 m/s; `run` stays the everyday bolt). It
   faces the way the player rides, either way along the trail. The tail stays down (raised is the alarm).
-- **They drift off.** After a stint (`PACE_STINT` 14 to 34 s), when the mood falls below 0.8 of its `joinAt`
-  (the exit band), when the player outruns it or it falls 14 m behind its place, or its place is ground nobody may
-  be on (`blocked`, `noGo`, or the other leg of a switchback; asked four times a second): `peel` (a few slowing
+- **A herd, not a file.** Runners nearer each other than `PACE_GAP` 2.2 m ease apart (`PACE_PUSH` 2.5/s, mostly
+  forward or back, a third as much sideways): measured, the nearest other runner is 1.2 to 1.7 m away at the 10th
+  percentile, 1.9 to 2.1 m at the median (it was 0.55 m, through each other, before). When its place is blocked on
+  its side (a berm's wall, a bank: one side of the trail every 40 m or so through the first trip's bends) a runner
+  swings `PACE_WIDE` 3 or 6 m further out rather than peel off (about 17% of the time); before, that peeled off
+  four in five of them and kept the pack to one or two.
+- **They drift off.** After a stint (`PACE_STINT` 40 to 90 s, was 14 to 34), when the mood falls below 0.8 of its
+  `joinAt` (the exit band), when the player outruns it or it falls 14 m behind its place, or its place, swung wide
+  too, is ground nobody may be on (`blocked`, `noGo`, or the other leg of a switchback; asked four times a second): `peel` (a few slowing
   strides out from the trail), `watch` (stops, looks after them), then back to idle there, not coming again for
   `PACE_REST` 30 s. When the player stops they stop and watch, and go on with them when the player does.
 - **Kept awake.** A runner may run far from its spawn cell: `Fauna.pack` keeps it in `active` wherever it is, and
   lets it go once it is idle again, into its cell if that cell is awake and still holds it, else once it is 80 m
   behind (its cell's own copy is at home if the cell is woken again).
-- **Measured** (headless, a rider on the centre line through the first trip, no trees): 5 m/s 52 ran along, 6 at
-  once, at 4.93 m/s; 8 m/s 40, 7 at once, 7.86; 11 m/s 30, 6, 10.74; 14 m/s only deer, at 13.4. Never nearer a
-  rider than 1.73 m (a rabbit watching from its spawn spot); runners 2 m and more off the line. Peak awake over
-  three trips at Ultra's range (160 m): 22 (15 deer, 10 turkeys, 4 foxes, 6 squirrels, 4 rabbits); outside 15. So
-  `wildlife.js` `CAP` has deer 18 and foxes 6 (were 12 and 4); `MAX_SLOTS` 48 and the 32 shade blobs hold.
+- **Measured** (headless, a rider on the centre line through the first trip, no trees; ground speed, so 8 m/s is
+  about 14 mph on the speedo, 11.2 m/s 20 mph, 14 m/s Redwood's 25): running along on average where the trip is
+  whole, and at most at once, before -> after the herd: 5 m/s 1.5 / 6 -> 14.1 / 31; 8 m/s 1.7 / 8 -> 15.1 / 31;
+  11 m/s 1.2 / 7 -> 11.7 / 25; 12.5 m/s 1.0 / 7 -> 8.0 / 20; 14 m/s 0.7 / 6 -> 4.6 / 17 (only deer keep up there,
+  at 13.4; past about 14.1 m/s nobody can). 186, 165, 146 ran along at 5, 8, 11 m/s (were 52, 36, 28); both sides
+  about equally (the test holds every animal more than 1.5 m from the rider, as before). Runners on ground `blocked`
+  (the spawn predicate: a berm's wall, a brush run's edge) 2 to 5% of the time at 5 to 11 m/s, against 0.6 to 1.7%
+  before; within 6.5 m of the line 80 to 86% of the time once settled (was over 90%: the swing wide; the test now
+  holds over 75%, and over 90% within 3 m of each one's own lane). Peak awake at Ultra's range (160 m) over the
+  first four trips (z 2824, 15304, 27784, 40264): 72, at most 39 deer, 22 turkeys, 13 foxes, 11 rabbits, 8
+  squirrels (was 17 on the first); outside the trip unchanged. So `wildlife.js` `CAP` has deer 44, turkeys 24,
+  foxes 16, rabbits 14, squirrels 10 (were 18, 12, 6, 6, 8), `MAX_SLOTS` 80 (was 48), 64 shade blobs (was 32), and
+  the runners get their slots first. Draw: still one call per species; at most 80 skinned animals of 316 to 852
+  triangles (about 68k worst case), and each in the shadow map. CPU (node, desktop, no trees): `Fauna.step` 0.3 to
+  0.4 ms a step on the trip against 0.06 before; a woken trip cell 0.1 ms median (was 0.02).
+- **Before the herd** (the first version): 2 tries a cell at 0.34, `PACE_MAX` 8, `PACE_ALONG` -4 to 10, stints
+  14 to 34 s; 3.2 to 3.5 times the animals, 1 or 2 running along on average.
 - **Not verified:** the look in motion (the gait at a matched speed, how a pack reads beside the camera, trees in
-  the way in the real forest: the headless rides have none), frame cost on a phone.
+  the way in the real forest: the headless rides have none, and `trees.collide` is a stub there, so the forest's
+  share of the step is not measured), frame cost on a phone (up to 80 skinned animals drawn, and in the shadow map).
 
 Must not break: no change where the mood is 0; the extra animals never in `faunaBetween`; nobody frightened or heard
 on the trip; a runner never nearer the centre line than `PACE_LANE[0]` and never solid; `tripMood` the one door.

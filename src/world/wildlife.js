@@ -5,7 +5,7 @@
 //     managed here like every instanced mesh in the game: only animals inside the view
 //     frustum are in the buffers, and a species with nobody in view is not drawn at all;
 //   * skinning by a bone texture: one row of matrices per animal on screen, written on the
-//     CPU each frame (a dozen animals at most), read in the vertex shader. The material is a
+//     CPU each frame (a dozen animals at most; up to 80 in the mushroom trip's herd), read in the vertex shader. The material is a
 //     patched MeshLambertMaterial, so fog, sun and shadows come from the shared chunks.
 // Nothing is downloaded. Animals are not colliders.
 
@@ -15,8 +15,12 @@ import { buildCritters, buildCritter, LAZY_CRITTERS, MAX_BONES } from './critter
 import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
 import { TIME } from '../timeofday.js';
 
-const MAX_SLOTS = 48; // animals on screen at once, all species together
-const CAP = { deer: 18, bear: 4, squirrel: 8, rabbit: 6, fox: 6, turkey: 12, hawk: 6, bigfoot: 2 }; // (deer and foxes: the mushroom trip's extra animals; at most 15 deer and 4 foxes awake there at Ultra's range, fauna.js)
+const MAX_SLOTS = 80; // animals on screen at once, all species together (was 48: the mushroom trip's herd; 72 awake at most there at Ultra's range)
+// instances per species. The mushroom trip's herd ("And it needs like 10x the animals running along with us."): over
+// the first four trips at Ultra's range at most 39 deer, 22 turkeys, 13 foxes, 11 rabbits, 8 squirrels awake at once
+// (fauna.js; caps were 18, 12, 6, 6, 8). Runners are put in first (update): an overflow drops one far off, never the herd.
+const CAP = { deer: 44, bear: 4, squirrel: 10, rabbit: 14, fox: 16, turkey: 24, hawk: 6, bigfoot: 2 };
+const BLOBS = 64; // soft shade patches (was 32)
 const LAZY_KEEP = 20; // s: a LAZY species' mesh (Bigfoot) is dropped this long after the last one was awake
 const TILT = 0.75; // how much of the ground's slope a standing animal leans with
 const SHADE_GLOW = 0.16 * TIME.shadeGlow; // of its own colour, unlit (more at sunset: timeofday.js)
@@ -78,6 +82,7 @@ const _x = new THREE.Vector3();
 const _y = new THREE.Vector3();
 const _z = new THREE.Vector3();
 const _c = new THREE.Color();
+const _order = []; // (update: the animals in the order they get a slot)
 const _sphere = new THREE.Sphere();
 const _nt = { s: 0, d: 0 };
 
@@ -114,7 +119,7 @@ export class Wildlife {
     // the soft patch of shade under each animal: it is what sits them on the ground, far more
     // than a cast shadow a few pixels long (and it is there beyond the shadow map too)
     const blobGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    this.blobs = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x0a0c06, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), 32);
+    this.blobs = new THREE.InstancedMesh(blobGeo, new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x0a0c06, transparent: true, opacity: 0.42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), BLOBS);
     this.blobs.name = 'wildlife-shade';
     this.blobs.count = 0;
     this.blobs.frustumCulled = false;
@@ -179,7 +184,11 @@ export class Wildlife {
     if (!active.length) return;
     this.frustum.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, _m.copy(camera.matrixWorld).invert()));
     let slot = 0;
-    for (const a of active) {
+    // the runners first (the trip's herd beside the camera), then the rest in the order they woke
+    _order.length = 0;
+    for (const a of active) if (a.state === 'pace') _order.push(a);
+    if (_order.length) for (const a of active) if (a.state !== 'pace') _order.push(a);
+    for (const a of _order.length ? _order : active) {
       const model = this.models[a.species];
       const mesh = this.meshes[a.species];
       if (slot >= MAX_SLOTS || mesh.count >= mesh.instanceMatrix.count) continue;
