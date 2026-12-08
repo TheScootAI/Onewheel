@@ -245,7 +245,9 @@ signs of hope. Only a look; it rides like the trail around it. The first is abou
 place of its own: half a kilometre of open meadow with nothing on the tread, where the grass gives
 way to mushrooms, a few at first and then nothing but red spotted caps, tan ones and violet ones
 that glow a little, with spores rising off them. At its far end the trees become giant mushrooms
-for a while. Only a look, off the tread, nothing to hit. Next: the change to the Low-poly world
+for a while. Only a look, off the tread, nothing to hit. On the trip a herd of deer, foxes, rabbits
+and the odd turkey or squirrel runs along beside you, on both sides, ten times the animals of the
+ordinary forest, none of them frightened. Next: the change to the Low-poly world
 and the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
 `?trip=0` none, `?tripscale=<n>` how much they grow.
 

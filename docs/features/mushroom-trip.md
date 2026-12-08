@@ -140,11 +140,14 @@ my wife about the giant mushrooms") was cut by the owner's answer to question 6.
 
 The owner (2026-12-08, verbatim): "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!"
 
-`fauna.js` reads the trip through one adapter, `tripMood(z)` (= `tripAt(z)`): about 3.5 times the animals, nothing
-scary, none frightened or heard; near the player they come to the trail and run along 2 to 4.8 m out on either side
-at the player's speed (up to the species' real top speed), and drift off (slow, stop, watch) after a while, as the
-exit band lets the world go, or when the player stops. No collider, no sound. Details and measurements:
-`wildlife.md` "On the mushroom trip"; `tests/tripfauna.test.mjs`.
+Then (2026-12-08, verbatim): "And it needs like 10x the animals running along with us."
+
+`fauna.js` reads the trip through one adapter, `tripMood(z)` (= `tripAt(z)`): about 10 times the animals (was 3.5),
+nothing scary, none frightened or heard; near the player they come to the trail and run along 2 to 4.8 m out on
+either side (swinging up to 6 m wider round a berm's wall rather than peeling off), a herd of 12 to 15 on average up to 20 mph
+and up to 31 at once beside the riders (was 1 to 2, at most 8), at the player's speed up to the species' real top
+speed, and drift off (slow, stop, watch) after a while, as the exit band lets the world go, or when the player
+stops. No collider, no sound. Details and measurements: `wildlife.md` "On the mushroom trip"; `tests/tripfauna.test.mjs`.
 
 ## 7. Cost
 

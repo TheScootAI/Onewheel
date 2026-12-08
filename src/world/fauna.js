@@ -301,16 +301,22 @@ const speciesOf = (name) => SPECIES[name] || RARE[name];
  * exit band). THE ONE DOOR to tripplan.js: a rename there is a change to this line only.
  */
 export const tripMood = (z) => tripAt(z);
-export const TRIP_ENCOUNTER = 0.68; // chance per cell of an extra encounter where the mood is whole (the ordinary ENCOUNTER is 0.26: about 3.5 times as many)
-const TRIP_WHO = ['deer', 6, 'rabbit', 3, 'fox', 3, 'turkey', 1.5, 'squirrel', 1.2]; // nothing scary: no bear
+// (then "And it needs like 10x the animals running along with us.": about 10 times the ordinary stream, and a herd
+// running beside the riders the whole way through, not one or two)
+export const TRIP_ENCOUNTER = 2.6; // extra encounters per cell where the mood is whole (the ordinary ENCOUNTER is 0.26 a cell: about 10 times as many animals)
+const TRIP_TRIES = 6; // tries a cell, at TRIP_ENCOUNTER / TRIP_TRIES each: the encounters spread along the cell
+const TRIP_WHO = ['deer', 8, 'rabbit', 3.5, 'fox', 3.5, 'turkey', 1, 'squirrel', 1]; // nothing scary: no bear (mostly the fast ones: a deer keeps up at 30 mph)
 const TRIP_SEED = 61813;
-export const PACE_MAX = 8; // animals running along at once
+export const PACE_MAX = 32; // animals running along at once
 export const PACE_JOIN = 42; // m from the player within which one comes over to run along
 export const PACE_LANE = [2, 4.8]; // m from the centre line a runner keeps (never nearer than PACE_LANE[0]: the tread is 0.8)
-const PACE_ALONG = [-4, 10]; // m along the trail from the player: its place in the pack (+ ahead)
+const PACE_ALONG = [-6, 26]; // m along the trail from the player: its place in the pack (+ ahead, where the camera looks)
+export const PACE_WIDE = [0, 3, 6]; // m further out a runner swings to get round something on its side (a berm's wall) rather than peel off
+const PACE_GAP = 2.2; // m between runners' centres the herd keeps (a deer is 1.6 m long)
+const PACE_PUSH = 2.5; // 1/s: how hard two runners nearer than that ease apart
 const PACE_PULL = 0.9; // 1/s: how hard it closes on its place
 const PACE_LOST = 14; // m behind its place: it cannot keep up, and peels off
-const PACE_STINT = [14, 34]; // s it runs along before it peels off, slows and watches you go
+const PACE_STINT = [40, 90]; // s it runs along before it peels off, slows and watches you go
 const PACE_REST = 30; // s before one that peeled off may come again
 const COMPANY = new Set(['pace', 'peel', 'watch']);
 // m/s a runner may go to keep up: near their real top speeds (deer and foxes 30 mph, a cottontail 25, a wild turkey
@@ -330,10 +336,9 @@ function makeTripCell(k) {
   if ((k + 1) * SPAWN_CELL <= START_CLEAR) return list;
   const rng = makeRng(hash2i(k, 5521, TRIP_SEED));
   const spot = { x: 0, z: 0, side: 1 };
-  for (let e = 0; e < 2; e++) {
-    // (two tries a cell, at half the chance each: the encounters spread along the cell)
-    const zc = k * SPAWN_CELL + (e + rng()) * SPAWN_CELL * 0.5;
-    const roll = rng() / (TRIP_ENCOUNTER * 0.5);
+  for (let e = 0; e < TRIP_TRIES; e++) {
+    const zc = k * SPAWN_CELL + ((e + rng()) * SPAWN_CELL) / TRIP_TRIES;
+    const roll = rng() / (TRIP_ENCOUNTER / TRIP_TRIES);
     const gate = rng();
     const side = rng() < 0.5 ? -1 : 1;
     const species = pick(rng, TRIP_WHO);
@@ -360,7 +365,7 @@ function makeTripCell(k) {
       }
     }
     for (const p of at) {
-      list.push({ id: -1e6 - (k * 16 + list.length), species, x: p.x, z: p.z, side: p.side, yaw: rng() * Math.PI * 2, rank: roll, herd, buck: species === 'deer' && rng() < 0.3, size: 0.92 + rng() * 0.16, seed: (rng() * 4294967296) >>> 0, gate });
+      list.push({ id: -1e6 - (k * 64 + list.length), species, x: p.x, z: p.z, side: p.side, yaw: rng() * Math.PI * 2, rank: roll, herd, buck: species === 'deer' && rng() < 0.3, size: 0.92 + rng() * 0.16, seed: (rng() * 4294967296) >>> 0, gate });
     }
   }
   return list;
@@ -838,7 +843,8 @@ export class Fauna {
     if (a.joinAt === undefined) {
       a.joinAt = 0.08 + 0.84 * idHash(a.id, 1); // the mood at which this one comes (so they come one by one across the gate)
       a.along = PACE_ALONG[0] + (PACE_ALONG[1] - PACE_ALONG[0]) * idHash(a.id, 2);
-      a.lane = clamp(Math.max(PACE_LANE[0], sp.keep + 0.5) + 1.5 * idHash(a.id, 3), PACE_LANE[0], PACE_LANE[1]);
+      const lane0 = Math.max(PACE_LANE[0], sp.keep + 0.5);
+      a.lane = clamp(lane0 + Math.max(1.5, PACE_LANE[1] - lane0) * idHash(a.id, 3), PACE_LANE[0], PACE_LANE[1]); // (spread across the lane: a herd, not a file)
       a.stint = PACE_STINT[0] + (PACE_STINT[1] - PACE_STINT[0]) * idHash(a.id, 4);
       a.ran = 0;
     }
@@ -890,8 +896,25 @@ export class Fauna {
       const ok = this._slot(a, P);
       const ex = a.tx - a.x;
       const ez = a.tz - a.z;
-      const vx = P.vx + PACE_PULL * ex;
-      const vz = P.vz + PACE_PULL * ez;
+      // room in the herd: eased apart from any runner nearer than PACE_GAP (they never pass through each other)
+      let gx = 0;
+      let gz = 0;
+      for (const b of this.pack.values()) {
+        if (b === a || b.state !== 'pace') continue;
+        const bx = a.x - b.x;
+        const bz = a.z - b.z;
+        const d2 = bx * bx + bz * bz;
+        if (d2 >= PACE_GAP * PACE_GAP) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        const push = (PACE_GAP - d) / d;
+        gx += (d2 ? bx : idHash(a.id, 5) - 0.5) * push;
+        gz += (d2 ? bz : 0.5 - idHash(a.id, 6)) * push;
+      }
+      const gAlong = gx * P.fx + gz * P.fz; // (mostly forward or back in the herd: out sideways only a little)
+      gx = gAlong * P.fx + 0.3 * (gx - gAlong * P.fx);
+      gz = gAlong * P.fz + 0.3 * (gz - gAlong * P.fz);
+      const vx = P.vx + PACE_PULL * ex + PACE_PUSH * gx;
+      const vz = P.vz + PACE_PULL * ez + PACE_PUSH * gz;
       wantV = Math.min(Math.hypot(vx, vz), PACE_TOP[a.species]);
       wantYaw = Math.atan2(vx, vz);
       turn = sp.turn;
@@ -947,11 +970,27 @@ export class Fauna {
     const inv = 1 / Math.sqrt(1 + dx * dx);
     const sd = a.pacing && a.state !== 'idle' ? a.paceSide : (nearestTrail(a.x, a.z, _nt).d < 0 ? -1 : 1);
     if (!a.pacing || a.state === 'idle' || a.state === 'watch') a.paceSide = sd;
-    a.tx = trailX(s1) + inv * a.lane * sd;
-    a.tz = s1 - dx * inv * a.lane * sd;
-    if (a.state === 'pace' && this.time - a.slotAt < 0.25) return a.slotOk;
-    a.slotAt = this.time;
-    a.slotOk = !blocked(a.tx, a.tz) && !noGo(a.tx, a.tz) && Math.abs(Math.abs(nearestTrail(a.tx, a.tz, _blk).d) - a.lane) < 1.2 && Math.abs(_blk.s - s1) < 6;
+    const fresh = !(a.state === 'pace' && this.time - a.slotAt < 0.25);
+    if (fresh) {
+      // its own lane, or (a berm's wall, a bank in the way on its side) swung wide round it
+      a.slotAt = this.time;
+      a.slotOk = false;
+      for (const w of PACE_WIDE) {
+        const l = a.lane + w;
+        const tx = trailX(s1) + inv * l * sd;
+        const tz = s1 - dx * inv * l * sd;
+        if (!blocked(tx, tz) && !noGo(tx, tz) && Math.abs(Math.abs(nearestTrail(tx, tz, _blk).d) - l) < 1.2 && Math.abs(_blk.s - s1) < 6) {
+          a.wide = w;
+          a.slotOk = true;
+          break;
+        }
+        if (a.state !== 'pace') break; // (one only comes over to its own lane)
+      }
+      if (!a.slotOk) a.wide = 0;
+    }
+    const l = a.lane + (a.wide || 0);
+    a.tx = trailX(s1) + inv * l * sd;
+    a.tz = s1 - dx * inv * l * sd;
     return a.slotOk;
   }
 
