@@ -735,3 +735,20 @@ Redwood is Skyline's sticks capped at `REDWOOD_MAX` 25 mph (`physics.js` `vCap`,
 a switch on the Friends step (`ridersCollide`, off; `?collide=1`): upright riders solid, `_collide`, `buddy.js` `_noRam`; off, neither runs.
 no 22 mph sound (HUD and rumble pulse only).
 ```
+
+## Moved (gamefeel): Must not break lists from CLAUDE.md Features (2026-12-08, verbatim, to keep it under 61,440 bytes)
+
+Each was the "Must not break" line of the feature whose `Details:` doc is named below it in CLAUDE.md (title screen is `menu.md`; Sidewinder `sidewinder.md`; skills `skills.md`; segments; etc).
+
+```text
+Must not break: a mountain's zigzag with other numbers (`SW_G`); `setCourse` runs before anything samples the land.
+Must not break: `HILL_LIST` bounds are numbers; displaced features stay counted; groove walls 0.8 m off the line; no traffic.
+Must not break: riding only, never in a fall; still third person; a held Look button on touch; RB is still next step in menus.
+Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
+Must not break: only a fall that empties the health meter sends it (`'health'`; never a nosedive alone; `?health=off`: nothing).
+Must not break (all three): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`ART` / `PAPER_STYLE`, `timeofday.js`).
+Must not break: the light is baked into shader text at boot, so a change reloads; judge the palette with post on.
+Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop()` on pause, crash end, disconnect, a hidden page.
+Must not break: Normal is the old curve (`STEER_EXPO` 1.6) bit for bit; the right stick only (never speed, keyboard, friends, physics); straight left / right is the old dead-zone value exactly.
+Must not break: jump is only a jump; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
+```

@@ -145,7 +145,7 @@ src/
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
   steersens.test.mjs  board sensitivity
-  trip.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
+  trip.test.mjs tripfauna.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
 ## Rules that keep it working
@@ -188,7 +188,6 @@ Details: `mountains.md`.
 ### Sidewinder
 The Sierra Sidewinder downhill (the owner: recreate "the best onewheel trail" from its GPX; then "Build it as a separate ride from the menu as well as a spot you come to?"). `world/sidewinder.js`, `land.js`, `course.js`; `sidewinder.test`, `sidewinder-course.test`.
 No menu pick now ("Remove the option for endless ride and sidewinder.  It is always endless trail"): `?course=sidewinder` is dev only.
-Must not break: a mountain's zigzag with other numbers (`SW_G`); `setCourse` runs before anything samples the land.
 Details: `sidewinder.md`.
 
 ### Great lakes
@@ -233,7 +232,6 @@ Details: `tail-drag.md`.
 
 ### Grand hills
 (the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit."; then "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?") `land.js` "Grand hills", `ruts.js`, `forest.js`; `grandhill.test`.
-Must not break: `HILL_LIST` bounds are numbers; displaced features stay counted; groove walls 0.8 m off the line; no traffic.
 Details: `grand-hills.md`.
 
 ### Trail skills features
@@ -272,7 +270,6 @@ Details: `taunt.md`.
 
 ### Look behind
 (the owner: "i want to press a button to have a look behind me camera. r1 on the controller."; R1 as in Sticks above) Hold RB / R1 or key B: a hard cut to the front of the board looking back ("for the reverse camera just have it swtich to reverse, not spin around"; `lookback.test`).
-Must not break: riding only, never in a fall; still third person; a held Look button on touch; RB is still next step in menus.
 Details: `controls.md`.
 
 ### Camera lag
@@ -283,6 +280,7 @@ Details: `camera-lag.md`.
 ### Body collision
 (the owner: "i think the collision with objects (rocks, boulders, trees, etc) is for the board only and not the rider. If either hit things you should fall.") Over `BODY_CRASH` 2.4 m/s a fall. `physics.js` `_bodyHit`, `collideAbove`; `bodycollide.test`.
 Then: "I was able to ride right through all these objects.   All objects like these should be collisions".
+Then: "And the collisions with other riders is better, but now a little to forgiving.  I keep running into them and nothing happens.  I also hit a rock and just bounced off.  Not all rocks, there is some condition that causes it": `pileups.md`, `body-collision.md`.
 Details: `body-collision.md`.
 
 ### Voices
@@ -311,7 +309,6 @@ Details: `pop-in.md`.
 
 ### Title screen steps
 (the owner: "We need to rethink the selection process here. I am fine with it being the rider selection step, the friends selection step, the ride settings step and then Let's Ride!") `src/menuflow.js`, `index.html`, `main.js` `goStep`; `menuflow.test`.
-Must not break: no scrolling at 390 x 664, 844 x 390, 874 x 292; 44 px targets; returning players open on step 4; paused, Resume on every step.
 Details: `menu.md`.
 
 ### Start at (checkpoints)
@@ -337,7 +334,6 @@ Details: `slowareas.md`.
 
 ### The ambulance
 (the owner: "If you crash from a 30mph+ nosedive there should be an ambulance and the ride is over."; 2026-12-01: "make it so falling at max speed just does a lot of damage, not instant kill anymore") `src/ambulance.js`, `world/rescue.js`, `rideover.js`, `audio.js` `siren`, `main.js` state `'over'`; `ambulance.test`.
-Must not break: only a fall that empties the health meter sends it (`'health'`; never a nosedive alone; `?health=off`: nothing).
 Then "When you are out of health and laying on the ground, you should be able to rotate the camera around.": drag or right stick, knocked out only.
 Details: `ambulance.md`.
 
@@ -354,7 +350,6 @@ Details: `art-styles-plan.md`.
 ### Cartoon, Pixar, Low-poly (art styles)
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/toon/`, `world/paper.js`, `lowpoly.js`; `toon.test`, `paper.test`.
 Watercolour, Storybook: removed (2026-12-05); entries in `art-styles-plan.md`.
-Must not break (all three): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`ART` / `PAPER_STYLE`, `timeofday.js`).
 Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Low frame rate warning
@@ -375,18 +370,15 @@ Details: `step-off.md`.
 
 ### Time of day
 (the owner: "The ride should be at sunset time too".) Day (default, unchanged, the easy level) or Sunset (the harder one: "We should mark that the Daytime level is easy and the Sunset level is harder. The visability is tougher....and it is awesome.", tagged on the picker). `src/timeofday.js`, `env.js`, `post.js`; `timeofday.test`.
-Must not break: the light is baked into shader text at boot, so a change reloads; judge the palette with post on.
 Then "When heading into the sunset it gets grainy.  Is that fixable without sacrificing fps?" (`raySmooth`).
 Details: `time-of-day.md`.
 
 ### Controller
 (the owner: "Make sure you can use a controller from the opening menu all the way through the game with haptic feedback".) `padnav.js`, `padui.js`, `rumble.js`, `input.js`; `padnav.test`, `rumble.test`, `input.test`.
-Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop()` on pause, crash end, disconnect, a hidden page.
 Details: `controller.md`.
 
 ### Board sensitivity, right stick steer
 (the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved."; then "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.") The gamepad's right stick: its side is the direction, how hard it is pushed is how much, at any angle (`steerAxis()`, `input.js`); straight up / down steers nothing; it had used the radial dead zone, so up / down leaked into the steer. Workshop "Board sensitivity" (Gentle / Normal / Quick / Sharp, `tf-steer-sens`): `controls.js` `steerStick` / `STEER_STEPS`, `Input.steerSens`, `workshop.js`; `tests/steersens.test.mjs`, `input.test.mjs`.
-Must not break: Normal is the old curve (`STEER_EXPO` 1.6) bit for bit; the right stick only (never speed, keyboard, friends, physics); straight left / right is the old dead-zone value exactly.
 Details: `workshop.md`, `controller.md`.
 
 ### Riding-straight motion
@@ -448,12 +440,13 @@ Details: `tutorial.md`.
 
 ### Mushroom trip
 (the owner: "can you add a mushroom field for them to ride through?  I am thinking that they ride through the mushroom field and the art style changes to the low poly one as they ride through and then they are in the low poly world for the next couple of miles and are all talking about the trip they are on."; "You were doing it with the Journey art style before"; "the mushrooms should be normal size as they enter it and then as it switches to the low poly version they are HUGE mushrooms all around them."; "And yes the dialog never mentions they did drugs, just they are finding it trippy and such.") Phase 1: the field. `world/tripplan.js`, `mushrooms.js`; `trip.test`.
+Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushrooms.  I like the idea of having the mushrooms you have there to start appearing and then there is just a whole field of them.  and I like the floating things coming from the mushrooms." and "I feel like you need a new section for the mushroom field rather than adding it to an existing area?": its own place (`'mushroom'` in `land.js`, about 530 m, all mushrooms, spores rise from the caps, giants after the gate on the trees' colliders).
+Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`, 3.5x animals that run alongside (`tripfauna.test`).
 Must not break: by z only; no collider; off the tread; not in the tutorial or a section.
 Details: `mushroom-trip.md`.
 
 ### Body varial
 (the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed."; then "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button.") Trick (`sim.trick()`): switch stance, left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.
-Must not break: jump is only a jump; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
 Details: `body-varial.md`.
 
 ## Gotchas learned the hard way
