@@ -41,8 +41,8 @@ test('rocks and roots lie on the tread, and the height the wheel feels matches t
 });
 
 test('drops are real ledges in the ground', () => {
-  const drops = trailDrops(0, 3000);
-  assert.ok(drops.length >= 5, `${drops.length} drops in 3 km`); // (6 until the first boulder garden, at 2341, took one) // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was; 6 since the first long steep, at 2702, took one)
+  const drops = trailDrops(0, 5000);
+  assert.ok(drops.length >= 5, `${drops.length} drops in 5 km`); // (5 km since the first mushroom field, 2360 to 2840 and kept clear 40 m beyond, took the ledge at 2365: 4 left in 3 km, the next at 4909) // (6 until the first boulder garden, at 2341, took one) // (8 until the steep drop that stood in the first pump track's zone moved to 1712, where a ledge was; 6 since the first long steep, at 2702, took one)
   assert.ok(drops[0].s < 150, 'one near the start to play on');
   for (const d of drops.filter((d) => d.h > 0.3)) {
     const lip = groundHeight(trailX(d.s), d.s);
@@ -646,7 +646,7 @@ test('the long ride: a rider at 17 mph or Redwood at full stick (25 mph cap) nev
   // at 21 mph eases its lean under SW_EASE on the flat and saves every one: 17 wobbles, no fall; at 22, 51 wobbles and 19 falls.)
   for (const [mph, redwood] of [[17, false], [25, true], [22, false]]) {
     const st = longRide(31200, mph, redwood);
-    assert.ok(st.knocks > 280, `${st.knocks} knocks`); // (a sample-size floor: the brush runs and rut sections keep about 3 km of tread clear of rocks by design)
+    assert.ok(st.knocks > 270, `${st.knocks} knocks`); // (a sample-size floor: the brush runs, rut sections and mushroom fields keep about 3 km of tread clear of rocks by design. 280 until the fields: Redwood went from 283 to 279, none of them in a field)
     // (Redwood at full stick rides at up to 24 mph, and at that speed the autopilot itself runs wide through two stretches,
     // z 10665 and 17362: 1.02 and 0.90 m off with no rocks at all, 1.07 with them. That is the bend at 24 mph, not the knock,
     // and never a fall; Skyline at 22 keeps under 0.7 there)
@@ -752,7 +752,7 @@ test('real steep drops jumped at the lip: a hard landing crashes, a full pull st
   const drops = trailSteepDrops(0, 31200);
   let crashed = 0;
   let saved = 0;
-  for (const d of drops.slice(0, 10)) {
+  for (const d of drops.slice(0, 12)) { // (12: the first 10 until the mushroom fields took 2447, a crash, and 14919; the 11th and 12th now, 15492 and 18032, bring the crashes back to 5)
     const fly = (pull) => {
       const sim = new BoardSim([], d.s - 30);
       let touch = null;
@@ -769,7 +769,7 @@ test('real steep drops jumped at the lip: a hard landing crashes, a full pull st
       if (!fly(true)) saved++;
     }
   }
-  assert.ok(crashed >= 5, `${crashed} of 10 crash on a preloaded lip jump at 25 mph`);
+  assert.ok(crashed >= 5, `${crashed} of 12 crash on a preloaded lip jump at 25 mph`);
   assert.equal(saved, crashed, 'every one is stuck by pulling back');
 });
 

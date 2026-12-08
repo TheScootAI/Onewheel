@@ -42,7 +42,9 @@ const BEFORE = [
   [[0, 20, 60, 0], [-27.155414984657686, -2.2345569235672906, 408.37302940822565, 8.542486449157847, 0.25027033465062587, 457.66579647167407, null, null, 3, 8]],
   [[900, 15, 45, 1.7], [4.7929458948241574, 32.37440390554198, 1004.4877749715605, 5.934063302775823, 1.2742063989472125, 263.00215043532035, null, null, 26, 0]],
   [[4800, 40, 40, 0], [46.56487192821632, -87.01920299208619, 4895.0966948483965, 10.606992334627536, -0.45550153186866327, 110.11299064783854, 12.724999999999918, 'wobble', 1, 1]],
-  [[2400, 25, 40, 2.3], [15.262897735842742, 2.122695856986723, 2694.336916260869, 9.464135379737682, 0.8193839657925142, 321.02202206549424, null, null, 17, 2]],
+  // (the fourth rode from 2400 until the first mushroom field, 2360 to 2840, took that stretch's ledges and rocks: it rides
+  // from 3600 now, numbers taken at 77ede29, the last commit before the fields, whose board still matched all four above)
+  [[3600, 25, 40, 2.3], [40.18882832544635, -4.551178634007492, 3905.964663294643, 9.007875515827822, -0.23860354668786155, 372.26907211251637, null, null, 17, 4]],
 ];
 test('the board itself is as it was: four autopilot rides end where they did before the speed scale', () => {
   for (const [[start, mph, secs, jumpEvery], want] of BEFORE) {
@@ -207,12 +209,13 @@ test('feel pass at AIR_STRETCH 1: a hop hangs as long on the wall clock at 1.25 
 });
 
 test('feel pass at AIR_STRETCH 1: up a climb and down a descent a hop is as high above the hill, and lands as hard', () => {
-  // a steady grade on a straight with nothing on it
+  // a steady grade on a straight (its rocks are taken off: hop() rides with sim.obstacles false. Until the first mushroom
+  // field took the brush run that kept rocks off 2960, this also asked for a stretch with none, which changed nothing ridden)
   const steady = (want) => {
     for (let s = 600; s < 20000; s += 5) {
       let ok = true;
       for (let q = -15; q <= 25 && ok; q += 5) if (Math.abs((trailHeight(s + q + 2) - trailHeight(s + q - 2)) / 4 - want) > 0.03 || trailCurvature(s + q) > 1 / 60) ok = false;
-      if (ok && trailObstacles(s - 20, s + 30).length === 0) return s;
+      if (ok) return s;
     }
     return null;
   };
