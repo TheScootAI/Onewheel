@@ -7,11 +7,13 @@
 // mushrooms all around them." Design: docs/handoff/mushroom-trip-design.md; built: docs/features/mushroom-trip.md.
 //
 // A trip, in trail parameter (= z), along the way it is ridden:
-//   a0 ... fa ......... g ......... b ............................ e ......... e0
+//   a0 ... fa ......... g ......... the giant grove ......... b = x0 . e . x1 ...... e0
 //   the field is land.js's own place ('mushroom', in the cabin slot of every 24th: slot 5, 29, 53 ...), a0 its start:
 //   its mushrooms thicken from a few to all over ENTRY to fa and grow toward the gate g at its far end; the entry band
-//   f0..f1 (FRONT m of trail, centred on g) is where the look changes; the grove to b (GROVE); the trip whole to x0;
-//   the exit band x0..x1 centred on e (TRIP_LEN m of trail past g); the field mirrored from e to e0, shrinking.
+//   f0..f1 (FRONT m of trail, centred on g) is where the look changes; the giant grove from the gate to b = x0, the
+//   whole trip; the exit band x0..x1 centred on e (TRIP_LEN m of trail past g); the field mirrored from e to e0,
+//   shrinking. The ground is coloured and the tread a rainbow all the way (fieldGround, treadRainbow), fading after the
+//   trees have come back (the owner: "I like how the trees came back to "normal" first and then the ground gradually did.").
 //
 // Built: the field (groundcover.js draws its mushrooms, mushrooms.js shapes them and the spores rising off their
 // caps), the giants (forest.js treeLook) and the trip's tree kit. The live look on the ground and sky and the talk are
@@ -38,10 +40,10 @@ const SEED = 77137;
 export const ENTRY = 150; // m of trail from where the field begins (a0) over which its mushrooms thicken from a few to all
 export const FIELD = 160; // m of trail of the exit's field, shrinking (e to e0); ?trip=1's field from a0 to its gate
 export const FRONT = 120; // m of trail: the entry band, centred on the gate (its end the field's) (and the exit band on e)
-export const GROVE = 300; // m of trail past the gate: the giant grove, still all mushrooms underfoot
-export const TRIP_LEN = 3200; // m of trail from the gate to the exit (the owner: "the next couple of miles": 2 miles)
-const TAIL = 60; // m of trail over which the field thins from the grove to TRACE
-export const TRACE = 0.12; // the field's share between the grove and the exit band: a scatter, so the zone keeps its mark
+// m of trail from the gate to the exit: all of it the giant grove, all mushrooms underfoot. 3200 at first ("the next couple
+// of miles"); then the owner: "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length." (a0 to
+// e0 3940 m of trail to about 1310: the field, land.js's place, as it was; the 3.2 km between cut to the grove)
+export const TRIP_LEN = 570;
 // across the trail: whole to FIELD_WIDE, gone by FIELD_EDGE (both moved by up to WOBBLE); the owner: "When I said
 // Mushroom fild I meant ALL Mushrooms.  Like a field of mushrooms."
 export const FIELD_WIDE = 46;
@@ -64,11 +66,17 @@ const FLOWER_CELL = 90; // bright flower cards tried in a cover cell where the f
 const FLOWER_W = [0.7, 1.25]; // m: a flower card's width (the bold daisy card, half as tall)
 // the cards' and the caps' colours: saturated, linear, over a white card / a pale cap (magenta, violet, blue, teal, lime, yellow, orange, red)
 export const TRIP_HUES = [[1.35, 0.12, 0.85], [0.75, 0.25, 1.4], [0.3, 0.5, 1.45], [0.15, 1.2, 1.0], [0.7, 1.35, 0.15], [1.4, 1.2, 0.15], [1.45, 0.55, 0.08], [1.4, 0.15, 0.2]];
-// The ground (terrain.js tripTerrainVariant): the field's floor is coloured as far as GROUND_EDGE (wobbling as the field's
-// sides do) and over GROUND_LEAD m of trail before its first mushrooms (and after its last): no grey ground.
+// The ground (terrain.js tripTerrainVariant): the trip's floor is coloured as far as GROUND_EDGE (wobbling as the field's
+// sides do) and over GROUND_LEAD m of trail before its first mushrooms (and after its last): no grey ground. The owner:
+// "The ground should be those trippy colors through the whole thing until you get through it." 
 const GROUND_WIDE = 70;
 const GROUND_EDGE = 115;
 export const GROUND_LEAD = 60;
+// The tread a rainbow (the owner: "What if the trail was a rainbow?"): the spectrum once every RAINBOW_PERIOD m of z, a
+// cosine palette (treadRainbow; terrain.js builds its GLSL from these same numbers), as strong as the ground's colour.
+export const RAINBOW_PERIOD = 40;
+export const RAINBOW_PHASE = [0, 2 / 3, 1 / 3]; // r, g, b: a third of a turn apart (red, then yellow, green, cyan, blue, magenta)
+export const RAINBOW_ACROSS = 0.3; // turns of the spectrum from the tread's centre to its edge: bands side by side across it
 const VERGE = 0.3; // that share of them is moved into the band beside the tread, where the camera sees them pass
 
 const noise = makeNoise2D(SEED);
@@ -106,15 +114,12 @@ function makeTrip(k, a0, field = FIELD) {
   const f0 = ahead(a0, field - FRONT / 2);
   const g = ahead(f0, FRONT / 2);
   const f1 = ahead(g, FRONT / 2);
-  const b = ahead(g, GROVE);
-  const b1 = ahead(b, TAIL);
-  const c0 = ahead(g, TRIP_LEN - FRONT / 2 - GROVE - TAIL); // the exit grove (the entry's mirrored): giants c0..c up to whole, whole to x0
-  const c = ahead(g, TRIP_LEN - FRONT / 2 - GROVE);
   const x0 = ahead(g, TRIP_LEN - FRONT / 2);
+  const b = x0; // the giant grove's end: the exit band's start
   const e = ahead(x0, FRONT / 2);
   const x1 = ahead(e, FRONT / 2);
   const e0 = ahead(e, FIELD);
-  return { k, a0, fa, f0, g, f1, b, b1, c0, c, x0, e, x1, e0, s: a0, len: TRIP_LEN };
+  return { k, a0, fa, f0, g, f1, b, x0, e, x1, e0, s: a0, len: TRIP_LEN };
 }
 
 /** Group k's trip: the one whose field is land.js's mushroom place in slot MUSH_FIELD_SLOT (the field's end its gate's band's). */
@@ -144,7 +149,7 @@ export function setTripDebug(v) {
   DEBUG = v === 'off' ? 'off' : v && Number.isFinite(v.at) ? { trip: makeTrip(-1, Math.max(0, v.at)) } : null;
 }
 
-/** Every trip whose small mushrooms begin (a0) in [s0, s1), in order: { k (its group), a0, f0, g, f1, b, b1, x0, e, x1, e0, s, len }. */
+/** Every trip whose small mushrooms begin (a0) in [s0, s1), in order: { k (its group), a0, fa, f0, g, f1, b (= x0), x0, e, x1, e0, s, len }. */
 export function trailTrips(s0, s1, out = []) {
   if (!tripsOn()) return out;
   if (DEBUG) {
@@ -182,14 +187,11 @@ export function tripRamp(z) {
 /** How many times its smallest size a mushroom standing at z is drawn: 1 where the field begins, `grow` from the gate. */
 export const mushroomScale = (z, grow = TRIP_GROW) => 1 + (grow - 1) * tripRamp(z);
 
-/** 0..1 along the trail at z: how thick the field is (up to the gate, whole through the grove, TRACE, up to the exit, gone by e0). */
+/** 0..1 along the trail at z: how thick the field is (up from a0 to fa, whole through the grove to the exit e, gone by e0). */
 function along(t, z) {
   if (z <= t.a0 || z >= t.e0) return 0;
   if (z < t.fa) return smoothstep(t.a0, t.fa, z);
-  if (z <= t.b) return 1;
-  if (z < t.b1) return 1 - (1 - TRACE) * smoothstep(t.b, t.b1, z);
-  if (z < t.x0) return TRACE;
-  if (z <= t.e) return TRACE + (1 - TRACE) * smoothstep(t.x0, t.e, z);
+  if (z <= t.e) return 1;
   return 1 - smoothstep(t.e, t.e0, z);
 }
 /** 0..1 at z (no wobble, on the centre line): for the spores and the talk. */
@@ -201,7 +203,7 @@ export function fieldAlong(z) {
 /**
  * 0..1: how thick the mushrooms are at (x, z). Its sides wander in and out (FIELD_WIDE to FIELD_EDGE, by WOBBLE
  * over about 60 m); offsets are taken at the same z (the trail parameter), never from nearestTrail. None on a burn's
- * char (a burn may lie in the grove or the zone, never in the field: the hard list): its few hope flowers stand alone.
+ * char (a burn may lie in the grove, never in the field: the hard list): its few hope flowers stand alone.
  */
 export function fieldAt(x, z) {
   const t = tripZone(z);
@@ -214,16 +216,22 @@ export function fieldAt(x, z) {
   return a * (1 - smoothstep(FIELD_WIDE + w, FIELD_EDGE + w, off)) * (1 - burnAt(x, z));
 }
 
+/** 0..1 along the trail at z: how coloured the ground (and the tread's rainbow) is, on the centre line (fieldGround's share). */
+function groundAlong(t, z) {
+  return Math.max(along(t, z), z < t.g ? smoothstep(t.a0 - GROUND_LEAD, t.a0 + GROUND_LEAD, z) : z > t.e ? 1 - smoothstep(t.e0 - GROUND_LEAD, t.e0 + GROUND_LEAD, z) : 0);
+}
+
 /**
  * 0..1 at (x, z): how coloured the ground is (terrain.js's trip variant of the ground: magenta, violet, teal and orange
- * patches off the tread). The field's own share (along), widened: up from GROUND_LEAD before its first mushrooms (a0)
- * to whole by GROUND_LEAD past it, the mirror at its end (e0); wider across than the mushrooms (GROUND_WIDE to
- * GROUND_EDGE). In the zone it is TRACE, which the shader takes as none. None on a burn's char.
+ * patches off the tread, the tread a rainbow). The field's own share (along: whole from fa through the grove to the exit
+ * e), widened: up from GROUND_LEAD before its first mushrooms (a0) to whole by GROUND_LEAD past it, the mirror at its end
+ * (e0), so it fades after the trees have come back (they are themselves by x1); wider across than the mushrooms
+ * (GROUND_WIDE to GROUND_EDGE). None on a burn's char.
  */
 export function fieldGround(x, z) {
   const t = tripZone(z, GROUND_LEAD);
   if (!t) return 0;
-  const a = Math.max(along(t, z), z < t.g ? smoothstep(t.a0 - GROUND_LEAD, t.a0 + GROUND_LEAD, z) : z > t.e ? 1 - smoothstep(t.e0 - GROUND_LEAD, t.e0 + GROUND_LEAD, z) : 0);
+  const a = groundAlong(t, z);
   if (a <= 0) return 0;
   const dx = trailDX(z);
   const off = Math.abs(x - trailX(z)) / Math.sqrt(1 + dx * dx);
@@ -232,13 +240,34 @@ export function fieldGround(x, z) {
 }
 
 /**
- * Where tripState says the player is: { trip (record or null), phase ('out' | 'field' | 'band' | 'grove' | 'zone' |
- * 'exit' | 'tail'), t (tripAt), ramp (tripRamp), field (fieldAlong) }. For main.js's chatter state in a later phase.
+ * The tread's rainbow at z, `across` (-1..1: the signed distance from the centre line over the tread's half width): [r,
+ * g, b] (linear, each 0..1), the spectrum once every RAINBOW_PERIOD m of z and RAINBOW_ACROSS of a turn from the centre
+ * to either edge (so bands of it lie side by side across the tread and drift through the spectrum along it), smooth (a
+ * cosine palette: 0.5 + 0.5 cos(2 pi (z / RAINBOW_PERIOD + RAINBOW_ACROSS across - RAINBOW_PHASE))). A fixed function
+ * of where, nothing moves; the same from anywhere and ridden either way. terrain.js's trip ground draws exactly this on the tread (its GLSL is built
+ * from RAINBOW_PERIOD and RAINBOW_PHASE), as strong as the ground's colour there (fieldGround, through the shader's
+ * smoothstep(0.2, 0.7, ...)): a look only, no physics, collider or sound reads it.
+ */
+export function treadRainbow(z, across = 0, out = [0, 0, 0]) {
+  const u = z / RAINBOW_PERIOD + RAINBOW_ACROSS * Math.max(-1, Math.min(1, across));
+  for (let i = 0; i < 3; i++) out[i] = 0.5 + 0.5 * Math.cos(2 * Math.PI * (u - RAINBOW_PHASE[i]));
+  return out;
+}
+
+/** 0..1 at z: how strong the tread's rainbow is on the centre line (the ground's share there, before the shader's smoothstep). */
+export function rainbowAlong(z) {
+  const t = tripZone(z, GROUND_LEAD);
+  return t ? groundAlong(t, z) * (1 - burnAt(trailX(z), z)) : 0;
+}
+
+/**
+ * Where tripState says the player is: { trip (record or null), phase ('out' | 'field' | 'band' | 'grove' | 'exit' |
+ * 'tail'), t (tripAt), ramp (tripRamp), field (fieldAlong) }. For main.js's chatter state in a later phase.
  */
 export function tripState(z) {
   const trip = tripZone(z);
   if (!trip) return { trip: null, phase: 'out', t: 0, ramp: 0, field: 0 };
-  const phase = z < trip.f0 ? 'field' : z < trip.f1 ? 'band' : z < trip.b ? 'grove' : z < trip.x0 ? 'zone' : z < trip.x1 ? 'exit' : 'tail';
+  const phase = z < trip.f0 ? 'field' : z < trip.f1 ? 'band' : z < trip.x0 ? 'grove' : z < trip.x1 ? 'exit' : 'tail';
   return { trip, phase, t: tripAt(z), ramp: tripRamp(z), field: along(trip, z) };
 }
 
@@ -251,18 +280,13 @@ export const GIANT_CAP = 0.75; // ... its cap this much of the crown's radius ..
 export const GIANT_LOW = 0.62; // ... the cap's underside this far up it; the stalk is the trunk (trunkRadius)
 export const BUSH_GIANT_H = 1.5; // a bush's: 1.5 times the bush (2 to 4 m), cap 0.45 of its crown, the stalk thicker (no collider: bushes are soft)
 export const BUSH_GIANT_CAP = 0.45;
-export const GIANT_TRACE = 1 / 12; // past the grove one tree in about twelve stays a giant, so the zone keeps its mark
 export const CAP_FLOOR = 4.5; // m: a cap's underside over the tread (or within MUSH_CLEAR of it) is never lower: the camera (about 3 m) and a jump stay under it
 
-/** 0..1 at z: the share of trees drawn as giants (up with the entry band, whole through the grove, a trace, the mirror at the exit). */
+/** 0..1 at z: the share of trees drawn as giants (up with the entry band, whole through the grove to the exit band, down through it). */
 export function giantAt(z) {
   const t = tripZone(z);
   if (!t) return 0;
   if (z < t.f1) return smoothstep(t.f0, t.f1, z);
-  if (z <= t.b) return 1;
-  if (z < t.b1) return 1 - (1 - GIANT_TRACE) * smoothstep(t.b, t.b1, z);
-  if (z < t.c0) return GIANT_TRACE;
-  if (z < t.c) return GIANT_TRACE + (1 - GIANT_TRACE) * smoothstep(t.c0, t.c, z);
   if (z <= t.x0) return 1;
   return 1 - smoothstep(t.x0, t.x1, z);
 }

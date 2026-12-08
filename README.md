@@ -244,9 +244,10 @@ signs of hope. Only a look; it rides like the trail around it. The first is abou
 **Mushroom trip.** About 3 km in (then roughly every 17 km) the trail crosses a mushroom field, a
 place of its own: half a kilometre of open meadow with nothing on the tread, where the grass gives
 way to mushrooms and bright flowers, a few at first and then a carpet of them: caps in every colour
-of the rainbow that glow a little, on ground painted in patches of magenta, violet, teal and orange
-(the tread stays plain dirt), with spores rising off them. At its far end the trees become giant mushrooms
-for a while. Only a look, off the tread, nothing to hit. On the trip a herd of deer, foxes, rabbits
+of the rainbow that glow a little, on ground painted in patches of magenta, violet, teal and orange,
+with spores rising off them. At its far end the trees become giant mushrooms for a while; the trail
+itself is a rainbow and the ground stays painted all the way through, about 1.3 km in all, fading
+back to dirt after the trees have come back. Only a look, nothing to hit. On the trip a herd of deer, foxes, rabbits
 and the odd turkey or squirrel runs along beside you, on both sides, ten times the animals of the
 ordinary forest, none of them frightened. Next: the change to the Low-poly world
 and the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,

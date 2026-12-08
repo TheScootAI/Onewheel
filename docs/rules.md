@@ -752,3 +752,14 @@ Must not break: RB / R1 is look-back, never jump; riding sticks unchanged; `stop
 Must not break: Normal is the old curve (`STEER_EXPO` 1.6) bit for bit; the right stick only (never speed, keyboard, friends, physics); straight left / right is the old dead-zone value exactly.
 Must not break: jump is only a jump; still held the old way `VARIAL_GRACE` after, over 2 mph: a fall (`varial`); off (Redwood, tutorial, friends) bit for bit.
 ```
+
+## Moved (gamefeel, mushroom trip): Must not break lines from CLAUDE.md Features (2026-12-08, verbatim, to make room for the owner's "It was too long" quote)
+
+The trail signs (`signs.md`), tail drag (`tail-drag.md`), trail skills features (`skills.md`) and friends (`friends.md`) entries, in that order.
+
+```text
+Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; a sign spot slides, never dropped.
+Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`.
+Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`).
+Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
+```

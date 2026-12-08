@@ -10,7 +10,7 @@ import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
-import { tripZone, fieldGround, GROUND_LEAD } from './tripplan.js';
+import { tripZone, fieldGround, GROUND_LEAD, RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS } from './tripplan.js';
 
 const N_FULL = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -430,14 +430,19 @@ export function terrainVariant(base, key) {
  * The mushroom trip's ground (docs/features/mushroom-trip.md; the owner: "The mushroom trip needs to be very colorful.
  * More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful
  * and trippy."): the same ground (classic or paper) with the field's floor painted in big soft patches of magenta,
- * violet, teal and orange (a fixed function of where: nothing moves), the photo's light and dark kept in it, the tread
- * left as it is so it still reads. A separate program, drawn only on the tiles by a field (Terrain._build): Original's
- * own shader text is not touched (tests/original-shader.test.mjs). aTrip is tripplan.js fieldGround; its TRACE share
- * (the zone's scatter) is taken as none.
+ * violet, teal and orange (a fixed function of where: nothing moves), the photo's light and dark kept in it. A separate program, drawn only on the tiles by a field (Terrain._build): Original's
+ * own shader text is not touched (tests/original-shader.test.mjs). aTrip is tripplan.js fieldGround (the whole trip,
+ * fading after the trees come back). The tread a rainbow along z (the owner: "What if the trail was a rainbow?";
+ * tripplan.js treadRainbow), with a dark rim outside its edge.
  */
+// the tread's rainbow: its brightness from the photo's (a + b x its luminance, clamped to c..d), and how much the rim darkens
+const RAINBOW_LIGHT = [0.4, 1.2, 0.55, 0.9];
+const RAINBOW_WHITE = 0.1;
+const RAINBOW_RIM = 0.8;
 export const TRIP_PALETTE = [[0.62, 0.03, 0.38], [0.3, 0.06, 0.62], [0.02, 0.3, 0.3], [0.75, 0.22, 0.02]]; // linear
 const TRIP_GLSL = /* glsl */ `
-    float owTrip = smoothstep(0.2, 0.7, vTrip) * (1.0 - tread);
+    float owTripG = smoothstep(0.2, 0.7, vTrip);
+    float owTrip = owTripG * (1.0 - tread);
     if (owTrip > 0.0) {
       vec2 owQ = vWPos.xz;
       float owP = sin(owQ.x * 0.061 + 1.7 * sin(owQ.y * 0.043)) + sin(owQ.y * 0.057 + 1.9 * sin(owQ.x * 0.039 + 1.3)) + 0.6 * sin((owQ.x + owQ.y) * 0.13 + 2.0 * sin(owQ.x * 0.021));
@@ -448,6 +453,17 @@ const TRIP_GLSL = /* glsl */ `
       vec3 owC = mix(owPal[owI], owPal[(owI + 1) - 4 * ((owI + 1) / 4)], smoothstep(0.3, 0.7, fract(owU)));
       float owLum = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(col, owC * clamp(0.25 + 3.4 * owLum, 0.4, 1.35), owTrip); // (the photo's light and dark kept in it)
+    }
+    if (owTripG > 0.0) {
+      // the tread a rainbow (tripplan.js treadRainbow, by z: the same numbers), brighter than the patches and a dark rim
+      // just outside its edge, so the trail still reads against the painted ground
+      float owAcross = clamp(vLand.w / edge, -1.0, 1.0); // (signed across the tread: its bands run along it, side by side)
+      vec3 owRb = 0.5 + 0.5 * cos(6.2831853 * (vWPos.z / ${RAINBOW_PERIOD.toFixed(1)} + ${RAINBOW_ACROSS.toFixed(3)} * owAcross - vec3(${RAINBOW_PHASE.map((n) => n.toFixed(6)).join(', ')})));
+      owRb = mix(owRb, vec3(1.0), ${RAINBOW_WHITE.toFixed(2)}); // (a little paler than the pure hue: lighter than any patch beside it)
+      float owTl = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(col, owRb * clamp(${RAINBOW_LIGHT[0].toFixed(2)} + ${RAINBOW_LIGHT[1].toFixed(2)} * owTl, ${RAINBOW_LIGHT[2].toFixed(2)}, ${RAINBOW_LIGHT[3].toFixed(2)}), owTripG * tread);
+      float owRim = (1.0 - tread) * (1.0 - smoothstep(edge + 0.4, edge + 0.95, td));
+      col *= 1.0 - ${RAINBOW_RIM.toFixed(2)} * owRim * owTripG;
     }
     diffuseColor.rgb *= col;`;
 

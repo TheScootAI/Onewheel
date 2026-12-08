@@ -196,7 +196,6 @@ Details: `great-lakes.md`.
 
 ### Warning signs and tutorial signs
 ("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white"; then "And if the rider hits a sign and not just the sign post they should go down.") `land.js` `trailSigns`, `world/signs.js`; `signs.test`, `signpanel.test`.
-Must not break: `SIGN_RADIUS` 16.5 m follows the physics constants; a sign spot slides, never dropped.
 Details: `signs.md`.
 
 ### Landmarks
@@ -227,7 +226,6 @@ Details: `long-steeps.md`.
 
 ### Tail drag
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
-Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirrored by `travelSign`.
 Details: `tail-drag.md`.
 
 ### Grand hills
@@ -238,7 +236,6 @@ Details: `grand-hills.md`.
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `skills.test`.
 Then "Hitting the skill obstacles from the side should result in a bail.": `skillside` (`SIDE_CRASH`; `skillside.test`).
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
-Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`).
 Details: `skills.md`.
 
 ### Trail traffic
@@ -253,7 +250,6 @@ Riders on real `BoardSim`s (decision above; the owner: "the other riders match m
 Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
 Then (2026-12-04): "I am riding with Michelle and Pixie and they are not keeping up with me at all.  Even if I taunt them they can't catch up.": a friend's ceiling is 1 mph under the nosedive (`topSpeed`, `V_FAR`).
 (2026-12-05): "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode": own random 0 to `START_DELAY_MAX` 5 s each; a taunt or fall ends it; `startdelay.test`.
-Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 Details: `friends.md`.
 
 ### Menu music
@@ -440,10 +436,11 @@ Details: `tutorial.md`.
 
 ### Mushroom trip
 (the owner: "can you add a mushroom field for them to ride through?  I am thinking that they ride through the mushroom field and the art style changes to the low poly one as they ride through and then they are in the low poly world for the next couple of miles and are all talking about the trip they are on."; "You were doing it with the Journey art style before"; "the mushrooms should be normal size as they enter it and then as it switches to the low poly version they are HUGE mushrooms all around them."; "And yes the dialog never mentions they did drugs, just they are finding it trippy and such.") Phase 1: the field. `world/tripplan.js`, `mushrooms.js`; `trip.test`.
-Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushrooms.  I like the idea of having the mushrooms you have there to start appearing and then there is just a whole field of them.  and I like the floating things coming from the mushrooms." and "I feel like you need a new section for the mushroom field rather than adding it to an existing area?": its own place (`'mushroom'` in `land.js`, about 530 m, all mushrooms, spores rise from the caps, giants after the gate on the trees' colliders).
+Then "When I said Mushroom fild I meant ALL Mushrooms.  Like a field of mushrooms.  I like the idea of having the mushrooms you have there to start appearing and then there is just a whole field of them.  and I like the floating things coming from the mushrooms." and "I feel like you need a new section for the mushroom field rather than adding it to an existing area?": its own place (`land.js` `'mushroom'`).
 Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy.": `terrain.js`, `tripFlowers`.
-Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`, animals that run alongside; then "And it needs like 10x the animals running along with us.": 10x, a herd of up to 31 (`tripfauna.test`).
-Must not break: by z only; no collider; off the tread; not in the tutorial or a section.
+Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
+Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": 1.3 km in all (was 3.9), the ground and a rainbow tread whole to the exit (`treadRainbow`).
+Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section.
 Details: `mushroom-trip.md`.
 
 ### Body varial

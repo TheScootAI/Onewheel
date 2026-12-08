@@ -16,9 +16,9 @@ import { trailBurns, burnAt } from '../src/world/burnplan.js';
 import { trailVistas, trailRollVistas } from '../src/world/vistaplan.js';
 import {
   trailTrips, tripZone, tripAt, tripRamp, fieldAt, fieldAlong, tripState, tripMushrooms, mushroomScale, setTripDebug,
-  fieldGround, tripFlowers, TRIP_HUES, GROUND_LEAD,
-  FIELD, FRONT, GROVE, TRIP_LEN, TRIP_SPAN, TRIP_GROW, MUSH_H, MUSH_CAP, MUSH_CLEAR, FIELD_EDGE, TRACE, ENTRY,
-  giantAt, giantFits, giantShape, treeLook, CAP_FLOOR, GIANT_TRACE,
+  fieldGround, tripFlowers, TRIP_HUES, GROUND_LEAD, treadRainbow, rainbowAlong, RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS,
+  FIELD, FRONT, TRIP_LEN, TRIP_SPAN, TRIP_GROW, MUSH_H, MUSH_CAP, MUSH_CLEAR, FIELD_EDGE, ENTRY,
+  giantAt, giantFits, giantShape, treeLook, CAP_FLOOR,
 } from '../src/world/tripplan.js';
 import { TREE_METRICS } from '../src/world/treemetrics.js';
 import { trailSkills } from '../src/world/skillplan.js';
@@ -63,16 +63,21 @@ test('where: each field is land.js\'s mushroom place (the cabin slot 5, then one
   }
 });
 
-test('the record: FIELD to the gate, the bands FRONT wide, the grove GROVE, the gate to the exit TRIP_LEN, the field mirrored after', () => {
+// The owner, after the first build (3.2 km from the gate to the exit): "Now that is trippy!  Ok, 1. It was too long.  It
+// should be about 1/3 the length." The whole of it, a0 to e0, was 3940 m of trail; now about 1310.
+test('the record: FIELD to the gate, the bands FRONT wide, the giant grove from the gate to the exit band, the gate to the exit TRIP_LEN, the field mirrored after; a third of the first build\'s length', () => {
   for (const t of all) {
     const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) < tol, `${name(t)}: ${what} ${got.toFixed(1)} (want ${want})`);
     near(len(t.a0, t.fa), ENTRY, 2, 'the entry (the field thickening)');
     near(len(t.f0, t.f1), FRONT, 2, 'the entry band');
-    near(len(t.g, t.b), GROVE, 2, 'the grove');
     near(len(t.g, t.e), TRIP_LEN, 4, 'the gate to the exit');
     near(len(t.x0, t.x1), FRONT, 2, 'the exit band');
     near(len(t.e, t.e0), FIELD, 2, 'the exit field');
-    assert.ok(t.a0 < t.fa && t.fa < t.f0 && t.f0 < t.g && t.g < t.f1 && t.f1 < t.b && t.b < t.b1 && t.b1 < t.x0 && t.x0 < t.e && t.e < t.x1 && t.x1 < t.e0, `${name(t)}: in order`);
+    assert.equal(t.b, t.x0, 'the grove runs to the exit band');
+    assert.ok(len(t.f1, t.x0) > 350, `${name(t)}: ${len(t.f1, t.x0).toFixed(0)} m of trail of giants, whole`);
+    const whole = len(t.a0, t.e0);
+    assert.ok(whole > 1200 && whole < 1450, `${name(t)}: ${whole.toFixed(0)} m of trail from the first mushrooms to the last (3940 before: a third)`);
+    assert.ok(t.a0 < t.fa && t.fa < t.f0 && t.f0 < t.g && t.g < t.f1 && t.f1 < t.x0 && t.x0 < t.e && t.e < t.x1 && t.x1 < t.e0, `${name(t)}: in order`);
   }
 });
 
@@ -151,9 +156,8 @@ test('the ramps: tripAt (the look) up through the entry band, 1 in the zone, dow
     assert.equal(tripRamp(t.e0 + 1), 0);
     assert.equal(mushroomScale(t.a0), 1);
     assert.equal(mushroomScale((t.g + t.e) / 2), TRIP_GROW);
-    // the field: thickest from the gate through the grove, a trace in the zone, nothing past FIELD_EDGE (and its wobble)
-    assert.equal(fieldAlong((t.g + t.b) / 2), 1);
-    assert.equal(fieldAlong((t.b1 + t.x0) / 2), TRACE);
+    // the field: whole from fa through the grove to the exit, nothing past FIELD_EDGE (and its wobble)
+    for (let z = t.fa; z <= t.e; z += 5) assert.equal(fieldAlong(z), 1, `${name(t)}: whole at ${z}`);
     for (let z = t.a0; z < t.e0; z += 7) {
       const x = L.trailX(z);
       const out = (FIELD_EDGE + 15) * Math.hypot(1, L.trailDX(z)); // (across the trail: past the edge and its wobble)
@@ -274,12 +278,12 @@ test('Start at "Mushroom field", a segment over its field, and tools/where.mjs t
   const at = startFor('trip', 0);
   assert.ok((at.z ?? at.s ?? at) <= all[0].a0 && (at.z ?? at.s ?? at) < all[0].f0 - 200, `Start at lands at ${JSON.stringify(at)}`);
   const seg = FEATURES.find((f) => f.kind === 'trip');
-  assert.deepEqual(seg.span(all[0]), [all[0].a0, all[0].b]);
+  assert.deepEqual(seg.span(all[0]), [all[0].a0, all[0].e0]);
   const out = execFileSync(process.execPath, [new URL('../tools/where.mjs', import.meta.url).pathname, 'trip'], { encoding: 'utf8' });
   assert.match(out, /trailTrips\(0, 31200\): 3 /);
 });
 
-test('phase 2, which look each tree wears: giants up with the entry band, whole through the grove, a trace, the mirror at the exit; deterministic; never a low cap over the tread', () => {
+test('phase 2, which look each tree wears: giants up with the entry band, whole through the grove, the mirror at the exit; deterministic; never a low cap over the tread', () => {
   const pine = TREE_METRICS.find((m) => m.name === 'pineA');
   const bush = TREE_METRICS.find((m) => m.name === 'bushA');
   for (const t of all.slice(0, 3)) {
@@ -291,9 +295,7 @@ test('phase 2, which look each tree wears: giants up with the entry band, whole 
       last = v;
     }
     assert.equal(giantAt(t.f0 - 1), 0);
-    assert.equal(giantAt((t.g + t.b) / 2 + 20), 1);
-    assert.equal(giantAt((t.b1 + t.c0) / 2), GIANT_TRACE);
-    assert.equal(giantAt((t.c + t.x0) / 2), 1);
+    for (let z = t.f1; z <= t.x0; z += 3) assert.equal(giantAt(z), 1, `${name(t)}: the grove whole at ${z}`);
     last = 2;
     for (let z = t.x0; z <= t.x1 + 5; z += 1) {
       const v = giantAt(z);
@@ -308,7 +310,7 @@ test('phase 2, which look each tree wears: giants up with the entry band, whole 
   const t = all[0];
   let giants = 0;
   let paper = 0;
-  for (let z = t.a0 - 100; z < t.b1 + 400; z += 1.7) {
+  for (let z = t.a0 - 100; z < t.e0 + 100; z += 1.7) {
     for (const d of [-25, -9, -5.5, 6, 14]) {
       const x = L.trailX(z) + d;
       const ad = L.dirtDistance(x, z, L.nearestTrail(x, z, {}));
@@ -373,7 +375,23 @@ test('colourful: the field\'s ground coloured over it and its lead-in, flowers o
     assert.ok(fieldGround(L.trailX(t.a0 - GROUND_LEAD - 5) + 10, t.a0 - GROUND_LEAD - 5) === 0, `${name(t)}: none before its lead-in`);
     assert.ok(fieldGround(L.trailX(t.e0 + GROUND_LEAD + 5) + 10, t.e0 + GROUND_LEAD + 5) === 0, `${name(t)}: none after its lead-out`);
     assert.ok(fieldGround(x + 160, mid) === 0, `${name(t)}: not out past its sides`);
-    assert.ok(fieldGround(L.trailX((t.b1 + t.x0) / 2) + 10, (t.b1 + t.x0) / 2) <= TRACE + 1e-9, `${name(t)}: the zone a trace (the shader takes it as none)`);
+    // the owner: "The ground should be those trippy colors through the whole thing until you get through it.  I like how the
+    // trees came back to "normal" first and then the ground gradually did.": whole from the field to the exit ...
+    for (let z = t.fa; z <= t.e; z += 4) {
+      const xg = L.trailX(z) + 10;
+      assert.ok(fieldGround(xg, z) >= 0.999 * (1 - burnAt(xg, z)), `${name(t)}: the ground whole at ${z}`);
+    }
+    // ... and still coloured where the trees are themselves again (past x1), fading only after
+    const xb = L.trailX(t.x1 + 5) + 10;
+    assert.equal(giantAt(t.x1 + 5), 0);
+    assert.equal(tripAt(t.x1 + 5), 0);
+    assert.ok(fieldGround(xb, t.x1 + 5) > 0.7 * (1 - burnAt(xb, t.x1 + 5)), `${name(t)}: the ground still coloured after the trees came back`);
+    let lastG = 2;
+    for (let z = t.e; z <= t.e0 + GROUND_LEAD + 1; z += 2) {
+      const v = fieldGround(L.trailX(z) + 10, z);
+      assert.ok(v <= lastG + 1e-9, `${name(t)}: the ground fades without coming back (${z})`);
+      lastG = v;
+    }
     // flowers: thick mid-field, every card off the tread, in a rainbow hue
     let n = 0;
     for (let cz = Math.floor((mid - 24) / 12); cz <= Math.floor((mid + 24) / 12); cz++) {
@@ -391,4 +409,51 @@ test('colourful: the field\'s ground coloured over it and its lead-in, flowers o
   }
   assert.deepEqual(tripFlowers(0, 600, 12), [], 'none where there is no field');
   assert.equal(fieldGround(0, 600), 0);
+});
+
+// The owner: "What if the trail was a rainbow?"
+test('the tread a rainbow: the spectrum along z and in bands across it, smooth and periodic, as strong as the ground\'s colour; the shader draws the same numbers', () => {
+  const c = [0, 0, 0];
+  let lastC = treadRainbow(0).slice();
+  for (let z = 0; z < 3 * RAINBOW_PERIOD; z += 0.5) {
+    treadRainbow(z, 0, c);
+    for (let i = 0; i < 3; i++) {
+      assert.ok(c[i] >= 0 && c[i] <= 1);
+      assert.ok(Math.abs(c[i] - lastC[i]) < 0.05, `smooth at ${z}`);
+      assert.ok(Math.abs(c[i] - treadRainbow(z + RAINBOW_PERIOD)[i]) < 1e-9, 'periodic');
+    }
+    assert.ok(Math.max(...c) - Math.min(...c) > 0.5, `saturated at ${z}`);
+    lastC = c.slice();
+    // across: the centre and an edge RAINBOW_ACROSS of a turn apart (another hue side by side), the two edges mirrored by turn
+    const e1 = treadRainbow(z, 1);
+    const e2 = treadRainbow(z, -1);
+    assert.ok(Math.hypot(e1[0] - c[0], e1[1] - c[1], e1[2] - c[2]) > 0.5, `bands across the tread at ${z}`);
+    assert.deepEqual(treadRainbow(z, 3), e1, 'clamped at the edge');
+    assert.ok(Math.abs(treadRainbow(z + RAINBOW_PERIOD * RAINBOW_ACROSS)[0] - e1[0]) < 1e-9 && Math.abs(treadRainbow(z - RAINBOW_PERIOD * RAINBOW_ACROSS)[1] - e2[1]) < 1e-9);
+  }
+  // every hue on the way: red, green and blue each lead somewhere in a period
+  for (let i = 0; i < 3; i++) {
+    let lead = false;
+    for (let z = 0; z < RAINBOW_PERIOD; z += 1) {
+      const q = treadRainbow(z);
+      if (q[i] > 0.9 && q[i] > q[(i + 1) % 3] + 0.4 && q[i] > q[(i + 2) % 3] + 0.4) lead = true;
+    }
+    assert.ok(lead, `channel ${i} leads somewhere`);
+  }
+  for (const t of all.slice(0, 3)) {
+    for (let z = t.fa; z <= t.e; z += 5) assert.ok(rainbowAlong(z) >= 0.999 * (1 - burnAt(L.trailX(z), z)), `${name(t)}: the rainbow whole at ${z}`);
+    assert.equal(rainbowAlong(t.a0 - GROUND_LEAD - 1), 0);
+    assert.equal(rainbowAlong(t.e0 + GROUND_LEAD + 1), 0);
+    for (let z = t.a0 - GROUND_LEAD; z < t.e0 + GROUND_LEAD; z += 7) assert.ok(Math.abs(rainbowAlong(z) - fieldGround(L.trailX(z), z)) < 1e-9, `${name(t)}: with the ground's colour at ${z}`);
+  }
+  assert.equal(rainbowAlong(600), 0);
+  // terrain.js builds its GLSL from these numbers, on the trip's own program (Original's ground text untouched: original-shader.test.mjs)
+  const tsrc = readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
+  const glsl = tsrc.slice(tsrc.indexOf('const TRIP_GLSL'), tsrc.indexOf('export function tripTerrainVariant'));
+  assert.match(glsl, /0\.5 \+ 0\.5 \* cos\(6\.2831853 \* \(vWPos\.z \/ \$\{RAINBOW_PERIOD\.toFixed\(1\)\} \+ \$\{RAINBOW_ACROSS\.toFixed\(3\)\} \* owAcross - vec3\(\$\{RAINBOW_PHASE/);
+  assert.match(glsl, /float owAcross = clamp\(vLand\.w \/ edge, -1\.0, 1\.0\);/);
+  assert.match(glsl, /owTripG \* tread\)/, 'on the tread, as strong as the ground');
+  assert.match(tsrc, /import \{[^}]*RAINBOW_PERIOD, RAINBOW_PHASE, RAINBOW_ACROSS[^}]*\} from '\.\/tripplan\.js'/);
+  assert.ok(Number.isInteger(RAINBOW_ACROSS * 1000), 'across survives toFixed(3)');
+  assert.ok(Number.isInteger(RAINBOW_PERIOD * 10), 'the period survives toFixed(1)');
 });

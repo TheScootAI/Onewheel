@@ -59,7 +59,7 @@ export const FEATURES = [
   { kind: 'split', label: 'Trail split', list: trailSplits, ahead: 200, span: (z) => [z.a, z.b] },
   { kind: 'bridge', label: 'Long bridge', list: trailLongBridges, ahead: 200, span: (b) => [b.a, b.b] },
   { kind: 'burn', label: 'Burnt forest', list: trailBurns, ahead: 300, span: (z) => [z.a, z.b] }, // (listed by its middle, about 180 m past a)
-  { kind: 'trip', label: 'Mushroom trip', list: trailTrips, ahead: 50, span: (t) => [t.a0, t.b] }, // (the field and its grove only: the whole trip is 3.2 km; the field alone is its slot, "Mushroom field 1")
+  { kind: 'trip', label: 'Mushroom trip', list: trailTrips, ahead: 50, span: (t) => [t.a0, t.e0] }, // (the whole trip, about 1.3 km of trail: the field, its giant grove and the way out; the field alone is its slot, "Mushroom field 1")
   { kind: 'vista', label: 'Vista', list: trailVistas, ahead: 100, span: (v) => [v.s, v.foot] }, // (the way down from the lookout to the mountain's foot, with the view)
   { kind: 'longview', label: 'Long view', list: trailRollVistas, ahead: 100, span: (v) => [v.s, v.b] }, // (the lookout and on across the land it looks over)
   // (the Sidewinder from its top, not its head: the Sidewinder ride starts at the head, and its run must count)

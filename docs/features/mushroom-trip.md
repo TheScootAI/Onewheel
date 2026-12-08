@@ -31,9 +31,21 @@ the "my wife" conversation cut; a harder edge if too heavy; and the removed styl
 A record in trail parameter (= z), `world/tripplan.js` `trailTrips(s0, s1)`, laid from land.js's mushroom place:
 
 ```
-a0 .. fa ...... f0 . g . f1 ...... b . b1 ............................ x0 . e . x1 ...... e0
-the field: few to all, growing   gate   grove   the trip (TRACE scatter)       exit      field, shrinking
+a0 .. fa ...... f0 . g . f1 ........ b = x0 . e . x1 ...... e0
+the field: few to all, growing   gate   the giant grove   exit      field, shrinking
 ```
+
+**A third as long** (the owner, 2026-12-08, after playing it, verbatim: "Now that is trippy!  Ok, 1. It was too long.
+It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get
+through it.  I like how the trees came back to "normal" first and then the ground gradually did.  The giant mushroom
+areas are fantastic.   What if the trail was a rainbow?"). Measured over the seven trips to 80 km of z, a0 to e0:
+**3936 to 3952 m of trail before, 1306 to 1322 now** (33%). Only `TRIP_LEN` changed (3200 to 570): the field is
+land.js's place as it was (about 540 m of open field, 580 m a0 to the gate), so no place, picker or left-out feature
+moved. What went is the 3.2 km between, the `TRACE` scatter (0.12 of the field, one tree in twelve a giant) with the
+two groves at either end of it; what is left is one giant grove from the gate to the exit band, about 450 m of trail
+of giants whole (f1 to x0) plus the two bands, all mushrooms underfoot (`along` whole from fa to e, `giantAt` whole
+from f1 to x0). The split: field (a0 to f0) about 520 m, the entry band 120, the grove 450, the exit band 120, the
+field shrinking after it about 100 (e to e0 is 160 m, half of it in the exit band).
 
 | Constant | Value | What |
 | --- | --- | --- |
@@ -41,14 +53,15 @@ the field: few to all, growing   gate   grove   the trip (TRACE scatter)       e
 | `MUSH_FIELD_HALF` | 240 (land.js) | trail parameter either side of its middle: about 530 m of trail of open field |
 | `ENTRY` | 150 m of trail | a0 to fa: from a few mushrooms to all of them |
 | `FRONT` | 120 m of trail | the entry band f0..f1 centred on the gate g (the field's far end); the exit band x0..x1 on e |
-| `GROVE` | 300 m of trail | g to b: the field whole, the giant grove |
-| `TRIP_LEN` | 3200 m of trail | g to e ("the next couple of miles") |
-| `TRACE` | 0.12 | the field's share between the grove (+60 m) and the exit band |
+| `TRIP_LEN` | 570 m of trail | g to e (3200 at first, "the next couple of miles"; then "It should be about 1/3 the length") |
+| (`b` = `x0`) | 510 m of trail past g | the giant grove's end: the field whole and the giants whole from f1 to here (`GROVE` 300, `TRACE` and `GIANT_TRACE` are gone) |
 | `FIELD` | 160 m of trail | e to e0 (and `?trip=1`'s field) |
 | `FIELD_WIDE` / `FIELD_EDGE` | 46 / 82 m | across the trail: whole to, gone by (wobble 12 m) |
 
 Measured (`node tools/where.mjs trip`, z 0 to 31200, 43.4 km of trail): **3** trips, a0 at **2360**, 14840, 27320
-(every 12480 of z). The first: a0 2360, all mushrooms from 2493, gate 2868, grove to 3142, exit 5097, end 5234.
+(every 12480 of z). The first: a0 2360, all mushrooms from 2493, entry band 2824 to 2924 (gate 2868), the grove whole to
+3321, exit 3379 (trees themselves again by 3437), end 3527, the ground and the tread's rainbow gone by 3587 (e0 +
+`GROUND_LEAD`). Before (TRIP_LEN 3200): grove to 3142, exit 5097, end 5234.
 To 80 km of z: 7 (2360, 14840, 27320, 39800, 52280, 64760, 77240).
 
 Functions (all by z, nothing in time): `tripAt(z)` the look share (0..1, the bands); `tripRamp(z)` the size ramp
@@ -82,7 +95,7 @@ these took moved their bounds with a note (steep drops, berms, brush, bermjump, 
 bigfoot's spawn hash, longsteep's sample to 100 km and its 16 mph rut throws to "at least one", passersby's long
 ride to 800 s); those that pin "where they were" read the pickers' lists (grandhill, longsteep).
 
-- The trip (look, giants, talk) is an overlay that follows the field's far end for 3.2 km, over whatever is there.
+- The trip (look, giants, talk) is an overlay that follows the field's far end for 570 m of trail, over whatever is there.
 - Never in the tutorial's field (`tutorialField()`), with an editor section (`getSection()`), or with `?trip=0`
   (the pictures only: the place stays, open meadow).
 - **`?trip=1`**: one trip whose a0 is 40 m past the start (`?z=`, else the trailhead). `?tripscale=<n>`:
@@ -116,9 +129,9 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   shrinking at the edge of their range `MUSH_REACH` (0.55 of the cover range, at most 48 m), cap `MUSH_LAYER_CAP`
   3000 each (2200 before section 4a; times the cover density). No shadows. One material, `ow-mushroom` (Lambert,
   vertex colours; the cap takes the instance's hue, section 4a).
-- **The zone** (past the grove to the exit band): a `TRACE` scatter, so the 3.2 km keep a mark; over the great lake's
-  shore and the Sidewinder's granite too (kept out of the water by `clear`). The exit band and the field after it
-  mirror the entry: more and bigger to e, smaller and fewer to e0.
+- **The grove** (the gate to the exit band): the field whole and grown, over whatever the trail crosses there (kept out
+  of the water by `clear`). The exit band and the field after it mirror the entry: smaller and fewer to e0. (Before
+  the trip was cut to a third, a `TRACE` scatter of 0.12 ran over the 3.2 km between the two groves.)
 - **Per style**: the same rainbow caps everywhere (section 4a); Original, Cartoon and Pixar smooth; Low-poly 5-sided
   caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`). All are new programs: Original's shader text is
   not touched (`tests/original-shader.test.mjs`).
@@ -136,11 +149,15 @@ The owner (2026-12-08, verbatim): "The mushroom trip needs to be very colorful. 
 - **The ground** (`terrain.js` `tripTerrainVariant`, `tripplan.js` `fieldGround`): the field's floor painted in big
   soft patches of magenta, violet, teal and orange (`TRIP_PALETTE`, linear; a fixed function of world x, z: sines
   plus a finer ragged term, nothing moves), the photo's light and dark kept in it (`0.25 + 3.4 x` its luminance, 0.4
-  to 1.35), the tread (and a berm's wall) left as it is, so it still reads. `fieldGround` is the field's share
-  (`along`) widened: up from `GROUND_LEAD` 60 m of trail before a0 to whole 60 m past it (half at a0, where the
-  first mushrooms stand), the mirror at e0; whole across to `GROUND_WIDE` 70 m, gone by `GROUND_EDGE` 115 m (the
-  field's wobble); none on a burn's char. The shader takes `smoothstep(0.2, 0.7, aTrip)`, so the zone's `TRACE`
-  0.12 gives no colour: the 3.2 km between keep their own ground.
+  to 1.35), off the tread (the tread is the rainbow, section 4b). `fieldGround` is the field's share
+  (`along`, now whole from fa all the way to the exit e) widened: up from `GROUND_LEAD` 60 m of trail before a0 to
+  whole 60 m past it (half at a0, where the first mushrooms stand), down from e to e0 + 60 (the mirror); whole across
+  to `GROUND_WIDE` 70 m, gone by `GROUND_EDGE` 115 m (the field's wobble); none on a burn's char. The shader takes
+  `smoothstep(0.2, 0.7, aTrip)`. **The whole trip** (the owner: "The ground should be those trippy colors through the
+  whole thing until you get through it.  I like how the trees came back to "normal" first and then the ground
+  gradually did."): whole from a0 + 60 to e; the giants are gone by x1 (e + 60), where the ground is still 0.74 (the
+  shader's whole), and it fades over the next 150 m or so (to e0 + 60): trees first, then the ground, as the owner
+  liked it (`tests/trip.test.mjs` pins the order).
   How: a second program on the tiles by a field only (`Terrain._build`: `tripZone(tile's middle, half its size +
   GROUND_LEAD)`; those tiles carry a float attribute `aTrip`). It is `makeTerrainMaterial`'s own patch (classic or
   paper) run first and then one block put in before `diffuseColor.rgb *= col;` (`'-trip'` on the cache key; it
@@ -158,6 +175,29 @@ The owner (2026-12-08, verbatim): "The mushroom trip needs to be very colorful. 
   times the square of its reach over High's (`MUSH_HIGH_REACH` 35.2 m): Low 1200, Medium 2100, Ultra 6094 (before,
   Ultra was held to High's cap and its three layers filled it, 3000 of 3000: whole cells dropped). The `flowers`
   layer's cap 5000 to 5600 times the density (Ultra filled 5857 of 6500, 90%; now 80%). Measured below.
+
+## 4b. The rainbow tread (built)
+
+The owner (2026-12-08, verbatim): "What if the trail was a rainbow?"
+
+- **What it looks like**: the tread in rainbow bands side by side across it (the centre one hue, each edge
+  `RAINBOW_ACROSS` 0.3 of a turn of the spectrum on, so about two thirds of the spectrum across the 1.6 m tread), the
+  whole pattern drifting through the spectrum along the trail once every `RAINBOW_PERIOD` 40 m of z (at 20 mph about
+  every 3 s). Smooth (a cosine palette), a fixed function of where: nothing moves, the same ridden either way. A
+  little paler than the pure hue (`RAINBOW_WHITE` 0.1 of white) with the photo's light and dark kept in it
+  (`0.4 + 1.2 x` its luminance, 0.55 to 0.9), so the texture of the dirt still shows; and a dark rim (`RAINBOW_RIM`:
+  0.8 darker at the edge, gone 0.95 m out) just outside the edge, so the trail reads against the painted ground
+  whatever the two hues are. A berm's wall counts as the tread (as in the plain ground) and takes the edge's hue.
+- **Strength**: the ground's own share (`fieldGround`, `rainbowAlong` on the centre line): it comes in with the
+  ground before the first mushrooms and fades with it after the exit, after the trees.
+- **Code**: `tripplan.js` `treadRainbow(z, across)` (pure, `RAINBOW_PERIOD`, `RAINBOW_PHASE`, `RAINBOW_ACROSS`);
+  `terrain.js` `TRIP_GLSL` builds its GLSL from those numbers (across = `vLand.w`, the signed distance, over the
+  tread's edge) in the trip's own ground program; `tests/trip.test.mjs` "the tread a rainbow" (smooth, periodic,
+  bands across, with the ground's share, the shader's text from the same constants).
+- **A look only**: no physics, friction, collider or sound reads it. Not on the meshes laid over the tread: a rut
+  section's strip (`ruts.js`), a bridge's deck, a skills feature (none stand in the field; in the 450 m grove one may).
+- **Cost**: no draw, triangle or texture: a few more instructions in the trip ground's fragment shader (a cos of a
+  vec3, a mix), on the tiles by a trip only. Original's ground program is not touched.
 
 ## 5. The look (not built)
 
@@ -243,6 +283,15 @@ the burns warm (section 3). Frame time on a phone: not measured.
 
 ## 8. What was looked at
 
+2026-12-08, a third as long with the rainbow tread (sections 2, 4b; headless SwiftShader, High, 844 x 390, the chase
+camera's own view through `t.view` so the trip's kit is shown; scratch screenshots, not kept): the entry (z 2420: the
+rainbow already whole on the tread, teal and violet ground, grass still), mid-field (z 2600 and 2700: the bands read as
+a rainbow road; the first try, one hue along 70 m with no bands across, put a teal tread on teal ground and a pink one
+on magenta, hence the bands and the dark rim), the grove (z 3050: giants over the rainbow, the rim clear), the exit
+band (z 3400: giants going, a berm's wall in the edge's green), past it (z 3470: ordinary trees, the ground still violet
+and the tread still a rainbow: trees first, then the ground), out (z 3560: plain dirt, grass), sunset in the grove
+(darker but the bands and rim read), Low-poly at z 2600 (flat bands, a wide dark rim each side), Pixar at z 2700.
+
 2026-12-08, colourful (section 4a; scratch screenshots, not kept): the entry (z 2420: the ground already painted
 teal, orange and violet under the last grass, the first caps and flowers), mid-field (z 2600: violet and teal floor,
 flower clumps in every colour, rainbow caps; the tread a plain dirt ribbon, the brightest warm thing), the grove
@@ -276,6 +325,11 @@ Headless screenshots (software GL, 844 x 390, High; `tools/shotset.cjs`, not kep
 
 ## 9. Not verified
 
+Sections 2, 4b: whether 1.3 km now feels the right length in play (the owner's call; `TRIP_LEN` is the one number);
+how the rainbow reads in motion and at a real phone's brightness (the bands drift by z only, they never animate);
+whether the berm walls' single edge hue looks right on a real screen; the trip ground shader's few extra instructions
+on a phone GPU (no GPU here).
+
 Section 4a: frame rate in the field on a phone (the cards add overdraw: alpha-tested fill rate not measurable here);
 the first-sight compile of the field's ground program on a phone (warmed with the trip's kit; a hitch if the kit is
 not ready when the first field tile shows); whether the patches read as trippy rather than garish in motion.
@@ -289,7 +343,7 @@ compiles when the first field comes into view: a possible hitch).
 - By z only: `tripAt`, `tripRamp`, `fieldAt` are functions of place; never of time, never `tf-style`.
 - No collider: nothing the trip adds goes into `solids` or `tops`; forest and cover colliders are the same with the
   field on and off.
-- Off the tread: a cap's edge stays `MUSH_CLEAR` off it at its own size; the tread is never touched.
+- Off the tread: a cap's edge stays `MUSH_CLEAR` off it at its own size; nothing stands on the tread.
 - Never in the tutorial or with an editor section; nothing that lays the world out imports `tripplan.js`. (`fauna.js` reads it for the animals' behaviour only, through `tripMood`: no spawn of `faunaBetween`'s, no collider; `tests/trip.test.mjs` lists it.)
 - The field is land.js's place: every picker lays out what it did before (`pickPlaceAt` and the `pick*` lists) and
   only leaves out what would stand in a field (`inMushroomField`); a new picker reads the `pick*` lists, never the
@@ -297,7 +351,9 @@ compiles when the first field comes into view: a possible hitch).
 - Original's materials are not edited; the mushrooms' material is its own program; the field's ground is a variant
   program on its own tiles (`tripTerrainVariant`), never a line in Original's ground text. terrain.js reads
   `fieldGround` and `tripZone` for its colour only (`tests/trip.test.mjs` lists it).
-- The tread is never coloured: the ground's tint is off the tread (`1 - tread`), the flower cards never reach over it.
+- The tread is coloured only by the rainbow (section 4b): a look, never a physics, collider or sound change; the
+  ground's patches stay off the tread (`1 - tread`), the flower cards never reach over it, and the dark rim keeps the
+  edge readable.
 
 ## CLAUDE.md lines as they were before this feature (2026-12-08, verbatim, for `tools/docs_diff.mjs`)
 

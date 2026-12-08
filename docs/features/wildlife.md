@@ -145,7 +145,7 @@ version's numbers are kept under "Before the herd").
 
 `fauna.js` "The mushroom trip"; `tests/tripfauna.test.mjs`; the trip itself is `docs/features/mushroom-trip.md`.
 - **One door.** `tripMood(z)` (exported) is the only line that reads `tripplan.js` (today `tripAt(z)`: 0 outside a
-  trip, up across the entry band at the gate, 1 through the zone, down across the exit band). A rename there is a
+  trip, up across the entry band at the gate, 1 through the grove, down across the exit band). A rename there is a
   change to that line only. Where the mood is 0 every animal runs the old code, bit for bit: `_animal` turns to
   `_trip` only for an unpinned animal on the ground with mood > 0 (or one still in a trip state), and nothing else
   draws from an animal's rng. Measured before and after the change: the same `faunaBetween` and the same scripted
@@ -182,6 +182,12 @@ version's numbers are kept under "Before the herd").
 - **Kept awake.** A runner may run far from its spawn cell: `Fauna.pack` keeps it in `active` wherever it is, and
   lets it go once it is idle again, into its cell if that cell is awake and still holds it, else once it is 80 m
   behind (its cell's own copy is at home if the cell is woken again).
+- **The trip a third as long** (2026-12-08, the owner: "It was too long.  It should be about 1/3 the length."; the
+  numbers below are from the 3.2 km trip): the mood is whole over about 400 m of z now (2924 to 3321), so a ride sees
+  the herd gather over its first 100 m or so, a bigger share. Running along on average where whole, over all of it /
+  over its later half, at most at once, ran along: 5 m/s 8.4 / 13.0, 24, 35; 8 m/s 7.6 / 11.9, 22, 33; 11 m/s 5.9 /
+  10.1, 20. The density per km is unchanged; `tests/tripfauna.test.mjs` re-pinned its counts to the shorter ride (a
+  later-half mean of 9.5 and more holds the herd).
 - **Measured** (headless, a rider on the centre line through the first trip, no trees; ground speed, so 8 m/s is
   about 14 mph on the speedo, 11.2 m/s 20 mph, 14 m/s Redwood's 25): running along on average where the trip is
   whole, and at most at once, before -> after the herd: 5 m/s 1.5 / 6 -> 14.1 / 31; 8 m/s 1.7 / 8 -> 15.1 / 31;
