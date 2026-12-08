@@ -253,6 +253,38 @@ test('feel pass at AIR_STRETCH 1: up a climb and down a descent a hop is as high
   }
 });
 
+// A board in the air whose step ends 0 to 0.5 mm ABOVE the ground is set grounded (the 0.0005 m band) but its impact was
+// only taken when fy <= hNew: onLand(0) and the crash check skipped. At trail s 31645, 12 mph, pace 1.25 the hop's
+// touchdown lands in that band (clock 1: impact 2.64).
+test('a touchdown ending within 0.5 mm above the ground still takes its impact (s 31645, 12 mph, pace 1.25)', () => {
+  const hop = (scale) => {
+    const s = 31645, mph = 12;
+    const sim = new BoardSim([], s - (mph / MPH) * 2.5);
+    sim.obstacles = false;
+    sim.clock = sim.pace = scale;
+    sim.v = mph / MPH;
+    let t = 0;
+    const step = (jump) => {
+      sim.step(DT, { thr: cruise(mph / MPH)(sim), steer: autopilotSteer(sim), jump });
+      t += DT;
+    };
+    while (sim.z < s - 1 && t < 20) step(false);
+    assert.ok(sim.grounded);
+    for (const t0 = t; t < t0 + 0.08 * scale - 1e-9; ) step(true);
+    step(false);
+    const lands = [];
+    sim.onLand = (impact) => lands.push(impact);
+    const t0 = t;
+    while (!sim.grounded && t < t0 + 5) step(false);
+    return lands;
+  };
+  const a = hop(1), b = hop(1.25);
+  assert.equal(a.length, 1);
+  assert.equal(b.length, 1, 'one landing at 1.25');
+  assert.ok(b[0] > 1, `impact ${b[0]} at 1.25 (0 before the fix), ${a[0]} at 1`);
+  assert.ok(Math.abs(b[0] - a[0]) < 0.15, `impact ${b[0]} at 1.25, ${a[0]} at 1`);
+});
+
 test('feel pass: on the ground the board is the world\'s: the stick, acceleration and braking keep their metres', () => {
   const flat = (scale, v = 0) => {
     const sim = new BoardSim([], 2617); // (a level, straight stretch: jump.test.mjs FLAT)

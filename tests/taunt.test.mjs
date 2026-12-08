@@ -356,10 +356,10 @@ test('keeping up with Skyline: racing friends match a 26.5 mph player and get in
 // (z 8200 re-pinned 2026-12-03: it rides over the wave at s 8564, whose humps are now 4.8 m apart; the other four did not move.)
 // riding changed: if that was meant, re-make the table from this loop; if not, find what leaked.
 const FRIENDLY = [
-  [420, 20, 60, '4e7d77f89cdc0034'],
-  [8200, 20, 130, 'ba8efbe4d265d56a'], // (re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
+  [420, 20, 60, '8b94f68deb4d5813'], // (re-pinned 2026-12-08, meant: a landing that ends within 0.5 mm above the ground now takes its impact like any touchdown (physics.js, the 0.0005 m band); a friend's hop in this ride landed there with impact 0 before. Was 4e7d77f89cdc0034; the 12100 and 21000 rides did not move)
+  [8200, 20, 130, 'd9095c7b9d9d17a1'], // (re-pinned again 2026-12-08, meant: the 0.5 mm touchdown fix, was ba8efbe4d265d56a; and 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
   [12100, 13, 60, '870002b11ce3174c'],
-  [5200, 25, 45, '064400be2cfe9509'],
+  [5200, 25, 45, 'd455ba6950e11353'], // (re-pinned 2026-12-08, meant: the 0.5 mm touchdown fix, was 064400be2cfe9509)
   [21000, 8, 45, 'f5cd6f1a8e47d002'],
 ];
 test('friendly mode rides bit for bit as before the racing logic (five hashed rides)', () => {

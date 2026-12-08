@@ -1695,7 +1695,9 @@ export class BoardSim {
     this.fy += this.fvy * at;
     let impact = 0;
     // a slow board never leaves the ground: the rider just rides the bump out
-    if (this.fy <= hNew || (wasGrounded && Math.abs(this.v) < MIN_AIR_SPEED)) {
+    // (A board in the air that ends the step within the 0.0005 m touchdown band ABOVE the ground is set grounded just
+    // below, so it lands here too: its impact is taken like any touchdown, not left at 0 to skip the crash check.)
+    if (this.fy <= hNew || (wasGrounded && Math.abs(this.v) < MIN_AIR_SPEED) || (!wasGrounded && this.fy - hNew < 0.0005)) {
       impact = Math.max(0, wasGrounded ? groundVy - this.fvy : this.pace * groundVy - this.fvy); // (in the air's units the ground comes up `pace` times as fast)
       this.fy = hNew;
       this.fvy = groundVy;
