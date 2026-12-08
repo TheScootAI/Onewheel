@@ -26,7 +26,7 @@
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
 import { placeAt, PLACE_PERIOD, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, grandHillZones, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX, tutorialField, getSection } from './land.js';
 import { trailBrush } from './brushplan.js';
-import { trailBurns, BURN_SPAN } from './burnplan.js';
+import { trailBurns, burnAt, BURN_SPAN } from './burnplan.js';
 import { trailVistas, trailRollVistas } from './vistaplan.js';
 import { hash2i, makeNoise2D, makeRng, smoothstep } from '../util.js';
 
@@ -217,7 +217,8 @@ export function fieldAlong(z) {
 
 /**
  * 0..1: how thick the mushrooms are at (x, z). Its sides wander in and out (FIELD_WIDE to FIELD_EDGE, by WOBBLE
- * over about 60 m); offsets are taken at the same z (the trail parameter), never from nearestTrail.
+ * over about 60 m); offsets are taken at the same z (the trail parameter), never from nearestTrail. None on a burn's
+ * char (a burn may lie in the grove or the zone, never in the field: the hard list): its few hope flowers stand alone.
  */
 export function fieldAt(x, z) {
   const t = tripZone(z);
@@ -227,7 +228,7 @@ export function fieldAt(x, z) {
   const dx = trailDX(z);
   const off = Math.abs(x - trailX(z)) / Math.sqrt(1 + dx * dx);
   const w = WOBBLE * noise(z / 60, 3.5 + (x > trailX(z) ? 9 : 0));
-  return a * (1 - smoothstep(FIELD_WIDE + w, FIELD_EDGE + w, off));
+  return a * (1 - smoothstep(FIELD_WIDE + w, FIELD_EDGE + w, off)) * (1 - burnAt(x, z));
 }
 
 /**

@@ -81,15 +81,18 @@ A copy of `burnplan.js`'s pattern. Reads place records, `trailBrush`, `trailBurn
 `world/mushrooms.js`: three kinds, one mushroom each, 1 m tall at the origin (the instance scale is its height):
 0 a red cap with pale spots, 1 a fat tan bolete, 2 a slender violet cone that glows a little (emissive from a
 per-vertex `aMush.x`). Cap radius per metre of height: `MUSH_CAP` [0.42, 0.5, 0.32]. Spots are a jittered lattice
-in the cap's own space in the fragment shader (fixed to the cap). Triangles: 40 (paper: 18) a mushroom.
+in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 (paper: 36) a mushroom.
 
 - **Placement** (`tripMushrooms`, pure): up to 30 tries a 12 m cell times the field's share times the preset's
   cover density, two in three within a metre of the one before (clumps), 40% of the rest moved into the 2.2 m band
   beside the tread. Each kept with the chance `fieldAt(x, z)` and dropped if its cap at its own size would come
-  within `MUSH_CLEAR` 0.1 m of the tread. `groundcover.js` then keeps them out of water, yards, signs, landmarks,
+  within `MUSH_CLEAR` 0.1 m of the tread. None on a burn's char (`fieldAt` times 1 - `burnAt`): a burn can lie in
+  a later trip's grove or zone (measured: the trips at 17364, 29844, 54804, 64008, 79764 each hold one), never in
+  its field (the hard list), and its few hope flowers stand alone. `groundcover.js` then keeps them out of water, yards, signs, landmarks,
   skills features, brush runs and boulders (its `clear`). Their own stream of numbers: no draw from the cell's
   `rng`, `vrng` or `mrng`, nothing in `solids` or `tops`.
-- **Sizes**: `MUSH_H` 8 to 20 cm where the field begins, times `mushroomScale` (up to `TRIP_GROW` 2 at the gate):
+- **Sizes**: `MUSH_H` 8 to 20 cm where the field begins, times `mushroomScale` (up to `TRIP_GROW` 2 at the gate;
+  the size ramp `tripRamp` runs a0 to the gate, the look band `tripAt` f0 to f1 round it: both from the one record):
   8 to 40 cm, "normal size", no collider (as flowers and ferns). Each one's size is fixed by where it stands,
   never by time. The HUGE ones come with the Low-poly phases, on the trees' colliders. `?tripscale=30` previews a
   bigger ramp (still no collider: a preview only; the tread clearance holds at the bigger size).
@@ -98,6 +101,9 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 40 
 - **Drawn**: one instanced layer per kind (`mush0..2`), ranked like the plants (they never appear in a wave),
   shrinking at the edge of their range `MUSH_REACH` (0.55 of the cover range, at most 48 m), cap `MUSH_LAYER_CAP`
   900 each (times the cover density). No shadows. One material, `ow-mushroom` (Lambert, vertex colours).
+- **The zone** (past the grove to the exit band): a `TRACE` scatter, so the 3.2 km keep a mark; over the great lake's
+  shore and the Sidewinder's granite too (kept out of the water by `clear`). The exit band and the field after it
+  mirror the entry: more and bigger to e, smaller and fewer to e0.
 - **Per style**: Original the natural reds and tans, smooth; Cartoon and Pixar the same shapes, brighter ('vivid');
   Low-poly 5-sided caps, 4-sided stalks, flat-shaded ('paper'). All are new programs: Original's shader text is
   not touched (`tests/original-shader.test.mjs`).
@@ -127,7 +133,7 @@ calls are real, timings are not):
 | past the gate, z 372, on | 600 | 1.62 M | 503 |
 | the real site past the gate (`?start=trip:1`, z 3265) | 543 | 2.51 M | 534 |
 
-The mushrooms add about 24k triangles at the thickest (600 x 40) and 3 to 4 draws (the three kinds and the spores;
+The mushrooms add about 43k triangles at the thickest (600 x 72) and 3 to 4 draws (the three kinds and the spores;
 an empty layer is not drawn), and the grass, flowers and ferns they take the place of more than pay for them: the
 frame has 4 to 10% FEWER triangles in the field. The busiest layer is at 210 of 900 (23%: room for a denser preset
 or `?tripscale`). Low-poly in the field: 0.37 M triangles; Pixar 0.74 M. Memory: three small geometries and 3 x
@@ -136,11 +142,14 @@ the burns warm (section 3). Frame time on a phone: not measured.
 
 ## 8. What was looked at
 
-Headless screenshots (software GL, 844 x 390, High), in `/tmp/claude-0/.../scratchpad/trip/` when built:
+Headless screenshots (software GL, 844 x 390, High; `tools/shotset.cjs`, not kept in the repository):
 
 - Original by day at `?trip=1`: mid-field (few, small, hidden in the meadow grass), past the gate (red, tan and
   violet caps along both verges and out into the field, the tread clear), a low close view at the verge (the
-  shapes read: a domed cap on a pale stalk, the violet one's glow), `?time=sunset`.
+  shapes read: a domed cap on a pale stalk, the violet one's glow); `?time=sunset` past the gate (the caps and the
+  glow read in the low sun; no bloom blow-out).
+- The zone at the great lake's shore (z 3634) and on the Sidewinder (z 4409): a handful in view (6 to 9), as meant;
+  the exit field (z 5482): thick again, red caps and tan boletes along the verges under the pines.
 - The real site (`?start=trip:1`, z 3265, past the gate in birch forest): caps all along the verges and under the
   trees, the spores showing as small pale-green motes, the tread the brightest ribbon.
 - Low-poly (flat facets, cone caps), Pixar and Cartoon at the same place: each in its own palette.

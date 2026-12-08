@@ -584,8 +584,8 @@ const ALBEDO_LIFT = { dead_tree_trunk: 1.9 };
 // (roots are not a scan any more: see rootGeometry; drawn as far as the old root mat was)
 const ROOT_REACH = [0.85, 60];
 // The mushroom trip's field (tripplan.js, mushrooms.js): how far its mushrooms are drawn (a multiple of the cover range,
-// capped in metres), how many of each kind a frame may hold (the busiest fill well under the cap at High; 3 kinds of
-// about 40 triangles: at most 3 x MUSH_LAYER_CAP x 40, about 100k triangles), and the share of the grass, flowers and
+// capped in metres), how many of each kind a frame may hold (the busiest layer filled 210 of 900 at High; 3 kinds of
+// 72 triangles, 36 in paper: at most 3 x MUSH_LAYER_CAP x 72, about 190k triangles; about 43k measured at the thickest), and the share of the grass, flowers and
 // ferns the mushrooms take the place of where the field is whole.
 const MUSH_REACH = [0.55, 48];
 const MUSH_LAYER_CAP = 900;

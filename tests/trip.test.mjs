@@ -11,7 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as L from '../src/world/land.js';
 import { trailBrush } from '../src/world/brushplan.js';
-import { trailBurns } from '../src/world/burnplan.js';
+import { trailBurns, burnAt } from '../src/world/burnplan.js';
 import { trailVistas, trailRollVistas } from '../src/world/vistaplan.js';
 import {
   trailTrips, tripZone, tripAt, tripRamp, fieldAt, fieldAlong, tripState, tripMushrooms, mushroomScale, setTripDebug,
@@ -92,7 +92,7 @@ test('deterministic: a fresh copy of the module, asked backwards, lays the same 
 });
 
 test('the ramps: tripAt (the look) up through the entry band, 1 in the zone, down through the exit band; tripRamp (the size) up to the gate; 0 outside', () => {
-  for (const t of all.slice(0, 3)) {
+  for (const t of all.slice(0, 3)) { // (the second and third have a burn in their zone)
     let last = -1;
     for (let z = t.a0 - 50; z <= t.f1 + 10; z += 1) {
       const v = tripAt(z);
@@ -129,6 +129,7 @@ test('the ramps: tripAt (the look) up through the entry band, 1 in the zone, dow
       assert.equal(fieldAt(x - out, z), 0, `beyond the edge at ${z}`);
     }
     assert.equal(fieldAt(L.trailX(t.a0 - 1), t.a0 - 1), 0);
+    for (const b of trailBurns(t.a0 - 2000, t.e0 + 2000)) if (b.b0 > t.a0 && b.a0 < t.e0) for (let z = b.a; z < b.b; z += 9) assert.equal(fieldAt(L.trailX(z), z), 0, `no mushrooms on the char at ${z}`);
     assert.equal(fieldAt(L.trailX(t.e0 + 1), t.e0 + 1), 0);
     assert.equal(tripState((t.g + t.b) / 2).phase, 'grove');
     assert.equal(tripState(t.a0 - 5).phase, 'out');

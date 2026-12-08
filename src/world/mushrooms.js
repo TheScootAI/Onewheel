@@ -5,7 +5,7 @@
 // fat tan bolete, 2 a slender violet cap that glows a little. Each is 1 m tall at the origin (bottom centre; the
 // instance scale is its height in metres) and its cap's radius is tripplan.js MUSH_CAP of that, which the tread
 // clearance is worked out from. The paper look (Low-poly) has fewer sides and flat facets; the others the same
-// shapes, smooth. About 40 triangles each (20 in paper): the field's carpet is thousands of them.
+// shapes, smooth. 72 triangles each (36 in paper): the field's carpet is thousands of them.
 //
 // No collider: a mushroom here is never more than 40 cm (TRIP_GROW; ?tripscale previews more), decor like the
 // flowers and ferns. The spores: one Points cloud near the camera inside a field, fixed to the world, drifting
