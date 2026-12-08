@@ -20,8 +20,8 @@ Build it **live, no reload, the Journey's way: the look is a function of world p
 `world/tripplan.js` says where a trip is (a mushroom field, a gate, about 3.2 km of trail, an exit). Every
 OBJECT wears the look of its own z, fixed for good: beyond the gate the forest's own trees are drawn with the
 Low-poly prototypes (or, near the gate, as giant paper mushrooms on the same trunk colliders), the ground
-tiles with the paper ground, the plants and rocks with the paper props. The few numbers that are one per
-screen (sun, fill, haze colour, sky, exposure) follow the player's place in the 120 m band. Nothing is saved,
+tiles with the paper ground, the plants and rocks with the paper props. The paper materials carry the
+Low-poly light themselves, so only the sky dome follows the player's place in the 120 m band. Nothing is saved,
 `tf-style` is never read or written by it, and every style rule holds because **Original's materials are not
 edited: the paper ones are additional programs**. A hidden reload (B) is the fallback only; a flat-shading
 trick on Original (C) is rejected as the goal but is what a few minor object classes get in version 1.
@@ -77,8 +77,9 @@ Both looks' objects exist while a trip is near; each thing picks by `tripAt` of 
 | Trees, impostors | 15 paper prototypes (`trees.js:439` `buildPaperPrototype`, no ez-tree, no photo) added as prototypes 15 to 29; `_genCell` gives a tree in the zone index + 15, as charring does. A second small impostor atlas baked from them | up to +60 draw calls **only where both sets are in view** (the band); far fewer triangles beyond it. Buffers about +6 MB |
 | Ground | a tile wholly beyond the band takes `paperTerrainMaterial`; a tile touching the band takes a third, own-program material that blends the two per fragment by the gate's z (the Journey's `OW_J_PIXEL`); Original's material is not touched | one more program; band tiles pay both looks' fragments |
 | Grass, flowers, ferns, rocks, logs, stumps | per instance by origin into the paper meshes (`lowpoly.js` `bladeTuft`, `flowerClump`, `lowPolyProps`); colliders and tops already the scans' (`PROP_METRICS`) | about +12 draw calls in the band |
-| Sun, fill, haze colour, exposure, sky bands | from the player's share in the band: three's light and fog colours are uniforms; the paper sky is a second dome material faded over the band | the dome drawn twice for 120 m of riding |
-| Stepped haze, cut-paper dapple, flat facets | inside the paper materials' own patches (today they are global chunk edits under `PAPER_STYLE`, `env.js:237`); built-in materials of riders, boards, cabins get a flat-shaded twin, pre-compiled | the main refactor in `env.js` |
+| Sun, fill, haze colour (the style's `TIME_OVERLAY`) | **inside the paper materials**, as a ratio to Original's on three's own lights and fog, which stay Original's all ride (the Journey's method). Not a global change: the sun and fill are three lights (`env.js:518`, `:520`) and the fog a `FogExp2` (`env.js:490`), but scatter, haze-toward-the-sun, rim and ground lift are constants baked into every material (`env.js:128` to `:163`), and a global change would re-light Original's objects on the near side of the gate. So a point looks the same from anywhere | a few multiply-adds per paper fragment |
+| Sky bands, clouds, far ranges | the one screen-wide thing: a second, paper dome material faded by the player's share in the band (the Journey looked `FRONT_SKY` ahead; do that if the fade reads as a morph) | the dome drawn twice for 120 m of riding |
+| Stepped haze, cut-paper dapple, flat facets | inside the paper materials' own patches (today they are global chunk edits under `PAPER_STYLE`, `env.js:203`, `:237`); built-in materials of riders, boards, cabins get a flat-shaded twin, pre-compiled | the main refactor in `env.js` |
 | Riders, friends, boards | version 1: the same models with the flat-shaded twin material, swapped when THAT rider's z passes the gate (hidden by a spore puff). Later: the real folded models (`skin.js:201` `papercraft`), built in idle frames before the field | v1: nothing downloaded; later: a build of unknown length per rider (**unverified**) |
 | Water, cabins, bridges, animals, traffic, dust, signs | version 1: flat-shaded twins only (what Low-poly itself does for landmarks, signs and docks: `style-lowpoly.md` "Shortfalls"); real paper versions per object in a later phase | none in v1 |
 | Menus, HUD skin, Workshop | never (they hang on `html[data-style]`, `main.js:13`, which the trip does not touch) | none |
@@ -132,8 +133,11 @@ for several of them.
   over the last 120 m). "The next couple of miles" = `TRIP_LEN` 3200 m of trail (2 miles; about 2.3 km of z).
   Recommended: it ends by place, not "until the ride ends", because a place-fixed look cannot depend on how
   the ride went; ridden backwards it is right for free.
-- **Respawn, Start at, reverse, pause, a Detail reload**: all free, because the look is `tripAt(z)` and
-  nothing else. `?start=trip:1` starts 80 m before the field (`checkpoints.js` `LEAD`).
+- **Respawn, Start at, reverse, pause, a Detail reload**: the LOOK is free, because it is `tripAt(z)` and
+  nothing else. `?start=trip:1` starts 80 m before the field (`checkpoints.js` `LEAD`). The KIT is not free:
+  a boot, a `pickStart` or a respawn that lands within 1.5 km of a zone must build and compile the paper kit
+  behind the loading screen or the fade (`FADE_MS`, `main.js:178`, held until ready) before the first frame
+  is shown; a test asserts no frame is presented in a zone without it.
 - **Launch pick is Low-poly**: the world is already paper. Version 1: the field, the giant mushrooms and the
   talk about the mushrooms, no change of look (turning Original would mean downloading the 265 MB the style
   exists to skip). Later, if wanted: a second, candy-coloured paper palette inside the zone (vertex colours,
@@ -157,12 +161,16 @@ for several of them.
   `PLACE_ORDER` type is rejected: it would move every feature and every measured count.
 - **Spacing**: one trip at most per group of 24 place slots (12.5 km of parameter, about 17 km of trail), so
   about 2 in the first 43.4 km. The first is forced early so a first ride meets it: the scan should land its
-  field at about **z 3110 to 3350**, between the river (slot 6, s 3092) and the great lake's zone (from 3360).
-  Measured there today (`node tools/where.mjs <kind> --from 2400 --to 7200`): one steep drop at 3253, a skills
-  feature at 3337, a landmark at 3394; no burn, brush run, split, ford or boulder garden. The trip then covers
-  the great lake (z 3640) and the Sidewinder downhill (z 4020 to 4780) in Low-poly and ends near z 5500.
-  Hard exclusions for the FIELD only (the trip zone runs over everything): a burn, a brush run, a meadow, a
-  mountain's zone, water, a cabin, a long bridge, a grand hill, a vista.
+  small mushrooms at about **z 3110** and its gate near z 3230, between the river (slot 6, s 3092) and the
+  great lake's zone (from 3360). Measured there today (`node tools/where.mjs <kind> --from 2400 --to 7200`):
+  one steep drop at 3253, a skills feature at 3337, a landmark at 3394; no burn, brush run, split, ford or
+  boulder garden. The trip then covers the great lake (z 3640) and the Sidewinder downhill (z 4020 to 4780)
+  in Low-poly and ends near z 5500. These z are a target for the scan, not a result: the picker is not written.
+  Hard exclusions apply to `a0` to `g + 60` only (about 220 m of trail: the small mushrooms and the band): a
+  burn, a brush run, a meadow, a mountain's zone, water, a cabin, a long bridge, a grand hill, a vista. The
+  grove and the trip zone are looks on whatever forest is there and run over everything; at this site the
+  300 m grove reaches the lake's clearing, where there are simply fewer trees to be giants (shorten `GROVE`
+  if that reads thin).
 - `tools/where.mjs trip` (`KINDS`, `where.mjs:17`), checkpoint `{ id: 'trip', label: 'Mushroom trip', list:
   trailTrips, at: (t) => t.a0 }` (`checkpoints.js:26`), a segment `trip` (`segments.js`), and the count named
   in CLAUDE.md's range line after measuring.
@@ -203,15 +211,17 @@ has.** So nothing in `land.js`, `physics.js`, a friend's avoidance or the autopi
 ## 3. The talk
 
 **Rule (owner, message 4)**: nobody mentions drugs, eating, taking, tasting, being high or tripping on
-anything. They react to a world that has gone strange and wonderful. A test scans every new line for a banned
-list (`drug, high, stoned, shroom, eat, ate, taste, dose, trip*, magic mushroom, hallucin*, sober, lick,
-tea`); "trip" is banned in the lines themselves so no double meaning slips in. Nothing about Rootbeer's or
+anything. They react to a world that has gone strange and wonderful. A test scans every new line, **by whole
+word, case-insensitive**, for a banned list (`drug(s), high, stoned, shroom(s), eat, eating, ate, taste(d),
+dose(d), trip, trippy, tripping, magic, hallucinate/-ing/-ion, sober, lick(ed), tea, brownie(s)`); "trip" is
+banned in the lines themselves so no double meaning slips in. The drafts below pass it. Nothing about Rootbeer's or
 HowLau's real lives; no real people.
 
 ### Lines (drafts; `TRIP_LINES` in `src/chatter.js`, like `BART_LINES`, `chatter.js:587`)
 
 Events: `tripWhoa` (in the field, any art style), `tripHuge` (first giant passed, any style), `tripTalk`
-(in the paper world, only when the look really changed), `tripOut` (in the exit band).
+(in the paper world, only when the look really changed), `tripOut` (in the exit band, likewise only when
+the look changed).
 
 | Who | tripWhoa | tripHuge | tripTalk | tripOut |
 | --- | --- | --- | --- | --- |
@@ -223,7 +233,7 @@ Events: `tripWhoa` (in the field, any art style), `tripHuge` (first giant passed
 | Trooper | "Fungal density. Increasing." | "Scale error. The mushrooms are enormous." | "Polygon count. Critically low." / "The world has fewer sides. I approve." | "Geometry restored. Disappointing." |
 | Mannequin | "Mushrooms detected! So many!" | "Giant mushrooms! Recalibrating my sense of small!" | "The world got simpler! I feel very detailed!" / "Triangles! Triangles everywhere!" | "Normal trees again! Aww!" |
 | Ranger | "Well now. Never seen that many in one spot." | "Those ain't regulation size, partner." | "Thirty years out here. Trees never looked like that." / "Reckon the whole forest got whittled." | "Back to normal. I ain't writing that up." |
-| Bolt | "Dude. Mushroom city." | "Bro! That one is, like, a building!" | "Everything went low-res. So sick." / "Is the world doing that, or is it me?" | "Whoa. High-res again." |
+| Bolt | "Dude. Mushroom city." | "Bro! That one is, like, a building!" | "Everything went low-res. So sick." / "Is the world doing that, or is it me?" | "Whoa. Full detail again." |
 
 45 lines. Plus three conversations for the trio, appended at the END of `CONVOS` (their sprite indices count
 turns in order, `chatter.js:86`), 12 turns:
@@ -276,7 +286,7 @@ Each phase ships by itself with a try-it link. Model per phase as CLAUDE.md "Wor
 | # | What | Model | Files | Tests (headless unless said) |
 | --- | --- | --- | --- | --- |
 | 1 | **The field, in the launch style**: `tripplan.js`, small mushrooms, objects-as-mushrooms on existing colliders, giants in the grove, spores, `where` kind, checkpoint, segment. Already "ride through a mushroom field, they get HUGE" | `opus`; `fable` reviews the picker and the look | new `src/world/tripplan.js`, `src/world/mushrooms.js`; `forest.js`, `groundcover.js`, `trees.js`, `checkpoints.js`, `segments.js`, `main.js`, `tools/where.mjs` | `tests/trip.test.mjs`: placement deterministic and the same asked backwards in a fresh copy; reads records only and no world file imports it (source grep, as `burn.test.mjs`); every feature list and the riding surface byte for byte with and without it; **forest and cover collider hash equal** with the field on and off; no carpet within 0.1 m of the tread; none in the tutorial or with a section; Original's shader hashes at z 700 unchanged |
-| 2 | **The live look, big four**: paper trees and impostors, paper ground with the band material, paper cover and props, sun / fill / haze / sky by the player's share; flat twins for everything else; the kit streamed in and dropped; programs pre-compiled | `opus` x 3 to 4 sessions (trees, ground, cover, light), one after another; `fable` designs the env.js split first and reviews each | `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`, `env.js`, `timeofday.js`, `world/paper.js`, `lowpoly.js`, `main.js`, `post.js` (none expected) | `tripAt` is a clamped smoothstep, 0 and 1 outside the bands; a point's look is the same from any camera place; per-object choice is deterministic per cell; collider hash equal in and out of the zone and against `?style=lowpoly`; Original's program set unchanged away from a trip; `tf-style` untouched after a ride through (a storage spy); in a browser (`shotset.cjs`): programs compiled while crossing the gate = 0 new after the warm-up, shots before, in the band, after, at 844 x 390 day and sunset |
+| 2 | **The live look, big four**: paper trees and impostors, paper ground with the band material, paper cover and props, the Low-poly light inside the paper materials, the sky dome by the player's share; flat twins for everything else; the kit streamed in and dropped; programs pre-compiled | `opus` x 3 to 4 sessions (trees, ground, cover, light), one after another; `fable` designs the env.js split first and reviews each | `forest.js`, `trees.js`, `terrain.js`, `groundcover.js`, `env.js`, `timeofday.js`, `world/paper.js`, `lowpoly.js`, `main.js`, `post.js` (none expected) | `tripAt` is a clamped smoothstep, 0 and 1 outside the bands; a point's look is the same from any camera place; per-object choice is deterministic per cell; collider hash equal in and out of the zone and against `?style=lowpoly`; Original's program set unchanged away from a trip; `tf-style` untouched after a ride through (a storage spy); in a browser (`shotset.cjs`): programs compiled while crossing the gate = 0 new after the warm-up, shots before, in the band, after, at 844 x 390 day and sunset |
 | 3 | **The talk**: `TRIP_LINES`, `CONVO_ZONE`, events, the recording | `sonnet` wiring and recording; `fable` reviews the lines before a credit is spent | `chatter.js`, `main.js`, `tools/voices.mjs`, `public/assets/voices/*`, `docs/voices.md` | `tests/chatter.test.mjs` and `trip-talk.test.mjs`: banned-word scan of every new line; zoned conversations never outside the zone; indices of all older lines unchanged; at most one `tripWhoa` and one `tripHuge` a field; spacing of `tripTalk`; solo says one line; no `voices.json` entry = silent |
 | 4 | **The rest in paper**: folded riders built off the frame, water, cabins and bridges, animals, traffic, dust; then the switch from Cartoon and Pixar and the Low-poly player's candy palette if the owner wants them | `opus`; `sonnet` for the small classes | `skin.js`, `friends.js`, `water.js`, `structures.js`, `critters.js`, `folk.js`, `dust.js` | per class: built once per z side, no frame blocked (a timing assert on the slice size); pile-ups, look-behind, ragdoll shots in the zone |
 | B | Only if phase 2 fails on the phone: the masked reload | `fable` design, `opus` build | `main.js`, `styles.js` (a session source), serialisers | state restore across the change, field by field |
@@ -293,14 +303,22 @@ Must not break: the look is `tripAt(z)` only, per object, never time, never `tf-
 Details: `docs/features/mushroom-trip.md`.
 ```
 
-**Room**: the worktree's CLAUDE.md is 61,428 bytes against the 61,440 cap (`tests/docs.test.mjs:63`), so
-about 1,400 bytes must move first (entry, table row, two Layout lines, the headless list). Move, with
-`node tools/docs_diff.mjs` after and every owner quote left in place: from "Learn to ride (tutorial)" (3,118
-bytes, the largest entry) the mechanism clauses after each quote (`TUT`, `TUTORIAL_RIDE`, "step 1, hands held
-(`Rider.hold`)", the `#launchLearn` / `#launchA2hs` sentence) to `docs/features/tutorial.md`, about 700 bytes;
-from "Voices" (2,268) the `voiceslice.js` "Must not break" sentence and the conversations sentence to
-`docs/features/voices.md`, about 500; from "Slow areas" (1,946) nothing but its last line's numbers (80 to
-146 m) is mechanism, so leave it; from "Body varial" (1,768) the constants, about 300.
+**Room**: the worktree's CLAUDE.md is 61,428 bytes against the 61,440 cap (`tests/docs.test.mjs:63`), and it
+has already been trimmed hard (most entries are quote, modules, one rule line). About 1,450 bytes must move
+first (entry, table row, two Layout lines, the headless list). What is left that is not an owner quote, in
+the worktree's file, to move with `node tools/docs_diff.mjs` after and every quote left in place:
+
+- "Learn to ride (tutorial)" (3,118 bytes, the largest entry): its trailing mechanism notes (": step 1, hands
+  held (`Rider.hold`)", ": its own field (`setTutorialField`)", ": `TUT`, `TUTORIAL_RIDE`", ": Day; the finish
+  card rides in the mode picked (saved)", ": `PLAY`", "Seven voiced steps, Skyline, no health.", and the
+  `#launchLearn` / `#launchA2hs` names) to `docs/features/tutorial.md`: about 330 bytes.
+- "Voices" (2,268): the catch phrase's mechanism ("once a session, at a random time (`CATCH`, `catchHeard`,
+  sessionStorage `tf-catch`)") and the `voiceslice.js` line's tail to `docs/features/voices.md`: about 150.
+- That is under 500 bytes: **not enough by trimming notes.** The entry's four quotes cannot be shortened
+  (quotes stay), so the rest has to come from the owner agreeing to raise the cap or to move the two removed styles' entries ("Watercolour (art style,
+  removed)" and the Storybook sentence, quotes included, about 900 bytes) to `art-styles-plan.md`, where their
+  quotes already are verbatim (`art-styles-plan.md:22` to `:30`). That is a rule change ("Owner decisions and
+  their quotes always stay here"), so it is question 8.
 
 ### `docs/features/mushroom-trip.md` outline
 
@@ -331,6 +349,9 @@ in which styles. 9. Not verified. 10. Rules that must not break.
    sister") fine, since it uses the family fact you gave? About 6,000 ElevenLabs credits to record the set.
 7. If the phone cannot hold its frame rate in the 120 m where both looks are in view: a shorter band (a
    harder edge), or the hidden reload (a pause of some seconds, and sound may need a tap on an iPhone)?
+
+8. CLAUDE.md is 12 bytes under its cap. May the two REMOVED styles' entries (Watercolour, Storybook), quotes
+   and all, live only in `art-styles-plan.md` to make room for this feature's entry, or should the cap rise?
 
 ## Not verified
 
