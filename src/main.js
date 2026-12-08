@@ -2190,6 +2190,11 @@ async function boot() {
       d.castShadow = true;
       g.add(d);
     }
+    // the field's coloured ground (terrain.js tripTerrainVariant): its program warmed with the rest, not on the frame its first tile shows
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), terrain.tripMaterial);
+    ground.receiveShadow = true;
+    ground.dispose = () => ground.geometry.dispose();
+    g.add(ground);
     return g;
   }
   function tripKit(z, sync) {

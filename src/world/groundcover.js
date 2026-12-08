@@ -12,7 +12,7 @@ import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
 import { inBrush } from './brushplan.js';
 import { burnAt, burnZone, hopeFlowers } from './burnplan.js';
-import { tripZone, fieldAt, tripMushrooms, TRIP_GROW } from './tripplan.js';
+import { tripZone, fieldAt, tripMushrooms, tripFlowers, TRIP_GROW } from './tripplan.js';
 import { mushroomGeometries, mushroomMaterial, Spores } from './mushrooms.js';
 import { rockDistance, trailBoulders, trailSplits, trailFords, boulderTall, boulderTop } from './slowplan.js';
 import { trailBermJumps, jumpPoint, BOULDER_AT, BOULDER_L, BOULDER_W, BOULDER_UP, BOULDER_SINK } from './bermjumps.js';
@@ -588,7 +588,7 @@ const ROOT_REACH = [0.85, 60];
 // 72 triangles, 36 in paper: at most 3 x MUSH_LAYER_CAP x 72, about 190k triangles; about 43k measured at the thickest), and the share of the grass, flowers and
 // ferns the mushrooms take the place of where the field is whole.
 const MUSH_REACH = [0.55, 48];
-const MUSH_LAYER_CAP = 2200;
+const MUSH_LAYER_CAP = 3000; // (2200 until the owner's "More mushrooms throughout": tripplan.js MUSH_CELL 250 to 330; measured in mushroom-trip.md)
 const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, nothing else grows)
 const SPORE_CELLS = 2; // the spores rise from the mushrooms in the cells this many either side of the camera's (60 x 60 m)
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
@@ -974,14 +974,23 @@ export class GroundCover {
     // The mushroom trip's field (tripplan.js tripMushrooms): its own stream of numbers, no draw from rng, vrng or mrng,
     // nothing in `solids` or `tops` (no collider: decor of 8 to 40 cm), so every rock, log, stump and plant stays put.
     // Each one's size is fixed by where it stands. Kept out of water, yards, signs, landmarks, skills, brush and boulders.
+    // With them, bright flower cards over the whole floor (tripFlowers: the bold daisy card in a rainbow tint, as the hope flowers).
+    const card = M ? (M.kinds.daisy.length ? M.kinds.daisy[0] : 0) : -1;
     if (trip) {
       for (const m of tripMushrooms(x0, z0, CELL, { density: d, grow: this.tripGrow })) {
         if (!clear(m.x, m.z, 0)) continue;
         v.y -= 0.03 * m.h;
         q.setFromEuler(e.set((m.tint - 1) * 0.5, m.yaw, (m.tint - 1) * 0.4)); // (a little lean, from the tint's number: no new draw)
         s.setScalar(m.h);
-        put(`mush${m.kind}`, col.setScalar(m.tint));
+        put(`mush${m.kind}`, col.setRGB(m.hue[0], m.hue[1], m.hue[2]).multiplyScalar(m.tint)); // (its cap that hue: mushrooms.js)
         mush.push(v.x, v.y + m.h, v.z); // (where its cap's top is: the spores rise from there)
+      }
+      for (const f of tripFlowers(x0, z0, CELL, { density: d })) {
+        if (!clear(f.x, f.z, 0)) continue;
+        v.y -= 0.02;
+        yawQ(f.yaw);
+        s.set(f.w, f.w * (M && M.kinds.daisy.length ? 0.5 : 1), f.w); // (the atlas daisy is 1 x 0.5)
+        put('flowers', col.setRGB(f.rgb[0], f.rgb[1], f.rgb[2]), card, true);
       }
     }
 

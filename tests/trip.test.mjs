@@ -16,6 +16,7 @@ import { trailBurns, burnAt } from '../src/world/burnplan.js';
 import { trailVistas, trailRollVistas } from '../src/world/vistaplan.js';
 import {
   trailTrips, tripZone, tripAt, tripRamp, fieldAt, fieldAlong, tripState, tripMushrooms, mushroomScale, setTripDebug,
+  fieldGround, tripFlowers, TRIP_HUES, GROUND_LEAD,
   FIELD, FRONT, GROVE, TRIP_LEN, TRIP_SPAN, TRIP_GROW, MUSH_H, MUSH_CAP, MUSH_CLEAR, FIELD_EDGE, TRACE, ENTRY,
   giantAt, giantFits, giantShape, treeLook, CAP_FLOOR, GIANT_TRACE,
 } from '../src/world/tripplan.js';
@@ -250,7 +251,7 @@ test('nothing in the world reads it, and it reads records only: no feature, coll
     }
   };
   walk(src);
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'fauna.js', 'forest.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js']); // (forest.js: a tree's look, after every rule: treeLook; fauna.js: the animals' mood on the trip, never a spawn of faunaBetween's: tests/tripfauna.test.mjs)
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'fauna.js', 'forest.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js', 'terrain.js']); // (terrain.js: the field's ground colour, a picture only: fieldGround; forest.js: a tree's look, after every rule: treeLook; fauna.js: the animals' mood on the trip, never a spawn of faunaBetween's: tests/tripfauna.test.mjs)
   const code = readFileSync(new URL('world/tripplan.js', src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const word of ['groundHeight', 'surfaceHeight', 'treeDensity', 'trailObstacles', 'landmark', 'trailSkills', 'Sign', "from 'three'", 'document', 'localStorage']) assert.ok(!code.includes(word), `tripplan.js reads ${word}`);
   // groundcover.js: the field's block draws from its own numbers and adds nothing a body can hit
@@ -357,4 +358,37 @@ test('the features that stood where a field is now are laid out as before and le
     for (const d of all) if (!kept.has(key(d))) assert.ok(L.inMushroomField(...span(d)), `${what} at ${span(d)[0].toFixed(0)}: left out, but not in a field`);
     assert.ok(all.length > kept.size || what === 'split', `${what}: none left out in ${FAR} m?`);
   }
+});
+
+// The owner (2026-12-08): "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey
+// ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy."
+test('colourful: the field\'s ground coloured over it and its lead-in, flowers over its floor off the tread, rainbow caps', () => {
+  const nt = {};
+  for (const t of all.slice(0, 3)) {
+    const mid = (t.fa + t.f0) / 2;
+    const x = L.trailX(mid);
+    assert.equal(fieldGround(x + 30, mid), 1 - burnAt(x + 30, mid), `${name(t)}: the field's floor whole`);
+    const xa = L.trailX(t.a0) + 10;
+    assert.ok(Math.abs(fieldGround(xa, t.a0) - 0.5 * (1 - burnAt(xa, t.a0))) < 1e-9, `${name(t)}: half coloured where its first mushrooms stand (none on a burn's char)`);
+    assert.ok(fieldGround(L.trailX(t.a0 - GROUND_LEAD - 5) + 10, t.a0 - GROUND_LEAD - 5) === 0, `${name(t)}: none before its lead-in`);
+    assert.ok(fieldGround(L.trailX(t.e0 + GROUND_LEAD + 5) + 10, t.e0 + GROUND_LEAD + 5) === 0, `${name(t)}: none after its lead-out`);
+    assert.ok(fieldGround(x + 160, mid) === 0, `${name(t)}: not out past its sides`);
+    assert.ok(fieldGround(L.trailX((t.b1 + t.x0) / 2) + 10, (t.b1 + t.x0) / 2) <= TRACE + 1e-9, `${name(t)}: the zone a trace (the shader takes it as none)`);
+    // flowers: thick mid-field, every card off the tread, in a rainbow hue
+    let n = 0;
+    for (let cz = Math.floor((mid - 24) / 12); cz <= Math.floor((mid + 24) / 12); cz++) {
+      for (let cx = Math.floor((x - 24) / 12); cx <= Math.floor((x + 24) / 12); cx++) {
+        for (const f of tripFlowers(cx * 12, cz * 12, 12)) {
+          n++;
+          const room = L.dirtDistance(f.x, f.z, L.nearestTrail(f.x, f.z, nt)) - L.TRAIL_HALF_WIDTH + 0.02;
+          assert.ok(f.w / 2 <= room + 1e-9, `a card over the tread at ${f.z.toFixed(1)}`);
+          assert.ok(TRIP_HUES.includes(f.rgb));
+        }
+        for (const m of tripMushrooms(cx * 12, cz * 12, 12)) assert.ok(TRIP_HUES.includes(m.hue));
+      }
+    }
+    assert.ok(n > 25 * 25, `${name(t)}: ${n} flowers in 25 cells mid-field`);
+  }
+  assert.deepEqual(tripFlowers(0, 600, 12), [], 'none where there is no field');
+  assert.equal(fieldGround(0, 600), 0);
 });

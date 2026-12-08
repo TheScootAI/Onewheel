@@ -94,4 +94,28 @@ if (process.argv.includes('--dump')) {
     const h = hashOf(p);
     assert.equal(h, ORIGINAL, `Original's shader text changed (${Object.keys(p).length} pieces). On purpose? Run node tests/original-shader.test.mjs --dump and record the new hash. If not, a style line leaked into Original.`);
   });
+
+  // The mushroom field's coloured ground (terrain.js tripTerrainVariant; the owner: "none of the grey ground"): a program
+  // of its own on the tiles by a field only, built on Original's text; Original's own (above) has none of it.
+  test("the mushroom field's ground is its own program, Original's text untouched", async () => {
+    const THREE = await import('three');
+    const { pickQuality } = await import('../src/quality.js');
+    const quality = pickQuality(new URLSearchParams('q=high'), { touch: false });
+    const { makeTerrainMaterial, tripTerrainVariant, GROUND_LAYERS } = await import('../src/world/terrain.js');
+    const textures = Object.fromEntries(GROUND_LAYERS.map((l) => [l.name, { col: new THREE.Texture(), nrm: new THREE.Texture() }]));
+    const base = makeTerrainMaterial(textures, { capabilities: { getMaxAnisotropy: () => 8 } }, quality);
+    const run = (m) => {
+      const lib = THREE.ShaderLib.standard;
+      const shader = { vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader, uniforms: THREE.UniformsUtils.clone(lib.uniforms), defines: {} };
+      m.onBeforeCompile(shader, null);
+      return shader;
+    };
+    const a = run(base);
+    const b = run(tripTerrainVariant(base));
+    assert.ok(!a.fragmentShader.includes('vTrip') && !a.vertexShader.includes('aTrip'), "Original's ground has no trip in it");
+    assert.ok(b.vertexShader.includes('attribute float aTrip') && b.fragmentShader.includes('owTrip'), 'the variant colours the field');
+    assert.equal(b.fragmentShader.split('diffuseColor.rgb *= col;').length, 2, 'patched once, at the one place the ground colour is applied');
+    assert.notEqual(tripTerrainVariant(base).customProgramCacheKey(), base.customProgramCacheKey());
+    assert.deepEqual(tripTerrainVariant(base).defines, base.defines);
+  });
 }

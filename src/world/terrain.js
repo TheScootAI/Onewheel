@@ -10,6 +10,7 @@ import { burnAt } from './burnplan.js';
 import { vistaOpen, rollFar } from './vistaplan.js';
 import { PAPER_STYLE } from '../timeofday.js';
 import { hex } from './paper.js';
+import { tripZone, fieldGround, GROUND_LEAD } from './tripplan.js';
 
 const N_FULL = 32; // segments per tile side
 const ROOT = 512; // (a 512 m tile, 16 m vertices, is only ever drawn beyond SPLIT[512]: in a long view, past 640 m)
@@ -23,7 +24,8 @@ const FAR_VIEW = 1500; // ... and in a long view (vistaplan.js rollFar), out to 
 
 const _sample = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 
-function buildTileGeometry(x0, z0, size) {
+/** `trip`: the tile lies by a mushroom field (tripplan.js tripZone): it also carries aTrip, how coloured the ground is (fieldGround). */
+function buildTileGeometry(x0, z0, size, trip = false) {
   // (the low-poly style: tiles of 64 m and more, beyond 70 m, have half the grid: a quarter of the triangles, bigger folds)
   const N = PAPER_STYLE && size >= 64 ? N_FULL / 2 : N_FULL;
   const cell = size / N;
@@ -52,6 +54,7 @@ function buildTileGeometry(x0, z0, size) {
   const nor = new Float32Array(V * V * 3);
   const land = new Float32Array(V * V * 4);
   const berm = new Float32Array(V * V * 4); // berm q, berm h, how burnt (burnplan.js), how much a vista's open valley (vistaplan.js)
+  const tripG = trip ? new Float32Array(V * V) : null;
   const skirt = size * 0.03 + 0.4;
   let minY = Infinity;
   let maxY = -Infinity;
@@ -85,6 +88,7 @@ function buildTileGeometry(x0, z0, size) {
       berm[k * 4 + 1] = bermH[gj * G + gi];
       berm[k * 4 + 2] = burnAt(wx, wz);
       berm[k * 4 + 3] = 1 - vistaOpen(wx, wz);
+      if (tripG) tripG[k] = fieldGround(wx, wz);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -92,6 +96,7 @@ function buildTileGeometry(x0, z0, size) {
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   geo.setAttribute('aLand', new THREE.BufferAttribute(land, 4));
   geo.setAttribute('aBerm', new THREE.BufferAttribute(berm, 4));
+  if (tripG) geo.setAttribute('aTrip', new THREE.BufferAttribute(tripG, 1));
   // the CPU copies are only needed for the upload
   for (const a of Object.values(geo.attributes)) a.onUpload(freeArray);
   geo.setIndex(sharedIndex(N));
@@ -421,6 +426,47 @@ export function terrainVariant(base, key) {
   return m;
 }
 
+/**
+ * The mushroom trip's ground (docs/features/mushroom-trip.md; the owner: "The mushroom trip needs to be very colorful.
+ * More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful
+ * and trippy."): the same ground (classic or paper) with the field's floor painted in big soft patches of magenta,
+ * violet, teal and orange (a fixed function of where: nothing moves), the photo's light and dark kept in it, the tread
+ * left as it is so it still reads. A separate program, drawn only on the tiles by a field (Terrain._build): Original's
+ * own shader text is not touched (tests/original-shader.test.mjs). aTrip is tripplan.js fieldGround; its TRACE share
+ * (the zone's scatter) is taken as none.
+ */
+export const TRIP_PALETTE = [[0.62, 0.03, 0.38], [0.3, 0.06, 0.62], [0.02, 0.3, 0.3], [0.75, 0.22, 0.02]]; // linear
+const TRIP_GLSL = /* glsl */ `
+    float owTrip = smoothstep(0.2, 0.7, vTrip) * (1.0 - tread);
+    if (owTrip > 0.0) {
+      vec2 owQ = vWPos.xz;
+      float owP = sin(owQ.x * 0.061 + 1.7 * sin(owQ.y * 0.043)) + sin(owQ.y * 0.057 + 1.9 * sin(owQ.x * 0.039 + 1.3)) + 0.6 * sin((owQ.x + owQ.y) * 0.13 + 2.0 * sin(owQ.x * 0.021));
+      owP += 0.3 * sin(owQ.x * 0.37 + 2.1 * sin(owQ.y * 0.23)) * sin(owQ.y * 0.33 + 1.7 * sin(owQ.x * 0.29)); // (ragged edges between the patches)
+      float owU = fract(owP * 0.25 + 0.5) * 4.0;
+      int owI = int(owU);
+      vec3 owPal[4] = vec3[4](${TRIP_PALETTE.map((c) => `vec3(${c.map((n) => n.toFixed(3)).join(', ')})`).join(', ')});
+      vec3 owC = mix(owPal[owI], owPal[(owI + 1) - 4 * ((owI + 1) / 4)], smoothstep(0.3, 0.7, fract(owU)));
+      float owLum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(col, owC * clamp(0.25 + 3.4 * owLum, 0.4, 1.35), owTrip); // (the photo's light and dark kept in it)
+    }
+    diffuseColor.rgb *= col;`;
+
+/** `base` (makeTerrainMaterial's, classic or paper) with the trip's colour patched in before the ground's colour is applied. */
+export function tripTerrainVariant(base) {
+  const m = base.clone();
+  m.onBeforeCompile = (shader, renderer) => {
+    base.onBeforeCompile(shader, renderer);
+    if (!shader.fragmentShader.includes('diffuseColor.rgb *= col;')) throw new Error('terrain.js tripTerrainVariant: the ground shader changed');
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aTrip;\nvarying float vTrip;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTrip = aTrip;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTrip;').replace('    diffuseColor.rgb *= col;', TRIP_GLSL);
+  };
+  m.defines = { ...base.defines };
+  m.customProgramCacheKey = () => base.customProgramCacheKey() + '-trip';
+  return m;
+}
+
 class Tile {
   constructor(x, z, size) {
     this.x = x;
@@ -434,6 +480,7 @@ class Tile {
 export class Terrain {
   constructor(scene, material) {
     this.material = material;
+    this.tripMaterial = tripTerrainVariant(material); // (the tiles by a mushroom field: compiled when the first one is drawn, or warmed: main.js tripKit)
     this.view = VIEW; // m out to which the ground is drawn: VIEW, or more in a long view (update)
     this.group = new THREE.Group();
     this.group.name = 'terrain';
@@ -475,8 +522,9 @@ export class Terrain {
   }
 
   _build(t) {
-    const geo = buildTileGeometry(t.x, t.z, t.size);
-    const mesh = new THREE.Mesh(geo, this.material);
+    const trip = !!tripZone(t.z + t.size / 2, t.size / 2 + GROUND_LEAD); // (a mushroom field's coloured ground: tripTerrainVariant)
+    const geo = buildTileGeometry(t.x, t.z, t.size, trip);
+    const mesh = new THREE.Mesh(geo, trip ? this.tripMaterial : this.material);
     mesh.position.set(t.x, 0, t.z);
     mesh.receiveShadow = true;
     // The ground shader is the costliest in the scene and most of the ground is hidden

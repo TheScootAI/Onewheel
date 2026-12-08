@@ -1,8 +1,8 @@
 // The mushroom trip's mushrooms and spores, as drawn (world/tripplan.js says where; groundcover.js places them per
 // cell; docs/features/mushroom-trip.md). Built in code, nothing downloaded (the places rule).
 //
-// Three kinds, one mushroom each (a clump is several instances: tripMushrooms): 0 a red cap with pale spots, 1 a
-// fat tan bolete, 2 a slender violet cap that glows a little. Each is 1 m tall at the origin (bottom centre; the
+// Three kinds, one mushroom each (a clump is several instances: tripMushrooms): 0 a domed cap with pale spots, 1 a
+// fat bolete, 2 a slender cone that glows more; every small one's cap a rainbow hue by where it stands (PALE_CAP below). Each is 1 m tall at the origin (bottom centre; the
 // instance scale is its height in metres) and its cap's radius is tripplan.js MUSH_CAP of that, which the tread
 // clearance is worked out from. The paper look (Low-poly) has fewer sides and flat facets; the others the same
 // shapes, smooth. 72 triangles each (36 in paper): the field's carpet is thousands of them.
@@ -17,7 +17,7 @@ import { MUSH_CAP, MUSH_KINDS, fieldAlong, giantShape } from './tripplan.js';
 import { hash2i, makeRng } from '../util.js';
 import { shared } from './env.js';
 
-// [cap colour, under-cap (gills), stalk, glow 0..1, spots] per kind and look
+// [cap colour, under-cap (gills), stalk, glow 0..1, spots] per kind and look: the giants' colours (giantGeometry)
 const LOOKS = {
   default: [
     ['#c8281c', '#efe0c4', '#f1e6d2', 0, true],
@@ -36,13 +36,21 @@ const LOOKS = {
   ],
 };
 
+// The field's small ones (the owner: "The mushroom trip needs to be very colorful ... Colorful and trippy."): a pale cap
+// that the instance's colour (tripplan.js TRIP_HUES, by where it stands) turns a rainbow hue, times CAP_HUE; the stalk
+// takes only the instance's brightness. Every cap glows a little (CAP_GLOW), kind 2's more.
+const PALE_CAP = '#e6dcd6';
+const CAP_HUE = 0.72;
+const CAP_GLOW = 0.32;
+
 /**
- * One kind's mushroom: { geometry (position, normal, color, aMush: glow and spot per vertex), tris }. `look`:
+ * One kind's mushroom: { geometry (position, normal, color, aMush: glow, spot and cap per vertex), tris }. `look`:
  * 'default' (Original), 'vivid' (Cartoon, Pixar), 'paper' (Low-poly: few sides, the material draws it flat).
  */
 export function mushroomGeometry(kind, look = 'default') {
   const paper = look === 'paper';
-  const [capHex, gillHex, stalkHex, glow, spots] = (LOOKS[look] || LOOKS.default)[kind];
+  const [, gillHex, stalkHex, glow, spots] = (LOOKS[look] || LOOKS.default)[kind];
+  const capHex = PALE_CAP;
   const R = MUSH_CAP[kind]; // the cap's radius at 1 m tall
   const sides = paper ? 5 : 8;
   const stalkSides = paper ? 4 : 6;
@@ -59,17 +67,19 @@ export function mushroomGeometry(kind, look = 'default') {
   const gill = rgb(gillHex);
   paint(cap, (x, y, z, nx, ny) => (ny < -0.15 || y < 0.615 ? gill : mulRgb(mixRgb(capCol, mulRgb(capCol, 1.25), Math.max(0, ny)), 0.85 + 0.2 * ny)));
   const g = join([stalk, cap]);
-  // aMush: x the glow (kind 2's cap and gills), y where the spots may be (the top of a spotted cap)
+  // aMush: x the glow (every cap a little, kind 2's cap and gills more), y where the spots may be (the top of a spotted
+  // cap), z the cap (the instance's hue; the stalk takes only its brightness)
   const p = g.attributes.position;
   const n = g.attributes.normal;
-  const m = new Float32Array(p.count * 2);
+  const m = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i);
     const onCap = y >= 0.6;
-    m[i * 2] = glow && onCap ? (n.getY(i) < 0 ? 1 : 0.55) : 0;
-    m[i * 2 + 1] = spots && onCap && n.getY(i) > 0.1 ? 1 : 0;
+    m[i * 3] = onCap ? (glow ? (n.getY(i) < 0 ? 1 : 0.55) : CAP_GLOW) : 0;
+    m[i * 3 + 1] = spots && onCap && n.getY(i) > 0.1 ? 1 : 0;
+    m[i * 3 + 2] = onCap ? 1 : 0;
   }
-  g.setAttribute('aMush', new THREE.BufferAttribute(m, 2));
+  g.setAttribute('aMush', new THREE.BufferAttribute(m, 3));
   return { geometry: g, tris: g.index.count / 3 };
 }
 
@@ -148,8 +158,16 @@ export function mushroomMaterial(range, shrinkPars, { flat = false } = {}) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRange = range;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${shrinkPars}\nattribute vec2 aMush;\nvarying vec2 vOwMush;\nvarying vec3 vOwCap;`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);\n  vOwMush = aMush;\n  vOwCap = position;');
+      .replace('#include <common>', `#include <common>\n${shrinkPars}\nattribute vec3 aMush;\nvarying vec2 vOwMush;\nvarying vec3 vOwCap;`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed *= owShrink(instanceMatrix[3].xyz);\n  vOwMush = aMush.xy;\n  vOwCap = position;')
+      // the cap takes the instance's hue (times CAP_HUE), the stalk only its brightness (a hue's mean is about 0.75)
+      .replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+#ifdef USE_INSTANCING_COLOR
+  { float owB = dot(instanceColor.rgb, vec3(0.3333)); vColor.rgb = color.rgb * mix(vec3(min(owB * 1.33, 1.15)), instanceColor.rgb * ${CAP_HUE.toFixed(2)}, aMush.z); }
+#endif`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vOwMush;\nvarying vec3 vOwCap;')
       .replace(

@@ -2,7 +2,8 @@
 
 `docs/handoff/mushroom-trip-design.md` is the approved design. Built: the field as a place of its own (all
 mushrooms, the spores rising off their caps), the giant mushrooms on the trees' own colliders and the trip's tree
-kit (paper trees and giants, built ahead and warmed: `forest.js` `buildAlt`, `main.js` `tripKit`). **Not built**:
+kit (paper trees and giants, built ahead and warmed: `forest.js` `buildAlt`, `main.js` `tripKit`), and the colour
+(section 4a: painted ground, flowers, rainbow caps). **Not built**:
 the live Low-poly look on the ground, sky, fog and light (section 5) and the talk (section 6).
 
 ## 1. The owner's words (2026-12-08, verbatim)
@@ -96,7 +97,7 @@ ride to 800 s); those that pin "where they were" read the pickers' lists (grandh
 per-vertex `aMush.x`). Cap radius per metre of height: `MUSH_CAP` [0.42, 0.5, 0.32]. Spots are a jittered lattice
 in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 (paper: 36) a mushroom.
 
-- **Placement** (`tripMushrooms`, pure): up to `MUSH_CELL` 250 tries a 12 m cell (about 1.7 a square metre) times
+- **Placement** (`tripMushrooms`, pure): up to `MUSH_CELL` 330 tries a 12 m cell (about 2.3 a square metre; 250 before section 4a) times
   the field's share times the preset's cover density, two in three within a metre of the one before (clumps), 30%
   of the rest moved into the 2.2 m band beside the tread. Each kept with the chance `fieldAt(x, z)` and dropped if
   its cap at its own size would come within `MUSH_CLEAR` 0.1 m of the tread. None on a burn's char (`fieldAt`
@@ -113,12 +114,13 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   (the owner's quote 5).
 - **Drawn**: one instanced layer per kind (`mush0..2`), ranked like the plants (they never appear in a wave),
   shrinking at the edge of their range `MUSH_REACH` (0.55 of the cover range, at most 48 m), cap `MUSH_LAYER_CAP`
-  2200 each (times the cover density). No shadows. One material, `ow-mushroom` (Lambert, vertex colours).
+  3000 each (2200 before section 4a; times the cover density). No shadows. One material, `ow-mushroom` (Lambert,
+  vertex colours; the cap takes the instance's hue, section 4a).
 - **The zone** (past the grove to the exit band): a `TRACE` scatter, so the 3.2 km keep a mark; over the great lake's
   shore and the Sidewinder's granite too (kept out of the water by `clear`). The exit band and the field after it
   mirror the entry: more and bigger to e, smaller and fewer to e0.
-- **Per style**: Original the natural reds and tans, smooth; Cartoon and Pixar the same shapes, brighter ('vivid');
-  Low-poly 5-sided caps, 4-sided stalks, flat-shaded ('paper'). All are new programs: Original's shader text is
+- **Per style**: the same rainbow caps everywhere (section 4a); Original, Cartoon and Pixar smooth; Low-poly 5-sided
+  caps, 4-sided stalks, flat-shaded ('paper'). The giants keep the per-look reds, tans and violets (`LOOKS`). All are new programs: Original's shader text is
   not touched (`tests/original-shader.test.mjs`).
 - **Spores** (the owner: "I like the floating things coming from the mushrooms."): `Spores`, one `Points` draw of
   720 motes that rise from the caps themselves. `groundcover.js` keeps each cell's cap tops (`cell.mush`) and hands
@@ -126,6 +128,33 @@ in the cap's own space in the fragment shader (fixed to the cap). Triangles: 72 
   per frame); each mote leaves its cap, climbs `RISE` 2.8 m turning a little, fades in off the cap and out at the
   top, and starts again. Thick where the mushrooms are; strength `fieldAlong` at the camera (by place, never eased in
   time); hidden outside a field; faded by 26 m from the camera.
+
+## 4a. Colourful (built)
+
+The owner (2026-12-08, verbatim): "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground should be covered with flowers and mushrooms.  Colorful and trippy."
+
+- **The ground** (`terrain.js` `tripTerrainVariant`, `tripplan.js` `fieldGround`): the field's floor painted in big
+  soft patches of magenta, violet, teal and orange (`TRIP_PALETTE`, linear; a fixed function of world x, z: sines
+  plus a finer ragged term, nothing moves), the photo's light and dark kept in it (`0.25 + 3.4 x` its luminance, 0.4
+  to 1.35), the tread (and a berm's wall) left as it is, so it still reads. `fieldGround` is the field's share
+  (`along`) widened: up from `GROUND_LEAD` 60 m of trail before a0 to whole 60 m past it (half at a0, where the
+  first mushrooms stand), the mirror at e0; whole across to `GROUND_WIDE` 70 m, gone by `GROUND_EDGE` 115 m (the
+  field's wobble); none on a burn's char. The shader takes `smoothstep(0.2, 0.7, aTrip)`, so the zone's `TRACE`
+  0.12 gives no colour: the 3.2 km between keep their own ground.
+  How: a second program on the tiles by a field only (`Terrain._build`: `tripZone(tile's middle, half its size +
+  GROUND_LEAD)`; those tiles carry a float attribute `aTrip`). It is `makeTerrainMaterial`'s own patch (classic or
+  paper) run first and then one block put in before `diffuseColor.rgb *= col;` (`'-trip'` on the cache key; it
+  throws if that line is gone). **Original's ground program is not touched** (`tests/original-shader.test.mjs`
+  still pins it, and checks the variant). The program is warmed with the trip's kit (`main.js` `tripDepthScene`).
+- **Flowers** (`tripplan.js` `tripFlowers`, pure, a stream of the cell's own): up to `FLOWER_CELL` 90 a 12 m cell
+  times the field's share and the cover density, each kept with the chance `fieldAt`, `FLOWER_W` 0.7 to 1.25 m wide,
+  the card never over the tread (the meadow cards' rule). Drawn as the hope flowers are (`groundcover.js`: the bold
+  daisy card of the Valley atlas, half as tall, in the `flowers` layer, `hope` so `MUSH_REPLACE` and the thinning
+  leave them), tinted one of `TRIP_HUES` (eight: magenta, violet, blue, teal, lime, yellow, orange, red).
+- **Rainbow caps**: each mushroom's hue is one of `TRIP_HUES` by a hash of where it stands (no draw from its stream);
+  the small ones' caps are pale (`PALE_CAP`) and take the instance colour times `CAP_HUE` 0.72; the stalk only its
+  brightness. Every cap glows a little (`CAP_GLOW` 0.32 of the emissive; kind 2's as before).
+- **More**: `MUSH_CELL` 250 to 330, `MUSH_LAYER_CAP` 2200 to 3000 (measured below).
 
 ## 5. The look (not built)
 
@@ -147,6 +176,26 @@ exit band lets the world go, or when the player stops. No collider, no sound. De
 `wildlife.md` "On the mushroom trip"; `tests/tripfauna.test.mjs`.
 
 ## 7. Cost
+
+Colourful (section 4a; the same headless SwiftShader, High, 844 x 390, through `t.view` (a synced present, then one
+frame): these counts include the shadow and post passes, so they are not the table below's; HEAD = the commit before):
+
+| Where | Mushrooms in view (busiest layer / cap) | Flowers (of 5000) | Triangles (HEAD) | Draw calls (HEAD) |
+| --- | --- | --- | --- | --- |
+| entry, z 2420 | 1959 (666 / 3000) | 1880 | 1.25 M | 518 |
+| mid-field, z 2600 | 5799 (2003 / 3000, 67%) | 3200 | 1.38 M (1.25 M) | 496 (495) |
+| before the gate, z 2810 | 6313 (2120 / 3000, 71%) | 3447 (69%) | 1.37 M | 514 |
+| the grove, z 3000 | 5703 (1927 / 3000) | 3222 | 1.89 M (1.76 M) | 581 (579) |
+| exit, z 5150 | 1376 | 739 | 1.70 M | 621 |
+| off the field, z 1000 | 0 | 888 | 1.31 M (1.31 M) | 542 (542) |
+
+About 10% more triangles in the field and one more draw (the flowers' layer, empty there before); the ground's
+program costs no draw (the same tiles). Off the field nothing changed (z 1000: the same counts; `tools/imgdiff.mjs`
+against HEAD 0.10 mean, noise). Placement (node, mid-field, with a ground height per instance): 1.32 ms a cover cell
+for 312 mushrooms and 85 flowers. The ground's colour costs a tile build one `fieldGround` a vertex (tiles by a
+field only). Low-poly in the field: 0.68 M triangles; Pixar 1.31 M.
+
+Before (the first all-mushroom field):
 
 The all-mushroom field (2026-12-08, the first field at its own place; headless SwiftShader, High, 844 x 390, one
 frame after a synced present; a CPU rasteriser: triangles and draw calls are real, timings are not, and these are
@@ -184,6 +233,12 @@ the burns warm (section 3). Frame time on a phone: not measured.
 
 ## 8. What was looked at
 
+2026-12-08, colourful (section 4a; scratch screenshots, not kept): the entry (z 2420: the ground already painted
+teal, orange and violet under the last grass, the first caps and flowers), mid-field (z 2600: violet and teal floor,
+flower clumps in every colour, rainbow caps; the tread a plain dirt ribbon, the brightest warm thing), the grove
+(z 3000: the giants over a teal and violet floor), the exit (z 5150, by the great lake: magenta and violet), sunset
+at z 2600 (no blow-out from the caps' glow), Low-poly, Pixar and Cartoon at z 2600 (each painted, the tread clear).
+
 2026-12-08, the field as its own place (`/tmp` screenshots, not kept): the entry (z 2420: grass still, the first
 small caps), mid-field (z 2600: red, tan and violet caps out to the cover range on both sides, no grass, the tread
 clear), before the gate and the grove (z 3000: giant violet cones and red caps over a carpet of small ones, the
@@ -210,6 +265,10 @@ Headless screenshots (software GL, 844 x 390, High; `tools/shotset.cjs`, not kep
 
 ## 9. Not verified
 
+Section 4a: frame rate in the field on a phone (the cards add overdraw: alpha-tested fill rate not measurable here);
+the first-sight compile of the field's ground program on a phone (warmed with the trip's kit; a hitch if the kit is
+not ready when the first field tile shows); whether the patches read as trippy rather than garish in motion.
+
 Frame rate on a phone (no GPU here: ask for the pause menu's FPS readout in the field); whether the ramp reads as
 "growing" in motion; the spores' look on a real screen; iOS shader compile of the new program on first sight (it
 compiles when the first field comes into view: a possible hitch).
@@ -224,7 +283,10 @@ compiles when the first field comes into view: a possible hitch).
 - The field is land.js's place: every picker lays out what it did before (`pickPlaceAt` and the `pick*` lists) and
   only leaves out what would stand in a field (`inMushroomField`); a new picker reads the `pick*` lists, never the
   world's (`tests/trip.test.mjs` "laid out as before and left out of the world").
-- Original's materials are not edited; the mushrooms' material is its own program.
+- Original's materials are not edited; the mushrooms' material is its own program; the field's ground is a variant
+  program on its own tiles (`tripTerrainVariant`), never a line in Original's ground text. terrain.js reads
+  `fieldGround` and `tripZone` for its colour only (`tests/trip.test.mjs` lists it).
+- The tread is never coloured: the ground's tint is off the tread (`1 - tread`), the flower cards never reach over it.
 
 ## CLAUDE.md lines as they were before this feature (2026-12-08, verbatim, for `tools/docs_diff.mjs`)
 

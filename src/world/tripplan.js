@@ -18,7 +18,8 @@
 // later phases (docs/features/mushroom-trip.md).
 //
 // How it fits the world:
-//   * NOTHING that lays the world out reads this file: only the pictures (groundcover.js, forest.js, mushrooms.js),
+//   * NOTHING that lays the world out reads this file: only the pictures (groundcover.js, forest.js, mushrooms.js, the
+//     ground's colour in terrain.js),
 //     main.js, the Start at stepper (checkpoints.js), segment timing (segments.js) and tools/where.mjs. The field
 //     itself (open, nothing on its tread, every feature that stood there left out) is land.js's ("Mushroom field").
 //   * It reads place records only and the burns (for the char); never the ground. Its numbers are by z (the trail
@@ -56,7 +57,18 @@ export const TRIP_GROW = 2;
 export const MUSH_KINDS = 3; // red spotted, tan, violet glowing (mushrooms.js)
 export const MUSH_CAP = [0.42, 0.5, 0.32]; // a kind's cap radius per metre of its height (mushrooms.js holds its shapes to these)
 export const MUSH_CLEAR = 0.1; // m: a cap's edge stays this far off the tread (the meadow cards' rule)
-const MUSH_CELL = 250; // mushrooms tried in a cover cell (12 m) where the field is whole: a carpet (about 1.7 a square metre)
+const MUSH_CELL = 330; // mushrooms tried in a cover cell (12 m) where the field is whole: a carpet (about 2.3 a square metre; 250 before
+// the owner's "The mushroom trip needs to be very colorful.  More mushrooms throughout, none of the grey ground, the ground
+// should be covered with flowers and mushrooms.  Colorful and trippy.")
+const FLOWER_CELL = 90; // bright flower cards tried in a cover cell where the field is whole (tripFlowers), with the mushrooms
+const FLOWER_W = [0.7, 1.25]; // m: a flower card's width (the bold daisy card, half as tall)
+// the cards' and the caps' colours: saturated, linear, over a white card / a pale cap (magenta, violet, blue, teal, lime, yellow, orange, red)
+export const TRIP_HUES = [[1.35, 0.12, 0.85], [0.75, 0.25, 1.4], [0.3, 0.5, 1.45], [0.15, 1.2, 1.0], [0.7, 1.35, 0.15], [1.4, 1.2, 0.15], [1.45, 0.55, 0.08], [1.4, 0.15, 0.2]];
+// The ground (terrain.js tripTerrainVariant): the field's floor is coloured as far as GROUND_EDGE (wobbling as the field's
+// sides do) and over GROUND_LEAD m of trail before its first mushrooms (and after its last): no grey ground.
+const GROUND_WIDE = 70;
+const GROUND_EDGE = 115;
+export const GROUND_LEAD = 60;
 const VERGE = 0.3; // that share of them is moved into the band beside the tread, where the camera sees them pass
 
 const noise = makeNoise2D(SEED);
@@ -203,6 +215,23 @@ export function fieldAt(x, z) {
 }
 
 /**
+ * 0..1 at (x, z): how coloured the ground is (terrain.js's trip variant of the ground: magenta, violet, teal and orange
+ * patches off the tread). The field's own share (along), widened: up from GROUND_LEAD before its first mushrooms (a0)
+ * to whole by GROUND_LEAD past it, the mirror at its end (e0); wider across than the mushrooms (GROUND_WIDE to
+ * GROUND_EDGE). In the zone it is TRACE, which the shader takes as none. None on a burn's char.
+ */
+export function fieldGround(x, z) {
+  const t = tripZone(z, GROUND_LEAD);
+  if (!t) return 0;
+  const a = Math.max(along(t, z), z < t.g ? smoothstep(t.a0 - GROUND_LEAD, t.a0 + GROUND_LEAD, z) : z > t.e ? 1 - smoothstep(t.e0 - GROUND_LEAD, t.e0 + GROUND_LEAD, z) : 0);
+  if (a <= 0) return 0;
+  const dx = trailDX(z);
+  const off = Math.abs(x - trailX(z)) / Math.sqrt(1 + dx * dx);
+  const w = WOBBLE * noise(z / 60, 3.5 + (x > trailX(z) ? 9 : 0));
+  return a * (1 - smoothstep(GROUND_WIDE + w, GROUND_EDGE + w, off)) * (1 - burnAt(x, z));
+}
+
+/**
  * Where tripState says the player is: { trip (record or null), phase ('out' | 'field' | 'band' | 'grove' | 'zone' |
  * 'exit' | 'tail'), t (tripAt), ramp (tripRamp), field (fieldAlong) }. For main.js's chatter state in a later phase.
  */
@@ -314,7 +343,36 @@ export function tripMushrooms(x0, z0, cell, { density = 1, grow = TRIP_GROW } = 
     if (keep >= fieldAt(x, z)) continue;
     const h = h0 * mushroomScale(z, grow);
     if (dirtDistance(x, z, nearestTrail(x, z, _nt)) - MUSH_CAP[kind] * h < TRAIL_HALF_WIDTH + MUSH_CLEAR) continue;
-    out.push({ x, z, h, yaw, kind, tint });
+    out.push({ x, z, h, yaw, kind, tint, hue: TRIP_HUES[hash2i(Math.floor(x * 64), Math.floor(z * 64), 3907) % TRIP_HUES.length] });
+  }
+  return out;
+}
+
+/**
+ * The bright flower cards of the cover's cell (the owner: "the ground should be covered with flowers and mushrooms"):
+ * [{ x, z, w (m wide), yaw, rgb }], as thick as the field (fieldAt), from a stream of the cell's own (a seed of its own:
+ * the mushrooms' and every other draw stay as they were). Each one's card stays off the tread (the meadow cards' rule).
+ */
+export function tripFlowers(x0, z0, cell, { density = 1 } = {}) {
+  const out = [];
+  const t = tripZone(z0 + cell / 2, cell);
+  if (!t) return out;
+  const peak = Math.max(along(t, z0), along(t, z0 + cell / 2), along(t, z0 + cell));
+  if (peak <= 0) return out;
+  const rng = makeRng(hash2i(Math.floor(x0 / cell), Math.floor(z0 / cell), SEED + 31));
+  const n = Math.round(FLOWER_CELL * peak * density);
+  for (let i = 0; i < n; i++) {
+    const x = x0 + rng() * cell;
+    const z = z0 + rng() * cell;
+    const keep = rng();
+    let w = FLOWER_W[0] + (FLOWER_W[1] - FLOWER_W[0]) * rng();
+    const yaw = rng() * Math.PI * 2;
+    const rgb = TRIP_HUES[Math.floor(rng() * TRIP_HUES.length)];
+    if (keep >= fieldAt(x, z)) continue;
+    const room = dirtDistance(x, z, nearestTrail(x, z, _nt)) - TRAIL_HALF_WIDTH + 0.02;
+    if (room < 0.15) continue;
+    w = Math.min(w, 2 * room);
+    out.push({ x, z, w, yaw, rgb });
   }
   return out;
 }
