@@ -480,3 +480,14 @@ From "Art styles and the launch page":
 ```text
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `tests/styles.test.mjs`.
 ```
+
+## Moved from CLAUDE.md (2026-12-08, verbatim)
+
+The owner approved question 8 of `docs/handoff/mushroom-trip-design.md` (2026-12-08): the two removed styles' entries, quotes and all, live here to make room in CLAUDE.md for the mushroom trip. `tools/docs_diff.mjs` holds these quotes to this file (`MOVED`).
+
+```text
+### Watercolour (art style, removed)
+(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") Removed (the owner, 2026-12-05: "Remove water color art style"): no tile, no `STYLE` / `WATERCOLOR` / `?wash=`; a saved or `?style=watercolor` pick is Original (`styles.test`). History: `art-styles-plan.md`.
+### Cartoon, Pixar, Low-poly (art styles; Storybook removed)
+Storybook was removed (the owner, 2026-12-05: "Remove storybook art style."): a saved or `?style=storybook` pick is Original (`styles.test`).
+```

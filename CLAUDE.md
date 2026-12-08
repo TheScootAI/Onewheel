@@ -18,6 +18,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | berms, bank, pump tracks / flow sections / steep drops / long steeps / grand hills / berm jumps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` / `grand-hills.md` / `berm-jumps.md` |
 | skills / traffic / wildlife, Bigfoot / brush runs / long bridges | `skills.md` / `traffic.md` / `wildlife.md` / `brush.md` / `long-bridges.md` |
 | burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
+| mushroom trip | `mushroom-trip.md` |
 | friends (`buddy.js`) / taunt / pile-ups, riders collide / voices, chatter | `friends.md` / `taunt.md` / `pileups.md` / `voices.md` (then `docs/voices.md`, `voices` skill) |
 | day, sunset / Workshop, board colours / headlight | `time-of-day.md` / `workshop.md` / `headlight.md` |
 | the Cartoon / Pixar / Low-poly art style | `style-cartoon.md` / `style-pixar.md` / `style-lowpoly.md` (then `art-styles-plan.md`) |
@@ -124,11 +125,12 @@ src/
     terrain.js  quadtree ground tiles
     trees.js forest.js  trees
     groundcover.js meadowcards.js  props, grass, flowers
+    mushrooms.js  mushroom trip, drawn
     water.js structures.js  water; bridges, cabins, lookout
     lakeplan.js greatlake.js  a great lake; drawn
     paper.js treemetrics.js lowpoly.js  Low-poly (pure, pure, drawn)
     ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
-    brushplan.js bermjumps.js burnplan.js vistaplan.js  where
+    brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js  where
     slowplan.js  boulder gardens, splits, fords
     skillplan.js skills.js  skills features; drawn
     fauna.js critters.js wildlife.js  wildlife: logic; models; drawn
@@ -143,12 +145,12 @@ src/
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
   steersens.test.mjs  board sensitivity, steering at 30 / 60 fps
-  docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
+  trip.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
@@ -284,7 +286,7 @@ Details: `body-collision.md`.
 
 ### Voices
 Recorded speech, one mp3 sprite per speaker (decision above; the owner: "Rootbeer has a catch phrase. 'I am Rootbeer...Rootbeer Float. Get it?'", "All the hikers and what not should have their lines recorded"; the Trooper and the Mannequin swapped voices: "I feel the mannequin voice and the trooper voices are reversed"; "Rootbeer is also known for singing a song in the ruts.  I forget how it goes but it is something about the rut itself."; "redo the rut song.  Cut out the whole last part from the Rootbeer part."; "Gent;s line that has Chin up needs to be redone, it does not sound like all his others"; "Record some conversations between the riders.  Do a trial with just Rootbeer, Howlau and Gent.  Rootbeer and Howlau are brother in laws.  Rootbeer married his sister.  Gent is visiting from England and they are showing him these trails."; then "Ok the conversations are great.  Can you make a bunch more between the different characters.  I don't have any other backgrounds or relationships for the rest so it is all up to your imagination."). `chatter.js`, `audio.js` `Sound.say`, `tools/voices.mjs`, `voices` skill; `chatter.test`.
-Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session, at a random time (`CATCH`, `catchHeard`, sessionStorage `tf-catch`).
+Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session (`CATCH`).
 Lines decoded one at a time (the owner: "Can you load the lines while they are riding, play them when ready and then discard them?"): `voiceslice.js`.
 Must not break: as `docs/rules.md` "Moved (skillbail)" lists; the rut song (`rutsong`) at most every 10 minutes ("Don't sing the rut song more than once every 10 minutes."), the PLAYER's Rootbeer only.
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` (`bart.test`; rules in `docs/rules.md`).
@@ -348,12 +350,9 @@ Details: `health.md`.
 Must not break: a look only; Original is the fallback, its shader text byte for byte.
 Details: `art-styles-plan.md`.
 
-### Watercolour (art style, removed)
-(the owner: "another branch with an art style that is like water colors(?).  Like this image.  ... Same game, same layout, just different style."; then "water color is too trippy, it makes me sick ... I like water color, is just is too wavy"; then "It needs to feel a bit more like you are in the painting. Maybe try them around 6") Removed (the owner, 2026-12-05: "Remove water color art style"): no tile, no `STYLE` / `WATERCOLOR` / `?wash=`; a saved or `?style=watercolor` pick is Original (`styles.test`). History: `art-styles-plan.md`.
-
-### Cartoon, Pixar, Low-poly (art styles; Storybook removed)
+### Cartoon, Pixar, Low-poly (art styles)
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/toon/`, `world/paper.js`, `lowpoly.js`; `toon.test`, `paper.test`.
-Storybook was removed (the owner, 2026-12-05: "Remove storybook art style."): a saved or `?style=storybook` pick is Original (`styles.test`).
+Watercolour, Storybook: removed (2026-12-05); entries in `art-styles-plan.md`.
 Must not break (all three): Original's shader text byte for byte; Original's colliders (the collider hash); one style knob at a time (`ART` / `PAPER_STYLE`, `timeofday.js`).
 Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.
 
@@ -436,15 +435,20 @@ Pump circuits (the owner: "i wanted to change the size.  I thought it would be a
 Details: `editor.md`.
 
 ### Learn to ride (tutorial)
-(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") Seven voiced steps, Skyline, no health. `src/tutorial.js`; `tutorial.test`.
-Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.": step 1, hands held (`Rider.hold`).
-Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial": its own field (`setTutorialField`).
-Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.": `TUT`, `TUTORIAL_RIDE`.
-Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail": Day; the finish card rides in the mode picked (saved).
-Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat": `PLAY`.
+(the owner: "Should we make a tutorial level to teach people about the Onewheel and the controls and pushback and how to bonk?  Could even have it be a bit funny about having a friend help you get on the board to get started?  Could take place in an empty area with just a few rocks to bonk?"; then "Use Michelle and Pixie.  For the Pushback we would just need them to go forward as fast as they can until the feel the vibration, pause the game and explain it to them, then have them continue until they bail?  Could teach them to look behind and taunt as well.") `src/tutorial.js`; `tutorial.test`.
+Then "I was thinking it was just michelle and pixie, no rootbeer.  Michelle just is there to hold pixies hand to get her started.  She should be to the right of the board and holding both her hands to get her started.".
+Then "The tutorial was suppose to take place in a big empty area with just a few rocks to learn to bonk.  No trail.  A whole new area just for the tutorial".
+Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.".
+Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail".
+Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
 Must not break: no field = the world; no records; never forced.
-Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"): `#launchLearn`. Add-to-Home-Screen hint on the launch page (`#launchA2hs`; "It is impossible to play in landscape in browser").
+Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"). Add-to-Home-Screen hint on the launch page ("It is impossible to play in landscape in browser").
 Details: `tutorial.md`.
+
+### Mushroom trip
+(the owner: "can you add a mushroom field for them to ride through?  I am thinking that they ride through the mushroom field and the art style changes to the low poly one as they ride through and then they are in the low poly world for the next couple of miles and are all talking about the trip they are on."; "You were doing it with the Journey art style before"; "the mushrooms should be normal size as they enter it and then as it switches to the low poly version they are HUGE mushrooms all around them."; "And yes the dialog never mentions they did drugs, just they are finding it trippy and such.") Phase 1: the field. `world/tripplan.js`, `mushrooms.js`; `trip.test`.
+Must not break: by z only; no collider; off the tread; not in the tutorial or a section.
+Details: `mushroom-trip.md`.
 
 ### Body varial
 (the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed."; then "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button.") Trick (`sim.trick()`): switch stance, left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.

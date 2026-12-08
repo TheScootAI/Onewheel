@@ -99,7 +99,7 @@ so riding is one tap; `?step=1..4`):
      trail only here and there (`?overhang=0`: everywhere).
    - **Start at**: **Start** (the trailhead), or a checkpoint a little before a trail feature: ruts,
      a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a flow section, a
-     ford, boulders, a trail split, a brush run, a burnt forest, skills, a mountain, a vista, a long
+     ford, boulders, a trail split, a brush run, a burnt forest, a mushroom trip, skills, a mountain, a vista, a long
      view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
      the next one along; `?start=ruts:2`, `?z=` metres). A new visit starts at the trailhead.
    - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: golden hour through the trees, a
@@ -237,6 +237,13 @@ plough in deep faster than about 15 mph and they take your legs. The first is ab
 **Burnt forest.** Now and then (five in the first 43 km) 400 m of forest a fire went through:
 charred bare trees on black and ash-grey ground, with just a couple of bright flowers by the tread,
 signs of hope. Only a look; it rides like the trail around it. The first is about 2.6 km in.
+
+**Mushroom trip.** About 4 km in (then roughly every 17 km) the forest floor fills with mushrooms:
+red spotted caps, tan ones, violet ones that glow a little, a few at first and more and bigger
+toward a gate 160 m on, with glowing spores drifting by. Only a look, off the tread, nothing to hit.
+This is its first part; the change to the Low-poly world, the giant mushrooms and the friends'
+talk come next. `?trip=1` lays one just ahead of the start, `?trip=0` none, `?tripscale=<n>` how
+much they grow.
 
 **Vistas and long views.** Down every third mountain (the first about 1.4 km in) the forest is gone
 from the face: open meadow, thinner haze, the trail winding away across the valley far below. From

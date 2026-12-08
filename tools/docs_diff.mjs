@@ -67,7 +67,16 @@ for (const q of ['have the signs be much further apart', 'spread out some more',
   'make the trail signs look like hiking trail signs. Brown and white', 'Add hikers as well',
   'the other riders match my speed too well. If I slow down they should not slow right down.',
   'I feel the mannequin voice and the trooper voices are reversed']) quotes.add(q);
-const lostQuotes =[...quotes].filter((q) => !claudeSq.includes(q));
+// Quotes the owner allowed to leave CLAUDE.md for a named doc (each must be there verbatim instead):
+// the two removed styles' entries, question 8 of docs/handoff/mushroom-trip-design.md (approved 2026-12-08).
+const MOVED = {
+  'docs/features/art-styles-plan.md': [
+    'another branch with an art style that is like water colors(?). Like this image. ... Same game, same layout, just different style.',
+    'Remove water color art style', 'Remove storybook art style.',
+  ],
+};
+const movedOk = (q) => Object.entries(MOVED).some(([f, list]) => list.includes(q) && squash(readFileSync(join(ROOT, f), 'utf8')).includes(q));
+const lostQuotes =[...quotes].filter((q) => !claudeSq.includes(q) && !movedOk(q));
 
 console.log(`ref ${ref}: ${checked} lines checked, ${skipped} deliberately dropped, ${missing.length} missing`);
 for (const m of missing) console.log('  missing ' + m);

@@ -546,3 +546,9 @@ Must not break: lines change in `tools/voices.mjs` (or `SHOUTS` / `LINES` in `pa
 Bart Miller (the owner: "Do we have any dialog in the game about the most famous onewheeler and his nosedive, Bart Miller? Bart Miller is widely known in the Onewheel community for a high-speed nosedive crash captured on camera while riding alongside a vehicle."; "Oh that would be good to work it into when people take a nose dive. Be good to add a couple of conversations between the riders about it too."): `BART_LINES` now and then at a nosedive or pushback (`BART`, `?bart=1`; `tests/bart.test.mjs`); a real person: no jokes about his injuries, no drinking, nothing invented or insulting.
 Details: `docs/features/voices.md`; recording log `docs/voices.md`.
 ```
+
+## As CLAUDE.md had the catch phrase line before the mushroom trip's room (2026-12-08, verbatim)
+
+```text
+Catch phrase: "rootbeer seems to always say his line at the start.  Want to make it random and only said once.": once a session, at a random time (`CATCH`, `catchHeard`, sessionStorage `tf-catch`).
+```
