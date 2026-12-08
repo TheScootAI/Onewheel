@@ -483,7 +483,32 @@ export const CONVOS = [
     ['ranger', 'That, and respect the pushback.'],
     ['pixie', 'Eyes on the trail! Respect the pushback! Got it!'],
   ],
+  // 57 to 59: the mushroom trip (2026-12-08; the owner: "are all talking about the trip they are on"; "And yes the dialog
+  // never mentions they did drugs, just they are finding it trippy and such."). Zoned (CONVO_ZONE): only in the trip's
+  // giant grove, never anywhere else. TRIP_BANNED's words never appear. No Gent or Michelle: their sprites are full (2 MB)
+  [
+    ['howlau', 'Is it just me, or is the ground a rainbow?'],
+    ['rootbeer', 'Not just you, buddy. Full rainbow.'],
+    ['howlau', 'And the mushrooms are as big as trees!'],
+    ['rootbeer', 'Best ride ever, buddy. Hands down.'],
+  ],
+  [
+    ['pixie', 'Ranger, are mushrooms supposed to be this big?'],
+    ['ranger', 'Not in any guide I ever read, kiddo.'],
+    ['bolt', 'Measuring! Mushroom height: very!'],
+    ['pixie', 'And the animals are racing us!'],
+    ['ranger', 'Strangest ride of my life. Best one too.'],
+  ],
+  [
+    ['mannequin', 'Dude. This is the trippiest ride ever.'],
+    ['trooper', 'Agreed. Rainbow ground. Giant mushrooms.'],
+    ['rootbeer', 'Just roll with it, buddy. Float on.'],
+    ['mannequin', 'Floating on, bro. Totally floating on.'],
+  ],
 ];
+/** Conversations that only play in a place (index -> zone): 'trip' only in the mushroom trip's grove (s.trip === 'grove'). */
+export const CONVO_ZONE = { 56: 'trip', 57: 'trip', 58: 'trip' };
+export const CONVO_TRIP = 56; // the first trip conversation (tools/voices.mjs: recorded after the tutorial lines)
 /** A speaker's conversation lines, in the order of their recording: every turn of theirs through CONVOS (or through conversations `from` to `to` - 1, 0-based). */
 export function convoLines(speaker, from = 0, to = CONVOS.length) {
   return CONVOS.slice(from, to).flatMap((turns) => turns.filter(([who]) => who === speaker).map(([, text]) => text));
@@ -637,6 +662,84 @@ export function bartLines(character) {
   return t ? BART_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
 }
 
+// --- the mushroom trip (2026-12-08, docs/features/mushroom-trip.md; the owner: "they ride through the mushroom field ...
+// and are all talking about the trip they are on." and "And yes the dialog never mentions they did drugs, just they are
+// finding it trippy and such."). main.js passes the PLAYER's phase as s.trip (world/tripplan.js tripState: 'out',
+// 'field', 'band', 'grove', 'exit', 'tail'); this file never imports tripplan.js. On each edge, once per trip:
+//   tripField    entering the field (TRIP.field s after it begins)       a friend
+//   tripColor    the entry band, the ground all colours                   a friend
+//   tripHuge     the grove: the giant mushrooms (solo: the player's own rider, the one line a solo ride hears)
+//   tripAnimals  in the grove, TRIP.animals s after the giants, unless a trip conversation (CONVO_ZONE) is had there
+//   tripOut      the exit band, the world going back to normal            a friend
+// One speaker at a time and the chat's quiet as ever (P_CHAT); anything above the chat outranks it. Inside the trip
+// the ordinary conversations wait; the zoned ones play only in the grove, one a trip. Its own draws (trng): with no
+// s.trip nothing changes. THE CONTENT RULE: wonder at a world gone strange (the colours, the huge mushrooms, the animals
+// running along), never drugs, eating or tasting anything, being high, "tripping" on anything, anything kicking in or
+// wearing off: TRIP_BANNED (tests/chatter.test.mjs scans every trip line and conversation, and voices.json's text).
+// Gent and Michelle have only a line or two: their sprites are at the 2,000,000 B limit (docs/voices.md).
+export const TRIP_EVENTS = ['tripField', 'tripColor', 'tripHuge', 'tripAnimals', 'tripOut'];
+export const TRIP_PHASES = ['field', 'band', 'grove', 'exit']; // in the trip: no ordinary conversation starts
+export const TRIP = { field: [3, 6], color: [1, 4], huge: [1, 3], convo: [6, 12], animals: [10, 18], out: [1, 4], wait: 12 };
+export const TRIP_BANNED = [/\bdrugs?\b/i, /\bhigh\b/i, /\bstoned\b/i, /\bshrooms?\b/i, /\b(eat|eats|eating|ate|eaten)\b/i, /\btast(e|ed|es|ing|y)\b/i, /\bdosed?\b/i, /\btrip\b/i, /\btripping\b/i, /\btrips\b/i, /\bmagic\b/i, /\bhallucinat/i, /\bsober\b/i, /\blick(ed|s)?\b/i, /\btea\b/i, /\bbrownies?\b/i, /\bpsychedelic/i, /\bacid\b/i, /\bkick(s|ed|ing)? in\b/i, /\btak(e|es|ing) effect\b/i, /\b(wear|wears|wearing|wore) off\b/i, /\bcom(e|ing) down\b/i, /\bseeing things\b/i, /\bsubstances?\b/i, /\bbuzz(ed)?\b/i, /\bfungi\b/i];
+export const TRIP_LINES = {
+  rootbeer: {
+    tripField: ['Whoa. Mushrooms everywhere, buddy.'],
+    tripColor: ['Buddy, the ground is a rainbow!'],
+    tripHuge: ['Okay, those mushrooms are HUGE!'],
+    tripAnimals: ['The critters are riding with us, buddy!'],
+    tripOut: ['Aw. Back to normal. That was wild.'],
+  },
+  howlau: {
+    tripField: ['Check out all these mushrooms, my man!'],
+    tripColor: ['The trail went full rainbow, my man!'],
+    tripHuge: ['That mushroom is bigger than my house!'],
+    tripAnimals: ["Look! They're running right with us!"],
+    tripOut: ["And we're back. Nobody's gonna believe us."],
+  },
+  gent: { tripHuge: ['Good heavens! Enormous!'] },
+  michelle: { tripColor: ["Everything's a rainbow!"], tripHuge: ["They're GIANT!"] },
+  pixie: {
+    tripField: ['Mushrooms! So many tiny mushrooms!'],
+    tripColor: ['The ground is all rainbows! Sparkle loves it!'],
+    tripHuge: ["They're SO big! We're so tiny!"],
+    tripAnimals: ['The animals are racing us! Hi, friends!'],
+    tripOut: ['Bye, giant mushrooms! Bye!'],
+  },
+  trooper: {
+    tripField: ['Mushroom density. Increasing.'],
+    tripColor: ['Ground color. Rainbow. Unexpected.'],
+    tripHuge: ['Scale error. Mushrooms. Enormous.'],
+    tripAnimals: ['Wildlife escort. Acquired.'],
+    tripOut: ['Normal parameters. Restored. Disappointing.'],
+  },
+  mannequin: {
+    tripField: ['Dude. Mushroom city.'],
+    tripColor: ["Bro, the trail's a rainbow. So trippy."],
+    tripHuge: ["Dude! That mushroom's, like, a building!"],
+    tripAnimals: ['Bro, the animals are cruising with us!'],
+    tripOut: ["Aw, dude. Everything's normal again."],
+  },
+  ranger: {
+    tripField: ['Well now. Never seen that many in one spot.'],
+    tripColor: ['Rainbow dirt. Never saw that before.'],
+    tripHuge: ["Those ain't regulation size, partner."],
+    tripAnimals: ["Critters are runnin' right alongside us."],
+    tripOut: ["Back to normal. I ain't writin' that up."],
+  },
+  bolt: {
+    tripField: ['Mushroom count rising! Beep boop!'],
+    tripColor: ['Rainbow ground detected! Colors one hundred percent!'],
+    tripHuge: ['Giant mushrooms! Size off the charts!'],
+    tripAnimals: ['Animal escort! Running beside us, friend!'],
+    tripOut: ['Normal world restored! That was wild!'],
+  },
+};
+/** A character's trip lines in the order they are recorded: [event, text], in TRIP_EVENTS order. */
+export function tripLines(character) {
+  const t = TRIP_LINES[character];
+  return t ? TRIP_EVENTS.flatMap((e) => (t[e] || []).map((text) => [e, text])) : [];
+}
+
 const P_DROP = 1.5; // above the chat, below a trick: a bonk or big air is commented on first
 const DROP_AGAIN = 5; // s after a dropWait line that the same friend, still standing there, says the other one
 
@@ -658,7 +761,7 @@ const P_SELF_FALL = 0.45; // a fallen friend comments on it themselves...
 const P_NOBODY = 0.2; // ... or nobody does
 const P_NEAR = 0.4; // a friend whoops at the player's near miss ...
 const NEAR_COOL = 40; // ... at most once in this many seconds (the whoo's own cooldown is shared too)
-const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10 };
+const COOLDOWN = { ranger: 20, karen: 12, hup: 5, otherBonk: 8, whoo: 5, otherAir: 10, passed: 30, chase: 25, slowpoke: 40, pushback: 10, start: 0, ouch: 0, selfFall: 0, otherFall: 0, otherWater: 0, dropWait: 3.5, dropGo: 4, dropCheer: 15, catchphrase: 90, rutsong: 600, pileHit: 0, pileHurt: 0, pileLook: 8, bartFall: 0, bartSelf: 0, bartPush: 10, tripField: 0, tripColor: 0, tripHuge: 0, tripAnimals: 0, tripOut: 0 };
 
 // --- the taunt (docs/features/taunt.md; the owner: "L1 on the controller should give them a verbal taunt and then they will
 // ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.").
@@ -721,6 +824,7 @@ export class Chatter {
     this.bartMode = null; // null: now and then; true: every chance (?bart=1); false: never (?bart=0)
     this.bartLast = false;
     this.bartAt = -Infinity;
+    this.trng = makeRng((seed ^ 0x7219) >>> 0 || 1); // the mushroom trip's own draws (TRIP): none without s.trip
     this.firstDue = new Map(); // first lines waiting (FIRST_WAIT): key -> until
     this.missed = []; // first lines given up on (keys): main.js drains it
     // characters who have said their catch phrase this session (CATCH: once): outlives every ride (not in _newRide), and main.js
@@ -743,6 +847,7 @@ export class Chatter {
     this.convo = null; // the conversation being played: { id, turn }
     this.convoUntil = 0; // its line being spoken ends at this time
     this.convoDue = this.convoForce != null ? CONVO.soon : this._range(CONVO.first); // s of rideTime
+    this.tripSt = { phase: 'out' }; // the mushroom trip (TRIP): its phase and what was said on this one
   }
   _range([a, b]) {
     return a + (b - a) * this.vrng();
@@ -928,6 +1033,7 @@ export class Chatter {
     this._catchphrase(s);
     this._rutsong(s, dt);
     this._steepAfter(s);
+    this._trip(s);
     this.queue = this.queue.filter((q) => q.until >= now);
     const turn = this._convo(s);
     if (turn || this.convo) return turn; // (while a conversation runs, nothing else is said)
@@ -982,6 +1088,38 @@ export class Chatter {
       return { character, event, variant, who, t: +line.t || 0, d, text: verbal ? line.text || '' : '' };
     }
     return null;
+  }
+
+  /** The mushroom trip's lines (TRIP above): one of each on its edge, once a trip, from the phase main.js passes as s.trip. */
+  _trip(s) {
+    const ph = s.trip || 'out';
+    const st = this.tripSt;
+    const range = ([a, b]) => this.now + a + (b - a) * this.trng();
+    const say = (event, at) => this._has('friend', event) && this._add({ at, until: at + TRIP.wait, prio: P_CHAT, speaker: 'friend', event });
+    if (ph === st.phase) {
+      // in the grove: the animals running along, unless a trip conversation was had here
+      if (ph === 'grove' && st.animalsAt != null && this.now >= st.animalsAt) {
+        st.animalsAt = null;
+        if (!st.convoHad) say('tripAnimals', this.now);
+      }
+      return;
+    }
+    st.phase = ph;
+    if (ph === 'out') {
+      this.tripSt = { phase: 'out' }; // (the next trip is a new one)
+      return;
+    }
+    if (ph === 'field' && !st.field) say('tripField', range(TRIP.field)), (st.field = true);
+    else if (ph === 'band' && !st.color) say('tripColor', range(TRIP.color)), (st.color = true);
+    else if (ph === 'grove' && !st.huge) {
+      st.huge = true;
+      const at = range(TRIP.huge);
+      // (solo, or no friend with the line: the player's own rider says it, the one trip line a solo ride hears)
+      if (this._has('friend', 'tripHuge')) say('tripHuge', at);
+      else if (this._has('player', 'tripHuge')) this._add({ at, until: at + TRIP.wait, prio: P_CHAT, speaker: 'player', event: 'tripHuge' });
+      st.convoAt = range(TRIP.convo);
+      st.animalsAt = range(TRIP.animals);
+    } else if (ph === 'exit' && !st.out) say('tripOut', range(TRIP.out)), (st.out = true);
   }
 
   /** A tail fall's remark (STEEP_AFTER): queued STEEP_AFTER s after the player is up again, by a friend, about the player. */
@@ -1078,8 +1216,8 @@ export class Chatter {
    * round, at random among the ones whose cast is together now; when all were played the round starts again. Never
    * the same one twice running (with only one to be had, it is not said again).
    */
-  _nextConvo(s) {
-    const have = CONVOS.map((_, i) => i).filter((i) => this._convoHave(s, i));
+  _nextConvo(s, zone = null) {
+    const have = CONVOS.map((_, i) => i).filter((i) => (CONVO_ZONE[i] || null) === zone && this._convoHave(s, i));
     let left = have.filter((i) => !this.convoPlayed.has(i));
     if (!left.length) {
       for (const i of have) this.convoPlayed.delete(i);
@@ -1104,8 +1242,13 @@ export class Chatter {
       }
       return now < this.busyUntil ? null : this._turn(s);
     }
-    if (!this.convoOn || this.rideTime < this.convoDue || high || now < this.hotUntil || now < this.busyUntil || s.crashed) return null;
+    // (the mushroom trip: no ordinary conversation inside it; in its grove, once, one of the zoned ones: CONVO_ZONE)
+    const st = this.tripSt;
+    const inTrip = TRIP_PHASES.includes(s.trip);
+    const tripDue = s.trip === 'grove' && !st.convoHad && st.convoAt != null && now >= st.convoAt;
+    if (!this.convoOn || (inTrip ? !tripDue && !(s.trip === 'grove' && this.convoForce != null && CONVO_ZONE[this.convoForce]) : this.rideTime < this.convoDue) || high || now < this.hotUntil || now < this.busyUntil || s.crashed) return null;
     let forced = this.convoForce;
+    if (forced != null && !!CONVO_ZONE[forced] !== (s.trip === 'grove')) return null; // (a zoned one waits for its zone; an ordinary one for the way out of it)
     if (forced != null && !this._convoCast(s, forced)) {
       // (?convo=N for riders who are not here: forget it, the usual cycle)
       this.convoForce = forced = null;
@@ -1114,8 +1257,9 @@ export class Chatter {
     }
     // (a forced one, for trying it, only waits for whoever is talking; the others wait for chat's quiet, behind any chat line)
     if (forced == null && (this.queue.length || now - this.quietFrom < QUIET[P_CHAT])) return null;
-    const id = forced == null ? this._nextConvo(s) : this._convoOk(s, forced, CONVO.near) ? forced : null;
+    const id = forced == null ? this._nextConvo(s, inTrip ? 'trip' : null) : this._convoOk(s, forced, CONVO.near) ? forced : null;
     if (id == null) return null;
+    if (CONVO_ZONE[id]) st.convoHad = true;
     this.convoForce = null;
     this.convoPlayed.add(id);
     this.convoLast = id;
@@ -1338,7 +1482,7 @@ export class Chatter {
     const list = character && this.bank[character] && this.bank[character][event];
     if (!Array.isArray(list) || !list.length) return false;
     // the player's own character only makes noises, and says its catch phrase (not while down)
-    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit') && !s.crashed && !(event === 'steepCommit' && s.scraping));
+    if (who === 'player') return NONVERBAL.has(event) || ((event === 'catchphrase' || event === 'rutsong' || event === 'tauntOn' || event === 'tauntOff' || event === 'steepCommit' || event === 'tripHuge') && !s.crashed && !(event === 'steepCommit' && s.scraping));
     if (!((s.dist && s.dist[who]) <= HEAR_DIST)) return false;
     if (event === 'dropWait' && !(s.ponder && s.ponder[who])) return false; // only while still standing at the lip
     return event === 'ouch' || event === 'selfFall' || event === 'bartSelf' || event === 'pileHit' || event === 'pileHurt' || !(s.down && s.down[who]);

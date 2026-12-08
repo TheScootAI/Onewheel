@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CATCH, Chatter, STEEP_EVENTS, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
+import { CATCH, Chatter, STEEP_EVENTS, FIRST_WAIT, CONVO, CONVOS, CONVO_CAST, CONVO_SPEAKERS, CONVO_TRIO, CONVO_ZONE, EVENTS, HEAR_DIST, NONVERBAL, PASSER_VOICE, SIGNATURE_EVENTS, STRANGER_VOICE, convoLines, rideVoices } from '../src/chatter.js';
 import { LINES, passerScript, SHOUTS } from '../src/world/passersby.js';
 import { Sound } from '../src/audio.js';
 
@@ -921,7 +921,8 @@ function convosOf(said) {
 }
 const WHOLE = Math.max(...CONVOS.map((t) => t.length)) * (2 + CONVO.gap) + 1; // s the longest one takes with 2 s lines
 /** The conversations these riders can have: every speaker of the cast among them. */
-const castable = (...riders) => CONVOS.map((_, i) => i).filter((i) => CONVO_CAST[i].every((c) => riders.includes(c)));
+// (the ordinary ones: a zoned one, CONVO_ZONE, plays only in its place, the mushroom trip's grove)
+const castable = (...riders) => CONVOS.map((_, i) => i).filter((i) => !CONVO_ZONE[i] && CONVO_CAST[i].every((c) => riders.includes(c)));
 const TRIO_IDS = castable(...CONVO_TRIO);
 const sorted = (a) => [...a].sort((x, y) => x - y);
 
@@ -1590,4 +1591,107 @@ test('the commit line: not after a fall of any other cause; a second fall drops 
   cv.event({ type: 'crash', who: 'player', cause: 'tail' });
   run(cv, 8, trioSteep({ crashed: true }));
   assert.ok(cv.hotUntil > cv.now + 2, 'no conversation while the remark waits');
+});
+
+// --- the mushroom trip's talk (chatter.js TRIP; docs/features/mushroom-trip.md, "The talk"). The owner: "And yes the
+// dialog never mentions they did drugs, just they are finding it trippy and such."
+test('the trip lines never mention drugs: every TRIP_LINES line, trip conversation and recorded text passes TRIP_BANNED', async () => {
+  const { TRIP_LINES, TRIP_BANNED, TRIP_EVENTS } = await import('../src/chatter.js');
+  const texts = [];
+  for (const [c, ev] of Object.entries(TRIP_LINES)) {
+    assert.ok(NINE.includes(c), c);
+    for (const [e, list] of Object.entries(ev)) {
+      assert.ok(TRIP_EVENTS.includes(e), `${c} ${e}`);
+      texts.push(...list);
+    }
+  }
+  const zoned = Object.keys(CONVO_ZONE).map(Number);
+  assert.deepEqual(zoned, [56, 57, 58]);
+  for (const i of zoned) texts.push(...CONVOS[i].map(([, t]) => t));
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  for (const v of Object.values(voices)) for (const [e, list] of Object.entries(v.lines)) if (TRIP_EVENTS.includes(e)) texts.push(...list.map((l) => l.text));
+  assert.ok(texts.length >= 40, `${texts.length} lines`);
+  for (const t of texts) for (const re of TRIP_BANNED) assert.ok(!re.test(t), `"${t}" matches ${re}`);
+  // the list itself bites (whole words, any case), and leaves the owner's own "trippy" and the mushrooms alone
+  for (const bad of ['Are we high?', 'The shrooms kicked in', 'I ate one', 'This TRIP is wild', 'wearing off', 'magic mushrooms']) assert.ok(TRIP_BANNED.some((re) => re.test(bad)), bad);
+  for (const ok of ['So trippy!', 'Giant mushrooms!', 'Highway', 'The trees are huge']) assert.ok(!TRIP_BANNED.some((re) => re.test(ok)), ok);
+});
+
+/** A trio bank with every trip line (one per event) and every conversation line. */
+function tripBank() {
+  const b = convoBank();
+  for (const c of NINE) for (const e of ['tripField', 'tripColor', 'tripHuge', 'tripAnimals', 'tripOut']) b[c][e] = [{ t: 300, d: 1.5, text: `${c} ${e}` }];
+  return b;
+}
+/** The player's phase by game time: out, then the field, band, grove (`grove` s long), exit, tail, out again. */
+const tripRide = (t0, grove = 50) => (now) => {
+  const t = now - t0;
+  return t < 0 ? 'out' : t < 15 ? 'field' : t < 22 ? 'band' : t < 22 + grove ? 'grove' : t < 29 + grove ? 'exit' : t < 45 + grove ? 'tail' : 'out';
+};
+
+test('the trip: one line of each on its edge, once a trip, sparse; a zoned conversation only in the grove, one a trip', () => {
+  const zoned = new Set(Object.keys(CONVO_ZONE).map(Number));
+  for (const [player, f0, f1] of [['rootbeer', 'howlau', 'gent'], ['pixie', 'ranger', 'bolt'], ['michelle', 'trooper', 'mannequin']]) {
+    const ch = new Chatter(tripBank(), 7);
+    ch.setConvo('0'); // (no ordinary conversation in the way first)
+    run(ch, 20, trio({ player, friends: [f0, f1] }));
+    ch.setConvo(null);
+    ch.convoDue = Infinity; // (and none due after: only the trip's)
+    const t0 = ch.now + 5;
+    const phase = tripRide(t0);
+    const said = run(ch, 120, (now) => trio({ player, friends: [f0, f1], trip: phase(now) }));
+    const trip = said.filter((l) => l.event.startsWith('trip'));
+    const ev = trip.map((l) => l.event);
+    for (const e of ['tripField', 'tripColor', 'tripHuge', 'tripOut']) assert.equal(ev.filter((x) => x === e).length, 1, `${player}: ${e} once (${ev})`);
+    for (const l of trip) assert.notEqual(l.who, 'player', 'friends say them');
+    const cs = convosOf(said);
+    const can = [...zoned].filter((i) => CONVO_CAST[i].every((c) => [player, f0, f1].includes(c)));
+    if (can.length) {
+      assert.equal(cs.length, 1, `${player}: one trip conversation`);
+      assert.ok(can.includes(cs[0].id));
+      assert.equal(ev.filter((x) => x === 'tripAnimals').length, 0, 'the animals line only without a conversation');
+    } else {
+      assert.equal(cs.length, 0, `${player}: no conversation`);
+      assert.equal(ev.filter((x) => x === 'tripAnimals').length, 1, `${player}: the animals line`);
+    }
+    for (const c of cs) for (const l of c.turns) assert.equal(phase(l.at - (l.turn ? 0 : 0)) === 'grove' || l.turn > 0, true, 'starts in the grove');
+    // sparse: at most 5 trip utterances (lines and the one conversation), and the chat's quiet between them
+    assert.ok(trip.length + cs.length <= 5, `${trip.length} lines, ${cs.length} conversations`);
+    // a second ride through the same stretch (out first) is a new trip: its lines come again
+    const again = run(ch, 120, (now) => trio({ player, friends: [f0, f1], trip: tripRide(t0 + 120)(now) })).filter((l) => l.event === 'tripHuge');
+    assert.equal(again.length, 1, 'the next trip');
+  }
+});
+
+test('the trip: solo, the player says the one line (tripHuge); no trip, nothing changes; zoned conversations never outside it', () => {
+  // solo
+  const ch = new Chatter(tripBank(), 3);
+  const t0 = 10;
+  const said = run(ch, 140, (now) => trio({ friends: ['', ''], dist: [Infinity, Infinity], trip: tripRide(t0)(now) }));
+  const trip = said.filter((l) => l.event.startsWith('trip'));
+  assert.deepEqual(trip.map((l) => [l.event, l.who]), [['tripHuge', 'player']]);
+  assert.equal(turnsOf(said).length, 0);
+  // no trip (s.trip absent or 'out'): the very same lines as before, and never a zoned conversation
+  const plain = (trip) => run(new Chatter(tripBank(), 9), 1500, trio(trip ? { trip } : {})).map((l) => [l.event, l.text, Math.round(l.at * 100)]);
+  const a = plain(null);
+  assert.deepEqual(plain('out'), a);
+  assert.ok(a.some((l) => l[0] === 'convo'), 'ordinary conversations play');
+  const ids = convosOf(run(new Chatter(tripBank(), 9), 3000, trio())).map((c) => c.id);
+  assert.ok(ids.length >= 5 && ids.every((i) => !CONVO_ZONE[i]), `${ids}`);
+  // ?convo=57 (a zoned one) waits for the grove
+  const forced = new Chatter(tripBank(), 4);
+  forced.setConvo('57');
+  assert.equal(turnsOf(run(forced, 60, trio())).length, 0, 'not outside the trip');
+  const t1 = forced.now + 1;
+  const cs = convosOf(run(forced, 90, (now) => trio({ trip: tripRide(t1)(now) })));
+  assert.equal(cs.length, 1);
+  assert.equal(cs[0].id, 56);
+  // inside the trip, no ordinary conversation starts, even one long due
+  const busy = new Chatter(tripBank(), 6);
+  busy.setConvo('0');
+  run(busy, 5, trio());
+  busy.setConvo(null);
+  busy.convoDue = 0;
+  const inside = run(busy, 300, trio({ friends: ['howlau', 'michelle'], trip: 'band' }));
+  assert.equal(turnsOf(inside).length, 0);
 });
