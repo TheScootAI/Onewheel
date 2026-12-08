@@ -2,6 +2,7 @@
 // and more of trail at a steady 25 to 26 %, ruts beside the line. The owner: "And you still are not
 // getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are
 // like THIS." Every hill is checked (there are two: meadows 13 and 61), never only the first.
+import * as L_pick from '../src/world/land.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -38,12 +39,13 @@ test('two of them, in the windows nothing else uses: the drops, long steeps, rut
   assert.equal(hills.length, 2);
   assert.deepEqual(hills.map((d) => d.k), [13, 61]);
   assert.deepEqual(hills.map((d) => d.s), [6728, 31708]);
-  // what the owner asked to keep, as it was (tests/longsteep.test.mjs and ruts.test.mjs hold the rest)
-  const shorts = trailSteepDrops(0, 31200);
+  // what the owner asked to keep, as it was (tests/longsteep.test.mjs and ruts.test.mjs hold the rest; the pickers' lists, land.js pickPlaceAt:
+  // those that stand where a mushroom field is now are counted there and left out of the world)
+  const shorts = L_pick.pickSteepDrops(0, 31200);
   assert.equal(shorts.length, 26);
   assert.deepEqual(shorts.slice(0, 4).map((d) => d.s), [353, 1712, 2447, 3253]);
-  assert.deepEqual(trailLongSteeps(0, 31200).map((d) => d.s), [5816, 13163, 19368, 27926]);
-  assert.equal(trailRutSections(0, 31200).length, 13);
+  assert.deepEqual(L_pick.pickLongSteeps(0, 31200).map((d) => d.s), [5816, 13163, 19368, 27926]);
+  assert.equal(L_pick.pickRutSections(0, 31200).length, 13);
   for (const d of hills) {
     const over = (a, b, m = 0) => a < d.b + m && b > d.a - m;
     for (const q of trailSteepDrops(d.a - 1000, d.b + 1000)) assert.ok(!over(q.s - 42, q.s + 48), `a steep drop at ${q.s} on the hill at ${d.s}`);

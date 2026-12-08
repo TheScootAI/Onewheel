@@ -588,8 +588,9 @@ const ROOT_REACH = [0.85, 60];
 // 72 triangles, 36 in paper: at most 3 x MUSH_LAYER_CAP x 72, about 190k triangles; about 43k measured at the thickest), and the share of the grass, flowers and
 // ferns the mushrooms take the place of where the field is whole.
 const MUSH_REACH = [0.55, 48];
-const MUSH_LAYER_CAP = 900;
-const MUSH_REPLACE = 0.55;
+const MUSH_LAYER_CAP = 2200;
+const MUSH_REPLACE = 1; // (the owner: "When I said Mushroom fild I meant ALL Mushrooms": where the field is whole, nothing else grows)
+const SPORE_CELLS = 2; // the spores rise from the mushrooms in the cells this many either side of the camera's (60 x 60 m)
 // signs of hope in a burn: the colour of the bold daisy cards each species is drawn as (linear tints over a white card)
 const HOPE_TINT = { 'red-clover': [1.3, 0.35, 0.75], knapweed: [0.8, 0.4, 1.3], oxeye: [1.25, 1.25, 1.2], scabious: [0.9, 0.7, 1.4], campion: [1.3, 0.55, 1.0] };
 
@@ -810,6 +811,7 @@ export class GroundCover {
     const tops = []; // the world height of each one's top (one per triple): physics.js holds a leaning body only against what stands above it
 
     const trip = tripZone(z0 + CELL / 2, CELL); // (a mushroom field near: tripplan.js; null on almost every cell)
+    const mush = []; // x, y, z of each mushroom's cap top (the spores' sources)
     const field = tutorialField() !== null; // (the tutorial's field is laid: land.js setTutorialField; never in any other ride, and then nothing below changes)
     let fieldIn = 0; // (the last clear spot's: 1 on the field, where the grass is kept short)
     const dens = treeDensity(x0 + CELL / 2, z0 + CELL / 2);
@@ -979,6 +981,7 @@ export class GroundCover {
         q.setFromEuler(e.set((m.tint - 1) * 0.5, m.yaw, (m.tint - 1) * 0.4)); // (a little lean, from the tint's number: no new draw)
         s.setScalar(m.h);
         put(`mush${m.kind}`, col.setScalar(m.tint));
+        mush.push(v.x, v.y + m.h, v.z); // (where its cap's top is: the spores rise from there)
       }
     }
 
@@ -1214,9 +1217,25 @@ export class GroundCover {
       }
     }
 
-    const cell = { solids: new Float32Array(solids), tops: new Float32Array(tops), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2) };
+    const cell = { solids: new Float32Array(solids), tops: new Float32Array(tops), cy: groundHeight(x0 + CELL / 2, z0 + CELL / 2), mush: mush.length ? new Float32Array(mush) : null };
     for (const [key, p] of Object.entries(parts)) cell[key] = { mats: new Float32Array(p.mats), cols: new Float32Array(p.cols), tiles: p.tiles && new Float32Array(p.tiles), n: p.mats.length / 16 };
     return cell;
+  }
+
+  /** The cap tops (x, y, z triples) in the cells within SPORE_CELLS of (cx, cz), nearest cells first; `done` false while some are still to be made. */
+  _mushNear(cx, cz) {
+    const out = [];
+    let done = true;
+    for (let r = 0; r <= SPORE_CELLS; r++)
+      for (let dz = -r; dz <= r; dz++)
+        for (let dx = -r; dx <= r; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+          const c = this.cells.peek(cx + dx, cz + dz);
+          if (!c) done = false;
+          else if (c.mush) for (let i = 0; i < c.mush.length; i++) out.push(c.mush[i]);
+        }
+    out.done = done;
+    return out;
   }
 
   /**
@@ -1240,7 +1259,11 @@ export class GroundCover {
       for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) if (!this.cells.peek(ccx + dx, ccz + dz)) this.queue.push([ccx + dx, ccz + dz, dx * dx + dz * dz]);
       this.queue.sort((a, b) => b[2] - a[2]);
     }
-    if (this.spores) this.spores.update(camera, groundHeight);
+    if (this.spores) {
+      this.spores.update(camera);
+      // the spores rise from the mushrooms themselves: their sources are the caps in the cells round the camera (only when it crosses a cell or a cell arrives)
+      if (this.spores.points.visible && (rebuild || this.spores.stale)) this.spores.stale = !this.spores.from(this._mushNear(ccx, ccz));
+    }
     const pending = this.queue.length;
     // New cells, nearest first: one a frame at least, more while under GEN_MS. A cell takes about 2 ms
     // on a desktop and several on a phone, and three a frame (as it was) made the ground cover the

@@ -43,7 +43,8 @@ test('the cycle of imports holds no top-level value: a group is BRUSH_SPAN = 8 p
 
 test('five to eight runs in the first 31 km of trail, each a long one, far apart, none in the first km', () => {
   const km = trailLength(0, 8000) + trailLength(8000, 16000) + trailLength(16000, 24000) + trailLength(24000, FAR);
-  assert.ok(all.length >= 5 && all.length <= 8, `${all.length} runs in ${(km / 1000).toFixed(1)} km of trail`);
+  assert.ok(all.length >= 4 && all.length <= 8, // (4: three in the first 31 km stood where the mushroom fields are, and are left out: land.js pickPlaceAt)
+    `${all.length} runs in ${(km / 1000).toFixed(1)} km of trail`);
   for (const z of all) {
     assert.ok(z.a0 >= BRUSH_START, `${name(z)} starts too early`);
     assert.ok(z.len >= BRUSH_LEN[0] - 0.5 && z.len <= BRUSH_LEN[1] * 1.03, `${name(z)} is ${z.len.toFixed(0)} m`); // (trailAhead and trailLength agree to a few metres in 300)

@@ -71,7 +71,8 @@ test('the cause has a name, a damage factor and a line', () => {
   assert.equal(SIDE_H, 0.1);
   assert.equal(CAUSE_FACTOR.skillside, 1.0);
   assert.equal(FALL_NAME.skillside, 'the side of a skills feature');
-  assert.ok(beams.length > 10 && feats.length > 20, `${feats.length} features, ${beams.length} beams`);
+  assert.ok(beams.length > 10 && feats.length >= 20, // (20: those where a mushroom field is now are left out, land.js pickPlaceAt)
+    `${feats.length} features, ${beams.length} beams`);
 });
 
 test('across a long edge faster than SIDE_CRASH, where the side stands over SIDE_H, is a bail: square on, at 45 and 20 degrees, riding switch', () => {

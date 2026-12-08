@@ -17,7 +17,8 @@ const drops = trailSteepDrops(0, END);
 const key = (list) => list.map((d) => `${d.s}:${d.h.toFixed(3)}:${d.side}`).join(' ');
 
 test('there is one every 600 to 1200 m of ordinary trail, the first soon after the tutorial signs', () => {
-  assert.ok(drops.length >= 24 && drops.length <= 45, `${drops.length} steep drops in 31 km`);
+  assert.ok(drops.length >= 22 && drops.length <= 45, // (22: three in the first 31 km stood where the mushroom fields are, and are left out: land.js pickPlaceAt)
+    `${drops.length} steep drops in 31 km`);
   assert.ok(drops[0].s >= STEEP_START && drops[0].s < 600, `the first is at ${drops[0].s}`);
   let worst = 0;
   for (let i = 1; i < drops.length; i++) {

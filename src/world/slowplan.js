@@ -42,8 +42,8 @@
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { sectionRocks, grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
-import { trailBrush } from './brushplan.js';
+import { sectionRocks, grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, pickRutSections as trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
+import { pickBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 const SEED = 51677;
@@ -202,7 +202,7 @@ export function excluded(lo, top, extra, kind = 'split') {
   for (const d of trailSteepDrops(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.s - (kind === 'boulders' ? GARDEN_STEEP : 112), d.s + 60]); // (a steep drop's footprint and sign, and the approach on which friends lead up to its lip to stop and look: buddy.js _ponder; a garden's footprint may end GARDEN_STEEP + STRAIGHT before the lip)
   for (const d of trailLongSteeps(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
   for (const d of trailRutSections(lo - PLACE_PERIOD, top + PLACE_PERIOD)) no.push([d.a - 20, d.b + 20]);
-  for (const z of trailBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
+  for (const z of pickBrush(lo - 2 * PLACE_PERIOD, top + PLACE_PERIOD)) no.push([z.a0 - 20, z.b0 + 20]);
   for (const h of grandHillZones()) no.push([h.a - 20, h.b + 20]); // (a grand hill's hillside)
   for (const f of flowZones()) no.push([f.a - 40, f.b + 20]); // (a flow section and its sign)
   return no;
@@ -866,24 +866,29 @@ export function slabAt(x, z, ground, out) {
 // --- Asking about them -------------------------------------------------------------------------
 
 /** Every boulder garden whose middle is in [s0, s1), in order. */
-export function trailBoulders(s0, s1, out = []) {
-  return listKind('boulders', s0, s1, out);
+export function trailBoulders(s0, s1, out = [], all = false) {
+  return listKind('boulders', s0, s1, out, all);
 }
+/** (the pickers' lists: every one, those left out of a mushroom field included; land.js pickPlaceAt) */
+export const pickBoulders = (s0, s1, out = []) => trailBoulders(s0, s1, out, true);
+export const pickSplits = (s0, s1, out = []) => trailSplits(s0, s1, out, true);
 /** Every trail split whose middle is in [s0, s1), in order. */
-export function trailSplits(s0, s1, out = []) {
-  return listKind('split', s0, s1, out);
+export function trailSplits(s0, s1, out = [], all = false) {
+  return listKind('split', s0, s1, out, all);
 }
-function listKind(kind, s0, s1, out) {
+/** An area that would stand in a mushroom field (land.js pickPlaceAt): laid out in the chain, left out of the world. */
+const away = (z) => z.out ?? (z.out = !z.was && inMushroomField(z.a0, z.b0));
+function listKind(kind, s0, s1, out, all = false) {
   for (let g = Math.max(0, Math.floor(s0 / SLOW_SPAN) - 1); g * SLOW_SPAN < s1; g++) {
-    for (const z of groupAt(g)) if (!z.was && z.kind === kind && z.s >= s0 && z.s < s1) out.push(z);
+    for (const z of groupAt(g)) if (!z.was && (all || !away(z)) && z.kind === kind && z.s >= s0 && z.s < s1) out.push(z);
   }
   return out;
 }
 /** The garden or split whose footprint, widened by `margin` m of trail parameter, holds s; or null. */
-export function slowZone(s, margin = 0) {
+export function slowZone(s, margin = 0, all = false) {
   const g = Math.floor(s / SLOW_SPAN);
   for (let i = g + (s + margin >= (g + 1) * SLOW_SPAN ? 1 : 0); i >= g - 1; i--) {
-    for (const z of groupAt(i)) if (!z.was && s >= z.a0 - margin && s <= z.b0 + margin) return z;
+    for (const z of groupAt(i)) if (!z.was && (all || !away(z)) && s >= z.a0 - margin && s <= z.b0 + margin) return z;
   }
   return null;
 }
@@ -893,8 +898,8 @@ export function splitZone(s, margin = 0) {
   return z && z.kind === 'split' ? z : null;
 }
 /** 1 on a garden's or a split's footprint, easing to 0 over SLOW_EASE beyond it: land.js ordinary() is at most 1 less this. */
-export function slowHold(s) {
-  const z = slowZone(s, SLOW_EASE);
+export function slowHold(s, all = false) {
+  const z = slowZone(s, SLOW_EASE, all);
   return z ? 1 - smoothstep(0, SLOW_EASE, Math.max(z.a0 - s, s - z.b0)) : 0;
 }
 

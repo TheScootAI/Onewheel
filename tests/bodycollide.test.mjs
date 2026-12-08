@@ -234,7 +234,7 @@ function cabinPart(c, q, face) {
 
 test('a cabin: its chimney, porch posts and wood pile are solid; ridden into from several angles a fall, slowly a bump', () => {
   const cabins = trailCabins(0, 31200);
-  assert.ok(cabins.length >= 8, `${cabins.length} cabins`);
+  assert.ok(cabins.length >= 7, `${cabins.length} cabins`); // (7: a mushroom field takes the cabin slot of every 24th, land.js isMushroomSlot)
   const lakeCabins = trailGreatLakes(0, 60000).map((p) => p.cabin).filter(Boolean);
   assert.ok(lakeCabins.length >= 3, `${lakeCabins.length} great lake cabins`);
   for (const c of [...cabins, ...lakeCabins]) for (const q of cabinParts(c)) {

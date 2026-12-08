@@ -238,12 +238,13 @@ plough in deep faster than about 15 mph and they take your legs. The first is ab
 charred bare trees on black and ash-grey ground, with just a couple of bright flowers by the tread,
 signs of hope. Only a look; it rides like the trail around it. The first is about 2.6 km in.
 
-**Mushroom trip.** About 4 km in (then roughly every 17 km) the forest floor fills with mushrooms:
-red spotted caps, tan ones, violet ones that glow a little, a few at first and more and bigger
-toward a gate 160 m on, with glowing spores drifting by. Only a look, off the tread, nothing to hit.
-This is its first part; the change to the Low-poly world, the giant mushrooms and the friends'
-talk come next. `?trip=1` lays one just ahead of the start, `?trip=0` none, `?tripscale=<n>` how
-much they grow.
+**Mushroom trip.** About 3 km in (then roughly every 17 km) the trail crosses a mushroom field, a
+place of its own: half a kilometre of open meadow with nothing on the tread, where the grass gives
+way to mushrooms, a few at first and then nothing but red spotted caps, tan ones and violet ones
+that glow a little, with spores rising off them. At its far end the trees become giant mushrooms
+for a while. Only a look, off the tread, nothing to hit. Next: the change to the Low-poly world
+and the friends' talk. Start at "Mushroom field"; `?trip=1` lays one just ahead of the start,
+`?trip=0` none, `?tripscale=<n>` how much they grow.
 
 **Vistas and long views.** Down every third mountain (the first about 1.4 km in) the forest is gone
 from the face: open meadow, thinner haze, the trail winding away across the valley far below. From

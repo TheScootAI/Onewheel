@@ -31,8 +31,9 @@ function glide(s, v) {
 test('every other animal is where it was: Bigfoot is not in faunaBetween (skills features read it)', () => {
   // the whole spawn list for 31 km of z, hashed on main before Bigfoot came (373 animals)
   const list = faunaBetween(0, Z, 1);
-  assert.equal(list.length, 373);
-  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), 'da726a68cf5a7837');
+  // (383 and its hash since the mushroom fields: a field's open meadow and the features left out of it change where the animals may be. Before: 373, da726a68cf5a7837)
+  assert.equal(list.length, 383);
+  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), '911c9a40c4d0983c');
   assert.ok(!list.some((a) => a.species === 'bigfoot'));
   assert.ok(!('bigfoot' in SPECIES), 'kept out of SPECIES: the tests that meet every species there would want him on every ride');
 });

@@ -6,7 +6,7 @@ import { clamp, makeNoise2D, makeRng, hash2i, smoothstep } from '../util.js';
 import { parseSection, compileSection, WORLD_KINDS, SECTION_START, SECTION_ZONE, SECTION_MARGIN, DEFAULT_CURVE_SPAN, DEFAULT_HEIGHT_SPAN, SHIFT_IN, HEIGHT_IN, HEIGHT_OUT, shiftOut } from './sections.js'; // (the editor's sections: see "Sections" at the end)
 import { SW_HALF, SW_CORE, SW_A, SW_P, SW_ZIG, SW_LINE, SW_DROP, sidewinderProfile, profileAt } from './sidewinder.js';
 import { skillSurface, skillDeckAt, skillNearOwn, trailSkills, skillDeck, skillSpec, skillRecord, skillLineY, skillPoint, skillDistance } from './skillplan.js'; // (a cycle: that file reads this one, at call time only)
-import { brushHold, trailBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
+import { brushHold, trailBrush, pickBrush } from './brushplan.js'; // (likewise: a brush run keeps the tread to itself, see ordinary)
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH, trailBermJumps } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { lakePlan } from './lakeplan.js'; // (likewise: what stands at a great lake, for "Sections" only)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
@@ -1319,7 +1319,23 @@ const PLACE_ORDER = ['meadow', 'mountain', 'stream', 'lake', 'cabin', 'river'];
 export function slotType(k) {
   if (k < 1) return null;
   if (swOfSlot(k) >= 0) return 'sidewinder';
+  if (isMushroomSlot(k)) return 'mushroom'; // (a mushroom field takes a cabin's slot: "Mushroom field" below)
   return isGreatLakeSlot(k) ? 'greatlake' : PLACE_ORDER[(k - 1) % PLACE_ORDER.length]; // (a great lake takes a meadow's slot)
+}
+// A mushroom field (the owner: "I feel like you need a new section for the mushroom field rather than adding it to an
+// existing area?"; docs/features/mushroom-trip.md): a place of its own, in the cabin's slot of every TRIP_GROUP-th
+// group of slots (slot 5, 29, 53 ...: about 17 km of trail apart; the first about 3.6 km in). Open meadow ground across
+// MUSH_FIELD_RADIUS either side, on the land as it lies (nothing levelled: it is gentle where the trail already is), the
+// tread its own (ordinary 0: no rollers, kickers, rocks or roots), and every picker keeps off it as it keeps off a
+// place (its half and a margin), so nothing else stands in it by construction. What grows there (the mushrooms, the
+// spores) and the trip that follows its far end are pictures only: world/tripplan.js, groundcover.js, mushrooms.js.
+export const MUSH_FIELD_SLOT = [5, 24]; // the first slot, then one in every this many (tripplan.js TRIP_SPAN is 24 slots)
+export const MUSH_FIELD_HALF = 240; // m of trail parameter either side of its middle (about 530 m of trail of open field; under half a slot, so placeNear never hands its edge to a neighbour)
+const MUSH_FIELD_RADIUS = 62; // m across the trail the field is open (a ragged edge, as a meadow's)
+let pickView = false; // true while pickPlaceAt builds a slot as it was before the fields (a cabin)
+function isMushroomSlot(k) {
+  if (pickView || course === 'sidewinder' || k < MUSH_FIELD_SLOT[0] || (k - MUSH_FIELD_SLOT[0]) % MUSH_FIELD_SLOT[1] !== 0) return false;
+  return swOfSlot(k) < 0 && PLACE_ORDER[(k - 1) % PLACE_ORDER.length] === 'cabin';
 }
 const places = new Map();
 const win = (s, s0, half, ramp) => 1 - smoothstep(half, half + ramp, Math.abs(s - s0));
@@ -1337,7 +1353,7 @@ function makePlace(k) {
   const rng = makeRng(hash2i(k, 4517, SEED));
   const type = slotType(k);
   const jitter = (rng() - 0.5) * 60;
-  const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' || isLongBridgeSlot(k) ? 0 : jitter); // a mountain fills its slot: no room to shift (nor a long bridge's river)
+  const s0 = k * PLACE_PERIOD + (type === 'mountain' || type === 'greatlake' || type === 'mushroom' || isLongBridgeSlot(k) ? 0 : jitter); // (a mushroom field fills its slot too) // a mountain fills its slot: no room to shift (nor a long bridge's river)
   const p = { k, type, s0, side: rng() < 0.5 ? -1 : 1, level: smoothBase(s0), seed: rng() * 100 };
   if (type === 'mountain') {
     const m = mountain(k);
@@ -1382,6 +1398,9 @@ function makePlace(k) {
     while (d < 20 && glWater(g, trailX(ds) + ux * d, ds + uz * d) > 1.5) d += 0.25;
     p.dock = { s: ds, x: trailX(ds) + ux * d, z: ds + uz * d, ux, uz };
     // (lakeplan.js lays out the rest: the boats, the birds, the benches)
+  } else if (type === 'mushroom') {
+    p.half = MUSH_FIELD_HALF; // along the trail
+    p.radius = MUSH_FIELD_RADIUS; // either side of it
   } else if (type === 'meadow') {
     p.half = 85 + rng() * 35; // along the trail
     p.radius = 55 + rng() * 30; // either side of it
@@ -1448,6 +1467,38 @@ export function placeAt(k) {
   }
   return p;
 }
+/**
+ * The place in slot k as the pickers see it (the trail's features: steep drops, long steeps, ruts, skills, brush,
+ * boulders, burns ...): a mushroom field's slot as the cabin it was before the fields came. Each picker lays its
+ * features out exactly as before, and those that would stand in a field (inMushroomField) are left out of the
+ * world, still counted, so every other one stays where it was (the grand hills' rule: "displaced features stay
+ * counted"). Everything else reads placeAt.
+ */
+const pickPlaces = new Map();
+export function pickPlaceAt(k) {
+  if (!isMushroomSlot(k)) return placeAt(k);
+  let p = pickPlaces.get(k);
+  if (p === undefined) {
+    pickView = true;
+    try {
+      p = makePlace(k);
+    } finally {
+      pickView = false;
+    }
+    pickPlaces.set(k, p);
+  }
+  return p;
+}
+export const MUSH_FIELD_CLEAR = 40; // m of trail parameter beyond a field's ends that a feature's footprint keeps off
+/** True if trail parameters a to b come within `margin` of a mushroom field (a feature there is left out: pickPlaceAt). */
+export function inMushroomField(a, b = a, margin = MUSH_FIELD_CLEAR) {
+  for (let k = Math.round(a / PLACE_PERIOD) - 1, k1 = Math.round(b / PLACE_PERIOD) + 1; k <= k1; k++) {
+    if (!isMushroomSlot(k)) continue;
+    const s0 = k * PLACE_PERIOD; // (a field fills its slot: no jitter)
+    if (b > s0 - MUSH_FIELD_HALF - margin && a < s0 + MUSH_FIELD_HALF + margin) return true;
+  }
+  return false;
+}
 /** The place whose slot covers trail parameter s (or world z: near the trail they agree to a few metres). */
 const placeNear = (s) => placeAt(Math.round(s / PLACE_PERIOD));
 /** Every place with its centre in [s0, s1). */
@@ -1464,13 +1515,13 @@ export function trailPlaces(s0, s1, out = []) {
  * 1 on ordinary trail, 0 where the tread has been levelled for a place (beside water):
  * no rollers, kickers, drops, rocks or roots there. A meadow keeps them all.
  */
-function ordinary(s) {
+function ordinary(s, pick = false) {
   // (a brush run has the tread to itself as well: smooth sailing, brushplan.js. Taken as the least of
   // the two, so where its ease overlaps another's nothing jumps)
   // (and so does a boulder garden or a trail split, slowplan.js)
-  return Math.min(ordinaryOwn(s), 1 - brushHold(s), 1 - slowHold(s));
+  return Math.min(ordinaryOwn(s, pick), 1 - brushHold(s, pick), 1 - slowHold(s, pick)); // (pick: as the pickers see it, pickPlaceAt)
 }
-function ordinaryOwn(s) {
+function ordinaryOwn(s, pick = false) {
   const pz = pumpAt(s); // a pump track has its own rollers, and nothing to trip over
   if (pz) return 0;
   const fh = flowHold(s); // a flow section: berms and nothing else
@@ -1483,11 +1534,12 @@ function ordinaryOwn(s) {
       if (z && s < z.b + 14) return smoothstep(2, 14, s <= z.a ? z.a - s : s - z.b);
     }
   }
-  const steep = Math.max(steepZone(s), longZone(s), rutZone(s), hillZone(s));
+  const steep = Math.max(steepZone(s, pick), longZone(s, pick), rutZone(s, pick), hillZone(s));
   if (steep > 0) return 1 - steep; // a steep drop, a long steep, a rut section or a grand hill has the tread to itself (see "Steep drops", "Long steeps", "Rut sections")
-  const p = placeNear(s);
+  const p = pick ? pickPlaceAt(Math.round(s / PLACE_PERIOD)) : placeNear(s); // (pick: as the pickers see it, pickPlaceAt)
   if (p && p.type === 'mountain') return 1 - win(s, p.s0, MTN_CORE + 10, 30); // a climb is feature enough
   if (p && p.type === 'sidewinder') return 1 - win(s, p.s0, SW_HALF - 30, 30); // and so is a descent
+  if (p && p.type === 'mushroom') return 1 - win(s, p.s0, p.half, 30); // and a mushroom field: nothing on the tread
   return p && p.flat ? 1 - win(s, p.s0, p.flat[0] + 10, 30) : 1;
 }
 
@@ -1841,9 +1893,9 @@ function makeSteep(k) {
   if (!keep) return null;
   // where a lip may not be: [from, to] in trail parameter
   const no = [[-Infinity, STEEP_START]];
-  const prev = steepSlot(k - 1) || steepSlot(k - 2);
+  const prev = steepChain(k - 1) || steepChain(k - 2);
   if (prev) no.push([-Infinity, prev.s + STEEP_SPACING]);
-  for (const p of [placeAt(k), placeAt(k + 1)]) {
+  for (const p of [pickPlaceAt(k), pickPlaceAt(k + 1)]) {
     if (!p) continue;
     // (a meadow keeps its features, but its barn stands near the middle)
     const r = p.type === 'mountain' ? MTN_HALF + 12 : p.type === 'sidewinder' ? SW_HALF + 12 : p.flat ? p.flat[0] + p.flat[1] + 12 : 56;
@@ -1883,7 +1935,7 @@ function makeSteep(k) {
   }
   return null;
 }
-function steepSlot(k) {
+function steepChain(k) {
   if (k < 0) return null;
   let d = steeps.get(k);
   if (d === undefined) {
@@ -1894,18 +1946,24 @@ function steepSlot(k) {
   }
   return d;
 }
+/** The steep drop in slot k, or null (one that would stand in a mushroom field is counted in the chain, steepChain, and left out here). */
+function steepSlot(k) {
+  const d = steepChain(k);
+  if (d && d.out === undefined) d.out = inMushroomField(d.s - STEEP_BEFORE - 12, d.end + STEEP_CLIMB_OUT + 12);
+  return d && !d.out ? d : null;
+}
 /** The steep drop whose footprint (climb, face, hollow) covers trail parameter s, or null. */
-function steepNear(s) {
+function steepNear(s, pick = false) {
   const k = Math.floor(s / PLACE_PERIOD);
   for (let i = k + 1; i >= k - 1; i--) {
-    const d = steepSlot(i);
+    const d = pick ? steepChain(i) : steepSlot(i);
     if (d && s > d.s - STEEP_BEFORE - 12 && s < d.s + STEEP_AFTER + 12) return d;
   }
   return null;
 }
 /** 1 inside a steep drop's footprint, 0 away from it, eased over the last 12 m at each end. */
-function steepZone(s) {
-  const d = steepNear(s);
+function steepZone(s, pick = false) {
+  const d = steepNear(s, pick);
   return d ? 1 - smoothstep(0, 12, Math.max(d.s - STEEP_BEFORE - s, s - d.s - STEEP_AFTER)) : 0;
 }
 /** What a steep drop adds to the tread's height at trail parameter s (0 away from one). */
@@ -1930,9 +1988,11 @@ function steepProfile(s) {
  * its steepest), w (metres of trail per metre of s there), side (+1: its sign stands on the +x
  * side), heading }. Read-only objects, in order.
  */
-export function trailSteepDrops(s0, s1, out = []) {
+/** (the pickers' list: every one, those left out of a mushroom field included; pickPlaceAt) */
+export const pickSteepDrops = (s0, s1, out = []) => trailSteepDrops(s0, s1, out, true);
+export function trailSteepDrops(s0, s1, out = [], all = false) {
   for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD)); k * PLACE_PERIOD < s1; k++) {
-    const d = steepSlot(k);
+    const d = all ? steepChain(k) : steepSlot(k);
     if (d && d.s >= s0 && d.s < s1) out.push(d);
   }
   return out;
@@ -1981,8 +2041,9 @@ function steepSign(d) {
   return d.sign;
 }
 /** The STEEP DROP signs standing at trail parameters in [s0, s1), in order. */
-export function trailSteepSigns(s0, s1, out = []) {
-  for (const d of trailSteepDrops(s0, s1 + STEEP_SIGN_LEAD + 12)) {
+export const pickSteepSigns = (s0, s1, out = []) => trailSteepSigns(s0, s1, out, true); // (the pickers': with those left out of a mushroom field)
+export function trailSteepSigns(s0, s1, out = [], all = false) {
+  for (const d of trailSteepDrops(s0, s1 + STEEP_SIGN_LEAD + 12, [], all)) {
     const g = steepSign(d);
     if (g && g.s >= s0 && g.s < s1) out.push(g);
   }
@@ -2113,7 +2174,7 @@ function makeLong(k) {
   // the run-up, the face and the run-out with half of each climb out of it. (a metre of trail is never
   // more than a metre of s, so footprints in metres of trail laid on s are never too short)
   const no = [];
-  for (const p of [placeAt(k - 1), placeAt(k), placeAt(k + 1)]) {
+  for (const p of [pickPlaceAt(k - 1), pickPlaceAt(k), pickPlaceAt(k + 1)]) {
     if (!p) continue;
     // a mountain's or a great lake's zone, the tread levelled beside water or at a cabin, a meadow's barn
     // (and the reach of any place that states a half length)
@@ -2132,12 +2193,12 @@ function makeLong(k) {
   }
   // the short steep drops stay exactly where they are: the two footprints keep LONG_CLEAR of ordinary trail between them
   for (let i = k - 2; i <= k + 2; i++) {
-    const d = steepSlot(i);
+    const d = steepChain(i);
     if (d) no.push([d.s - STEEP_BEFORE - LONG_CLEAR, d.s + STEEP_AFTER + LONG_CLEAR, false]);
   }
   for (const L of hillLines4()) no.push([L.a - 40, L.e + 40, false]); // (and a grand hill)
   for (const f of flowList()) no.push([f.a - 40, f.b + 40, false]); // (and a flow section)
-  const prev = longSlot(k - 1) || longSlot(k - 2) || longSlot(k - 3);
+  const prev = longChain(k - 1) || longChain(k - 2) || longChain(k - 3);
   const first = Math.max(LONG_START, prev ? prev.s + LONG_SPACING : -Infinity);
   /** True if a footprint from a to b, its core from ca to cb, is clear of them all. */
   const clear = (a, b, ca, cb) => no.every(([x, y, core]) => (core ? cb < x || ca > y : b < x || a > y));
@@ -2248,7 +2309,7 @@ function buildLong(k, s, len, grade, side, ruts, share = 0.38) {
   d.off = off;
   return d;
 }
-function longSlot(k) {
+function longChain(k) {
   if (k < 0) return null;
   let d = longs.get(k);
   if (d === undefined) {
@@ -2258,12 +2319,18 @@ function longSlot(k) {
   }
   return d;
 }
+/** The long steep in slot k, or null (as steepSlot: one in a mushroom field stays in the chain, longChain, and out of the world). */
+function longSlot(k) {
+  const d = longChain(k);
+  if (d && d.out === undefined) d.out = inMushroomField(d.a, d.b);
+  return d && !d.out ? d : null;
+}
 /** The long steep whose footprint covers trail parameter s (with `margin` more either end), or null. */
-function longNear(s, margin = 0) {
+function longNear(s, margin = 0, pick = false) {
   if (s < LONG_START - 400) return null;
   const k = Math.floor(s / PLACE_PERIOD);
   for (let i = k + 1; i >= k - 1; i--) {
-    const d = longSlot(i);
+    const d = pick ? longChain(i) : longSlot(i);
     if (d && s > d.a - margin && s < d.b + margin) return d;
   }
   return null;
@@ -2283,8 +2350,8 @@ function longT(d, s) {
   return (lo + (s - S[lo]) / (S[hi] - S[lo]) - d.n0) * d.STEP;
 }
 /** 1 inside a long steep's footprint, 0 away from it, eased over 12 m beyond each end. */
-function longZone(s) {
-  const d = longNear(s, 12);
+function longZone(s, pick = false) {
+  const d = longNear(s, 12, pick);
   return d ? 1 - smoothstep(0, 12, Math.max(d.a - s, s - d.b)) : 0;
 }
 const LONG_SIDE = [3, 2.6, 34]; // the hillside follows the design out to [0] m from the centre line, then eases back to the land over [1] m per metre of cut or fill (no more than [2] m in all)
@@ -2457,9 +2524,11 @@ function longAhead(s, ahead) {
  * (m across), hw (half width), dep (depth on the face), ... }], a / b (trail parameters where the
  * footprint begins and ends) }. Read-only objects, in order.
  */
-export function trailLongSteeps(s0, s1, out = []) {
+/** (the pickers' list: every one, those left out of a mushroom field included; pickPlaceAt) */
+export const pickLongSteeps = (s0, s1, out = []) => trailLongSteeps(s0, s1, out, true);
+export function trailLongSteeps(s0, s1, out = [], all = false) {
   for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD)); k * PLACE_PERIOD < s1; k++) {
-    const d = longSlot(k);
+    const d = all ? longChain(k) : longSlot(k);
     if (d && d.s >= s0 && d.s < s1) out.push(d);
   }
   return out;
@@ -2483,8 +2552,9 @@ function longSign(d) {
   return d.sign;
 }
 /** The LONG STEEP signs standing at trail parameters in [s0, s1), in order. */
-export function trailLongSigns(s0, s1, out = []) {
-  for (const d of trailLongSteeps(s0, s1 + LONG_SIGN_LEAD + 12)) {
+export const pickLongSigns = (s0, s1, out = []) => trailLongSigns(s0, s1, out, true); // (the pickers': with those left out of a mushroom field)
+export function trailLongSigns(s0, s1, out = [], all = false) {
+  for (const d of trailLongSteeps(s0, s1 + LONG_SIGN_LEAD + 12, [], all)) {
     const g = longSign(d);
     if (g && g.s >= s0 && g.s < s1) out.push(g);
   }
@@ -2619,7 +2689,7 @@ function makeRutSec(k) {
   if (!keep || B + PLACE_PERIOD <= RUT_START) return null;
   // where it may not reach, in trail parameter (a metre of trail is never more than a metre of s)
   const no = [];
-  for (const p of [placeAt(k - 1), placeAt(k), placeAt(k + 1)]) {
+  for (const p of [pickPlaceAt(k - 1), pickPlaceAt(k), pickPlaceAt(k + 1)]) {
     if (!p) continue;
     const r = Math.max(56, p.type === 'mountain' ? MTN_HALF + 12 : 0, p.type === 'sidewinder' ? SW_HALF + 12 : 0, p.type === 'greatlake' ? 300 : 0, p.flat ? p.flat[0] + p.flat[1] + 12 : 0, p.half ? p.half + 12 : 0);
     no.push([p.s0 - r, p.s0 + r]);
@@ -2632,16 +2702,16 @@ function makeRutSec(k) {
     if (lm === 'powerline') no.push([m - 80, m + 80]); // (the others stand off the tread, and ruts change nothing but the tread)
   }
   for (let i = k - 2; i <= k + 2; i++) {
-    const d = steepSlot(i);
+    const d = steepChain(i);
     if (d) no.push([d.s - STEEP_BEFORE - RUT_CLEAR, d.s + STEEP_AFTER + RUT_CLEAR]);
-    const q = longSlot(i);
+    const q = longChain(i);
     if (q) no.push([q.a - RUT_CLEAR, q.b + RUT_CLEAR]);
   }
   // a brush run (brushplan.js, which never reads this: it is picked first) keeps its smooth tread and its approaches
-  for (const z of trailBrush(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([z.a0 - RUT_CLEAR, z.b0 + RUT_CLEAR]);
+  for (const z of pickBrush(B - 2 * PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([z.a0 - RUT_CLEAR, z.b0 + RUT_CLEAR]);
   for (const L of hillLines4()) no.push([L.a - RUT_CLEAR, L.e + RUT_CLEAR]); // a grand hill has ruts of its own
   for (const f of flowList()) no.push([f.a - RUT_CLEAR, f.b + RUT_CLEAR]); // and a flow section is smooth
-  const prev = rutSecSlot(k - 1) || rutSecSlot(k - 2) || rutSecSlot(k - 3);
+  const prev = rutSecChain(k - 1) || rutSecChain(k - 2) || rutSecChain(k - 3);
   const first = Math.max(RUT_START, prev ? prev.end + RUT_SPACING : -Infinity);
   // straight (no berm on it: those begin at bends tighter than 45 m) and on level ground
   const ok = (s) => {
@@ -2666,7 +2736,7 @@ function makeRutSec(k) {
   }
   return null;
 }
-function rutSecSlot(k) {
+function rutSecChain(k) {
   if (k < 0) return null;
   let d = rutSecs.get(k);
   if (d === undefined) {
@@ -2676,19 +2746,25 @@ function rutSecSlot(k) {
   }
   return d;
 }
+/** The rut section in slot k, or null (as steepSlot: one in a mushroom field is left out). */
+function rutSecSlot(k) {
+  const d = rutSecChain(k);
+  if (d && d.out === undefined) d.out = inMushroomField(d.a, d.b);
+  return d && !d.out ? d : null;
+}
 /** The rut section whose footprint covers trail parameter s (with `margin` more either end), or null. */
-function rutSecNear(s, margin = 0) {
+function rutSecNear(s, margin = 0, pick = false) {
   if (s < RUT_START - 100) return null;
   const k = Math.floor(s / PLACE_PERIOD);
   for (let i = k + 1; i >= k - 1; i--) {
-    const d = rutSecSlot(i);
+    const d = pick ? rutSecChain(i) : rutSecSlot(i);
     if (d && s > d.a - margin && s < d.b + margin) return d;
   }
   return null;
 }
 /** 1 inside a rut section, 0 away from it, eased over 12 m beyond each end (ordinary: nothing else on the tread there). */
-function rutZone(s) {
-  const d = rutSecNear(s, 12);
+function rutZone(s, pick = false) {
+  const d = rutSecNear(s, 12, pick);
   return d ? 1 - smoothstep(0, 12, Math.max(d.a - s, s - d.b)) : 0;
 }
 /** How deep a section's grooves are, t m of trail from its start (0..1). */
@@ -2708,9 +2784,11 @@ function secRutDep(r, t) {
  * len (m of trail), pattern ('wander' | 'cross' | 'fork'), x, z, ruts: [{ c0, c1, ta, tb, hw, dep, w, lam, ph, f }],
  * a / b (the trail parameters its strip and zone run between) }. Read-only objects, in order.
  */
-export function trailRutSections(s0, s1, out = []) {
+/** (the pickers' list: every one, those left out of a mushroom field included; pickPlaceAt) */
+export const pickRutSections = (s0, s1, out = []) => trailRutSections(s0, s1, out, true);
+export function trailRutSections(s0, s1, out = [], all = false) {
   for (let k = Math.max(0, Math.floor(s0 / PLACE_PERIOD) - 1); k * PLACE_PERIOD < s1; k++) {
-    const d = rutSecSlot(k);
+    const d = all ? rutSecChain(k) : rutSecSlot(k);
     if (d && d.s >= s0 && d.s < s1) out.push(d);
   }
   return out;
@@ -3321,17 +3399,20 @@ const DROP_LIP = 33; // offset of the lip within the period; the fall takes the 
 const DROP_HEIGHT = 0.8;
 const mod = (s, m) => ((s % m) + m) % m;
 // (none beside a berm jump, bermjumps.js: the bench under its ramp and landing is the tread's height, so the tread is plain there; its rocks and roots stay)
-const rollerGate = (s) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s) * (1 - jumpHold(s));
-const kickerGate = (s) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s)) * ordinary(s) * (1 - jumpHold(s));
+const rollerGate = (s, pick = false) => smoothstep(0.35, 0.6, nB(s / 140, 77.7)) * ordinary(s, pick) * (1 - jumpHold(s, pick));
+const kickerGate = (s, pick = false) => smoothstep(0.38, 0.52, nC(s / 95, 12.3)) * (1 - rollerGate(s, pick)) * ordinary(s, pick) * (1 - jumpHold(s, pick));
 /** False on a kicker's ramp (the tread's own, from its foot to its lip): skillplan.js keeps its features and their run-ins off them. */
-const treadPlain = (s) => !(kickerGate(s) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
+const treadPlain = (s, pick = false) => !(kickerGate(s, pick) > 0 && mod(s, KICKER_PERIOD) < KICKER_LENGTH);
+const pickTreadPlain = (s) => treadPlain(s, true); // (the pickers': skillplan.js)
 /** Ordinary trail at s as far as places and zones go (ordinary() is 1; the profile's gates are not asked): for bermjumps.js's picker, which must not read the profile. */
 export const treadFree = (s) => ordinaryOwn(s) === 1 && brushHold(s) === 0 && slowHold(s) === 0;
+/** treadFree as the pickers see it (bermjumps.js): the features left out of a mushroom field still hold their tread (pickPlaceAt). */
+export const pickTreadFree = (s) => ordinaryOwn(s, true) === 1 && brushHold(s, true) === 0 && slowHold(s, true) === 0;
 // the gate is read at the lip, so one whole climb + ledge shares a single height
-const dropGate = (s) => {
+const dropGate = (s, pick = false) => {
   const lip = Math.floor(s / DROP_PERIOD) * DROP_PERIOD + DROP_LIP;
   const size = 0.62 + 0.38 * (hash2i(Math.floor(s / DROP_PERIOD), 77, SEED) / 4294967296); // ledges of 0.5 to 0.8 m
-  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip) + rollerGate(lip))) * (ordinary(lip) === 1 && ordinary(lip - DROP_CLIMB) === 1 && jumpHold(lip - 1) === 0 && jumpHold(lip + 2) === 0 ? 1 : 0);
+  return size * smoothstep(-0.05, 0.2, nD(lip / 120, 17.9)) * (1 - smoothstep(0, 0.3, kickerGate(lip, pick) + rollerGate(lip, pick))) * (ordinary(lip, pick) === 1 && ordinary(lip - DROP_CLIMB, pick) === 1 && jumpHold(lip - 1, pick) === 0 && jumpHold(lip + 2, pick) === 0 ? 1 : 0);
 };
 
 /** The hills low-passed along the trail (+-40 m): what the tread would be with nothing built on it. */
@@ -3555,18 +3636,18 @@ function groundHeight(x, z, out, W) {
 const OB_SEG = 7; // at most one obstacle per 7 m of trail
 const obstacles = new Map();
 
-function makeObstacle(k) {
+function makeObstacle(k, pick = false) {
   const rng = makeRng(hash2i(k, 911, SEED));
   const s = (k + 0.15 + 0.7 * rng()) * OB_SEG;
   // rock gardens: long stretches where nearly every slot is filled, sparse elsewhere
   const rocky = smoothstep(0.15, 0.45, nC(s / 170, 55.5));
   if (rng() > 0.2 + 0.6 * rocky) return null;
   if (s > -12 && s < 14) return null; // a clean start
-  if (ordinary(s) < 1) return null; // and nothing to trip over at a place
+  if (ordinary(s, pick) < 1) return null; // and nothing to trip over at a place
   if (flowAt(s)) return null; // nor anywhere in a flow section (its first and last metres are still ordinary to the profile: flowHold)
   // keep the ramps, lips and landings clear
-  if (kickerGate(s) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
-  if (dropGate(s) > 0 && mod(s - (DROP_LIP - 7), DROP_PERIOD) < 18) return null;
+  if (kickerGate(s, pick) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
+  if (dropGate(s, pick) > 0 && mod(s - (DROP_LIP - 7), DROP_PERIOD) < 18) return null;
   const dx = trailDX(s);
   const inv = 1 / Math.sqrt(1 + dx * dx);
   const root = rng() < 0.42;
@@ -3578,20 +3659,22 @@ function makeObstacle(k) {
   const yaw = Math.atan(dx) + (root ? (rng() - 0.5) * 0.6 : rng() * Math.PI);
   return { k, type: root ? 'root' : 'rock', s, x: trailX(s) + inv * d, z: s - dx * inv * d, yaw, sin: Math.sin(yaw), cos: Math.cos(yaw), h, a, b, variant: rng() };
 }
-function obstacle(k) {
-  let o = obstacles.get(k);
+const pickObstacles = new Map(); // (as the pickers see the trail: pickPlaceAt)
+function obstacle(k, pick = false) {
+  const map = pick ? pickObstacles : obstacles;
+  let o = map.get(k);
   if (o === undefined) {
-    o = makeObstacle(k);
-    obstacles.set(k, o);
-    if (obstacles.size > 600) obstacles.delete(obstacles.keys().next().value);
+    o = makeObstacle(k, pick);
+    map.set(k, o);
+    if (map.size > 600) map.delete(map.keys().next().value);
   }
   return o;
 }
 
 /** Every rock / root mat whose trail parameter lies in [s0, s1). Read-only objects. */
-function trailObstacles(s0, s1, out = []) {
+function trailObstacles(s0, s1, out = [], pick = false) {
   for (let k = Math.floor(s0 / OB_SEG); k * OB_SEG < s1; k++) {
-    const o = obstacle(k);
+    const o = obstacle(k, pick);
     if (o && o.s >= s0 && o.s < s1) out.push(o);
   }
   return out;
@@ -3622,11 +3705,13 @@ function obstacleAt(x, z, out) {
 }
 
 /** Each drop whose lip lies in [s0, s1): { s (the lip), h (how far the tread falls) }. */
-function trailDrops(s0, s1, out = []) {
+const pickTrailObstacles = (s0, s1, out = []) => trailObstacles(s0, s1, out, true); // (the pickers': skillplan.js)
+const pickTrailDrops = (s0, s1, out = []) => trailDrops(s0, s1, out, true);
+function trailDrops(s0, s1, out = [], pick = false) {
   for (let k = Math.floor((s0 - DROP_LIP) / DROP_PERIOD); ; k++) {
     const s = k * DROP_PERIOD + DROP_LIP;
     if (s >= s1) break;
-    const h = dropGate(s) * DROP_HEIGHT;
+    const h = dropGate(s, pick) * DROP_HEIGHT;
     if (s >= s0 && h > 0.05) out.push({ s, h });
   }
   return out;
@@ -4779,7 +4864,7 @@ function placeDensity(x, z) {
   let dens = 1 - smoothstep(0.42, 0.72, v);
   const p = placeNear(z);
   if (!p) return dens;
-  if (p.type === 'meadow') {
+  if (p.type === 'meadow' || p.type === 'mushroom') {
     if (Math.abs(z - p.s0) > p.half + 50) return dens;
     // an open field: no trees for `radius` either side of the trail, with a ragged edge
     const edge = p.radius + 14 * nC(x / 23, z / 23 + p.seed);
@@ -6690,7 +6775,7 @@ export {
   trailX as baseTrailX, trailDX as baseTrailDX, trailAhead as baseTrailAhead, trailLength as baseTrailLength, trailCurvature as baseTrailCurvature, trailHeading as baseTrailHeading,
   wanderOnly as baseWanderOnly, nearestTrail as baseNearestTrail, groundHeight as baseGroundHeight, surfaceHeight as baseSurfaceHeight, trailHeight as baseTrailHeight,
   treeDensity as baseTreeDensity, openness as baseOpenness, dirtDistance as baseDirtDistance, bermSide as baseBermSide, bermStrength as baseBermStrength, trailBerms as baseTrailBerms,
-  trailObstacles as baseTrailObstacles, obstacleAt as baseObstacleAt, trailDrops as baseTrailDrops, treadPlain as baseTreadPlain, pumpCircuitAt as basePumpCircuitAt, trailPumps as baseTrailPumps,
+  trailObstacles as baseTrailObstacles, obstacleAt as baseObstacleAt, trailDrops as baseTrailDrops, treadPlain as baseTreadPlain, pickTrailObstacles, pickTrailDrops, pickTreadPlain, pumpCircuitAt as basePumpCircuitAt, trailPumps as baseTrailPumps,
   // the numbers an authored feature is built with (the editor's validator reads them here)
   BERM_RAMP_MIN, BERM_RATE, DROP_HEIGHT, DROP_CLIMB, DROP_LIP, KICKER_LENGTH, KICKER_HEIGHT, TRAIL_BLEND,
 };

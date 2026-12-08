@@ -79,7 +79,7 @@ function ride() {
   const speed = (t) => (t % 100 < 12 ? 0 : t % 100 < 40 ? 2 : t % 100 < 70 ? 6.5 : 10.5); // stopped, a crawl, cruising, flat out
   const r = observer(w);
   r.w = w;
-  w.run(600, speed, r.each);
+  w.run(800, speed, r.each); // (800 s, was 600: the steep drop at 2447 that it used to meet someone on stands where the first mushroom field is now, land.js pickPlaceAt)
   return (RIDE = r);
 }
 

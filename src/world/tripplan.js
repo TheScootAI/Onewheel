@@ -7,56 +7,57 @@
 // mushrooms all around them." Design: docs/handoff/mushroom-trip-design.md; built: docs/features/mushroom-trip.md.
 //
 // A trip, in trail parameter (= z), along the way it is ridden:
-//   a0 ......... g ......... b ............................ e ......... e0
-//   small mushrooms from a0, more and bigger toward the gate g (FIELD m of trail); the entry band f0..f1 (FRONT m
-//   of trail, centred on g) is where the look will change; the grove to b (GROVE); the trip whole to x0; the exit
-//   band x0..x1 centred on e (TRIP_LEN m of trail past g); the field mirrored from e to e0, shrinking.
+//   a0 ... fa ......... g ......... b ............................ e ......... e0
+//   the field is land.js's own place ('mushroom', in the cabin slot of every 24th: slot 5, 29, 53 ...), a0 its start:
+//   its mushrooms thicken from a few to all over ENTRY to fa and grow toward the gate g at its far end; the entry band
+//   f0..f1 (FRONT m of trail, centred on g) is where the look changes; the grove to b (GROVE); the trip whole to x0;
+//   the exit band x0..x1 centred on e (TRIP_LEN m of trail past g); the field mirrored from e to e0, shrinking.
 //
-// Phase 1 (built): the field in the launch style, its small mushrooms growing toward the gate by `mushroomScale`
-// (groundcover.js draws them, mushrooms.js shapes them). The look change, the giants and the talk are later phases.
+// Built: the field (groundcover.js draws its mushrooms, mushrooms.js shapes them and the spores rising off their
+// caps), the giants (forest.js treeLook) and the trip's tree kit. The live look on the ground and sky and the talk are
+// later phases (docs/features/mushroom-trip.md).
 //
-// How it fits the world (as burnplan.js):
-//   * NOTHING in the world reads this file: only the pictures (groundcover.js), the Start at stepper
-//     (checkpoints.js), segment timing (segments.js) and tools/where.mjs. No feature, collider or ground moves.
-//   * The picker reads records only: place records, the other pickers (brush runs, burns, vistas) and the grand
-//     hills' bounds; never the ground. Its numbers are by z (the trail parameter), so a point's share is the same
-//     from anywhere and ridden either way.
+// How it fits the world:
+//   * NOTHING that lays the world out reads this file: only the pictures (groundcover.js, forest.js, mushrooms.js),
+//     main.js, the Start at stepper (checkpoints.js), segment timing (segments.js) and tools/where.mjs. The field
+//     itself (open, nothing on its tread, every feature that stood there left out) is land.js's ("Mushroom field").
+//   * It reads place records only and the burns (for the char); never the ground. Its numbers are by z (the trail
+//     parameter), so a point's share is the same from anywhere and ridden either way.
 //   * Never in the tutorial's field or with an editor section laid (asked at query time: the cached layout is the
-//     base world's), nor with ?trip=0 (setTripDebug).
+//     base world's), nor with ?trip=0 (setTripDebug: the pictures only; the place stays, open meadow).
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { placeAt, PLACE_PERIOD, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, grandHillZones, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX, tutorialField, getSection } from './land.js';
-import { trailBrush } from './brushplan.js';
-import { trailBurns, burnAt, BURN_SPAN } from './burnplan.js';
-import { trailVistas, trailRollVistas } from './vistaplan.js';
+import { placeAt, PLACE_PERIOD, MUSH_FIELD_SLOT, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX, tutorialField, getSection } from './land.js';
+import { burnAt } from './burnplan.js';
 import { hash2i, makeNoise2D, makeRng, smoothstep } from '../util.js';
 
 const SEED = 77137;
-export const FIELD = 160; // m of trail from the first small mushrooms (a0) to the gate (g)
-export const FRONT = 120; // m of trail: the entry band, centred on the gate (and the exit band on e)
-export const GROVE = 300; // m of trail past the gate: the giant grove (a later phase; here the field stays whole)
+// The field is a place of land.js's own ('mushroom', MUSH_FIELD_HALF either side of its middle: about 530 m of trail),
+// open meadow with nothing on its tread (the owner: "I feel like you need a new section for the mushroom field rather
+// than adding it to an existing area?"); its far end is the gate into the trip.
+export const ENTRY = 150; // m of trail from where the field begins (a0) over which its mushrooms thicken from a few to all
+export const FIELD = 160; // m of trail of the exit's field, shrinking (e to e0); ?trip=1's field from a0 to its gate
+export const FRONT = 120; // m of trail: the entry band, centred on the gate (its end the field's) (and the exit band on e)
+export const GROVE = 300; // m of trail past the gate: the giant grove, still all mushrooms underfoot
 export const TRIP_LEN = 3200; // m of trail from the gate to the exit (the owner: "the next couple of miles": 2 miles)
 const TAIL = 60; // m of trail over which the field thins from the grove to TRACE
 export const TRACE = 0.12; // the field's share between the grove and the exit band: a scatter, so the zone keeps its mark
-export const FIELD_WIDE = 38; // m from the centre line the field is whole to ...
-export const FIELD_EDGE = 72; // ... and gone by (both moved by up to WOBBLE)
-const WOBBLE = 14;
+// across the trail: whole to FIELD_WIDE, gone by FIELD_EDGE (both moved by up to WOBBLE); the owner: "When I said
+// Mushroom fild I meant ALL Mushrooms.  Like a field of mushrooms."
+export const FIELD_WIDE = 46;
+export const FIELD_EDGE = 82;
+const WOBBLE = 12;
 const TRIP_GROUP = 24; // place slots per group: at most one trip in each (about 17 km of trail)
 export const TRIP_SPAN = 12480; // = TRIP_GROUP * PLACE_PERIOD (a literal: land.js is an import cycle; tests/trip.test.mjs holds them equal)
-// The first field is looked for from here on (the owner approved "about 4.5 km of trail in"): past the river of the
-// first round of places and before the first great lake, so a first ride meets it (docs/features/mushroom-trip.md).
-export const TRIP_FIRST = 3000;
-const EDGE_ROOM = 60; // m of trail parameter a trip keeps from its group's edges
-const STEP = 6; // m of trail parameter between the sites the picker tries
 // The mushrooms' sizes (groundcover.js): MUSH_H metres tall where the field begins, growing by mushroomScale up to
 // TRIP_GROW times that at the gate: 8 to 40 cm, decor with no collider (as flowers and ferns), "normal size" on the
-// way in. The HUGE ones stand on the trees' own colliders in a later phase; ?tripscale=<n> previews a bigger ramp.
+// way in. The HUGE ones stand on the trees' own colliders (treeLook); ?tripscale=<n> previews a bigger ramp.
 export const MUSH_H = [0.08, 0.2];
 export const TRIP_GROW = 2;
 export const MUSH_KINDS = 3; // red spotted, tan, violet glowing (mushrooms.js)
 export const MUSH_CAP = [0.42, 0.5, 0.32]; // a kind's cap radius per metre of its height (mushrooms.js holds its shapes to these)
 export const MUSH_CLEAR = 0.1; // m: a cap's edge stays this far off the tread (the meadow cards' rule)
-const MUSH_CELL = 30; // clumps tried in a cell of the cover's (12 m) where the field is whole
-const VERGE = 0.4; // that share of them is moved into the band beside the tread, where the camera sees them pass
+const MUSH_CELL = 250; // mushrooms tried in a cover cell (12 m) where the field is whole: a carpet (about 1.7 a square metre)
+const VERGE = 0.3; // that share of them is moved into the band beside the tread, where the camera sees them pass
 
 const noise = makeNoise2D(SEED);
 
@@ -80,32 +81,17 @@ function ahead(a, len) {
   return s;
 }
 
-/** [from, to] in trail parameter that a field and its gate may not touch: open land, water, cleared or charred forest. */
-function hardList(lo, hi) {
-  const hard = [];
-  for (let k = Math.max(0, Math.floor(lo / PLACE_PERIOD) - 1); k <= Math.ceil(hi / PLACE_PERIOD) + 1; k++) {
-    const p = placeAt(k);
-    if (!p) continue;
-    if (p.type === 'mountain') hard.push([p.s0 - 280, p.s0 + 250 + 8 + 170 + 14 + 34]); // its zone and its pump track (burnplan.js)
-    else if (p.type === 'greatlake') hard.push([p.s0 - 280, p.s0 + 280]);
-    else if (p.type === 'sidewinder') hard.push([p.s0 - p.half - 40, p.s0 + p.half + 40]);
-    else if (p.type === 'meadow') hard.push([p.s0 - p.half, p.s0 + p.half]);
-    else if (p.type === 'cabin') hard.push([p.s0 - 60, p.s0 + 60]);
-    else if (p.type === 'stream' || p.type === 'lake' || p.type === 'river') hard.push([p.s0 - (p.half || 0) - 10, p.s0 + (p.half || 0) + 10]); // water and its bridge
-    if (p.long) hard.push([p.s0 - (p.w || 0) - 60, p.s0 + (p.w || 0) + 60]); // a long bridge
-  }
-  for (const z of trailBrush(lo - PLACE_PERIOD * 2, hi + PLACE_PERIOD)) hard.push([z.a0 - 30, z.b0 + 30]);
-  // a burn stays inside its own group (burnplan.js): ask only the groups [lo, hi] touches, never the next one's (a cold scan)
-  for (let bg = Math.floor(lo / BURN_SPAN); bg <= Math.floor(hi / BURN_SPAN); bg++) for (const z of trailBurns(bg * BURN_SPAN, (bg + 1) * BURN_SPAN)) hard.push([z.a0 - 30, z.b0 + 30]);
-  for (const h of grandHillZones()) hard.push([h.a - 40, h.b + 40]);
-  for (const v of trailVistas(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) hard.push([v.s - 40, (v.foot ?? v.s) + 40]);
-  for (const v of trailRollVistas(lo - PLACE_PERIOD, hi + PLACE_PERIOD)) hard.push([v.s - 40, (v.b ?? v.s) + 40]);
-  return hard;
+/** m of trail from a to b (b >= a), in pieces of 40 m (trailLength takes at most 48 samples a call). */
+function lengthOf(a, b) {
+  let L = 0;
+  for (let s = a; s < b; s += 40) L += trailLength(s, Math.min(b, s + 40));
+  return L;
 }
 
-/** The whole record of a trip whose small mushrooms begin at a0 (group k). */
-function makeTrip(k, a0) {
-  const f0 = ahead(a0, FIELD - FRONT / 2);
+/** The whole record of a trip whose field begins at a0 and is `field` m of trail to its gate (group k). */
+function makeTrip(k, a0, field = FIELD) {
+  const fa = ahead(a0, Math.min(ENTRY, field / 2)); // the field whole from here
+  const f0 = ahead(a0, field - FRONT / 2);
   const g = ahead(f0, FRONT / 2);
   const f1 = ahead(g, FRONT / 2);
   const b = ahead(g, GROVE);
@@ -116,32 +102,15 @@ function makeTrip(k, a0) {
   const e = ahead(x0, FRONT / 2);
   const x1 = ahead(e, FRONT / 2);
   const e0 = ahead(e, FIELD);
-  return { k, a0, f0, g, f1, b, b1, c0, c, x0, e, x1, e0, s: a0, len: TRIP_LEN };
+  return { k, a0, fa, f0, g, f1, b, b1, c0, c, x0, e, x1, e0, s: a0, len: TRIP_LEN };
 }
 
+/** Group k's trip: the one whose field is land.js's mushroom place in slot MUSH_FIELD_SLOT (the field's end its gate's band's). */
 function makeGroup(k) {
-  const G0 = k * TRIP_SPAN;
-  // a0 is looked for in the first half of the group only (the burns' group there, BURN_SPAN, is the one the forest needs
-  // as the rider reaches it: asking the pickers about it then costs little), so the whole trip ends inside the group
-  const lo = Math.max(G0 + EDGE_ROOM, k === 0 ? TRIP_FIRST : 0);
-  const hi = G0 + TRIP_SPAN / 2 - 1000; // (so a chunk's list never reaches the next burn group: TRIP_SPAN / 2 is BURN_SPAN)
-  if (hi <= lo) return null;
-  const chunks = new Map(); // the hard list per 520 m chunk of trail parameter, asked for lazily (the pickers' cold scans are dear)
-  const hardAt = (c) => chunks.get(c) || (chunks.set(c, hardList(c * PLACE_PERIOD - 300, (c + 1) * PLACE_PERIOD + 300)), chunks.get(c));
-  // the first group's trip is the earliest site from TRIP_FIRST (a first ride meets it); any other group's the first
-  // site from a seeded place in its window, wrapping round
-  const n = Math.floor((hi - lo) / STEP);
-  const start = k === 0 ? 0 : Math.floor((hash2i(k, 3, SEED) / 4294967296) * n);
-  for (let j = 0; j < n; j++) {
-    const a0 = lo + ((start + j) % n) * STEP;
-    const g60 = ahead(a0, FIELD + FRONT / 2); // the field and the entry band: what must stand in green forest
-    const hard = [];
-    for (let c = Math.floor(a0 / PLACE_PERIOD); c <= Math.floor(g60 / PLACE_PERIOD); c++) hard.push(...hardAt(c));
-    if (hard.some(([x, y]) => g60 > x && a0 < y)) continue;
-    const t = makeTrip(k, a0);
-    return t.e0 <= G0 + TRIP_SPAN - EDGE_ROOM ? t : null;
-  }
-  return null;
+  const p = placeAt(MUSH_FIELD_SLOT[0] + k * MUSH_FIELD_SLOT[1]);
+  if (!p || p.type !== 'mushroom') return null;
+  const a0 = p.s0 - p.half;
+  return makeTrip(k, a0, lengthOf(a0, p.s0 + p.half) + FRONT / 2 - 20); // (the band's far edge f1 20 m of trail past the open field's end)
 }
 
 const groups = new Map();
@@ -204,7 +173,7 @@ export const mushroomScale = (z, grow = TRIP_GROW) => 1 + (grow - 1) * tripRamp(
 /** 0..1 along the trail at z: how thick the field is (up to the gate, whole through the grove, TRACE, up to the exit, gone by e0). */
 function along(t, z) {
   if (z <= t.a0 || z >= t.e0) return 0;
-  if (z < t.g) return smoothstep(t.a0, t.g, z);
+  if (z < t.fa) return smoothstep(t.a0, t.fa, z);
   if (z <= t.b) return 1;
   if (z < t.b1) return 1 - (1 - TRACE) * smoothstep(t.b, t.b1, z);
   if (z < t.x0) return TRACE;

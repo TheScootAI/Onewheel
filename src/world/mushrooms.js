@@ -173,44 +173,51 @@ export function mushroomMaterial(range, shrinkPars, { flat = false } = {}) {
 
 // --- spores ---------------------------------------------------------------------------------------------------------
 
-const SPORES = 320;
-const TILE = 36; // m: the spores repeat on a world grid this wide, so each one is fixed to a place (no swimming with the camera)
+const SPORES = 720;
+const RISE = 2.8; // m: how high a spore climbs above its cap before it has faded out
+const SPORE_FAR = 26; // m from the camera: faded out by here (the sources are the caps within about 30 m: groundcover.js SPORE_CELLS)
 /**
- * Glowing motes drifting near the ground inside a field (where tripplan.js fieldAlong at the camera is over 0). One
- * Points draw, hidden outside; additive, small, fading with distance and as the field thins. World-anchored: a mote's
- * place is base + a whole number of TILEs, picked so it is within half a tile of the camera; at that edge it has
- * faded out, so the wrap never shows.
+ * Glowing motes rising from the mushrooms (the owner: "I like the floating things coming from the mushrooms."): each
+ * leaves a cap's top (groundcover.js hands over the caps near the camera, `from`), climbs RISE metres turning a little
+ * as it goes, fades in off the cap and out at the top, then starts again from the same cap. Where the mushrooms are
+ * thick, so are the spores. One Points draw, hidden where the field is not (tripplan.js fieldAlong at the camera);
+ * additive, small, fading with distance. Moving its sources only changes which caps the motes leave from.
  */
 export class Spores {
   constructor(look = 'default') {
     const rng = makeRng(hash2i(7, 11, 9001));
-    const pos = new Float32Array(SPORES * 3);
+    const pos = new Float32Array(SPORES * 3); // a mote's drift off its cap (x, z) and its own pace (y)
     const ph = new Float32Array(SPORES);
     for (let i = 0; i < SPORES; i++) {
-      pos.set([rng() * TILE, 0.2 + rng() * rng() * 3.2, rng() * TILE], i * 3);
+      pos.set([(rng() - 0.5) * 0.9, 0.7 + rng() * 0.6, (rng() - 0.5) * 0.9], i * 3);
       ph[i] = rng() * 6.283;
     }
+    this.src = new THREE.BufferAttribute(new Float32Array(SPORES * 3), 3);
+    this.src.setUsage(THREE.DynamicDrawUsage);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
+    g.setAttribute('aSrc', this.src);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    g.setDrawRange(0, 0);
+    this.geometry = g;
     this.strength = { value: 0 };
-    this.ground = { value: 0 };
+    this.stale = true;
     const mat = new THREE.PointsMaterial({ color: look === 'paper' ? 0xfff0a0 : 0xe8ffb0, size: 0.07, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     mat.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uTime: shared.uTime, uStrength: this.strength, uGround: this.ground });
+      Object.assign(shader.uniforms, { uTime: shared.uTime, uStrength: this.strength });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform float uStrength;\nuniform float uGround;\nattribute float aPhase;\nvarying float vOwA;`)
+        .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform float uStrength;\nattribute float aPhase;\nattribute vec3 aSrc;\nvarying float vOwA;`)
         .replace(
           '#include <begin_vertex>',
           /* glsl */ `#include <begin_vertex>
   {
-    vec2 c = cameraPosition.xz;
-    vec2 b = transformed.xz + ${TILE.toFixed(1)} * floor((c - transformed.xz) / ${TILE.toFixed(1)} + 0.5);
-    float t = uTime * 0.25 + aPhase;
-    transformed = vec3(b.x + 0.35 * sin(t * 0.7), uGround + transformed.y + 0.25 * sin(t), b.y + 0.35 * cos(t * 0.6));
-    float d = distance(transformed.xz, c);
-    vOwA = uStrength * (1.0 - smoothstep(${(TILE * 0.3).toFixed(1)}, ${(TILE * 0.48).toFixed(1)}, d)) * (0.55 + 0.45 * sin(t * 2.3));
+    float t = uTime * 0.16 * transformed.y + aPhase;
+    float u = fract(t / 6.283);
+    float sw = 0.25 + u;
+    transformed = aSrc + vec3(transformed.x * sw + 0.22 * sin(t * 3.1), u * ${RISE.toFixed(1)}, transformed.z * sw + 0.22 * cos(t * 2.7));
+    float d = distance(transformed.xz, cameraPosition.xz);
+    vOwA = uStrength * smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.55, 1.0, u)) * (1.0 - smoothstep(${(SPORE_FAR * 0.6).toFixed(1)}, ${SPORE_FAR.toFixed(1)}, d)) * (0.6 + 0.4 * sin(t * 9.0));
   }`,
         );
       shader.fragmentShader = shader.fragmentShader
@@ -223,10 +230,27 @@ export class Spores {
     this.points.frustumCulled = false;
     this.points.visible = false;
   }
-  /** Each frame: the field's share where the camera is (0 hides the draw), and the ground under it (motes hang over it). */
-  update(camera, groundAt) {
+  /** Each frame: the field's share where the camera is (0 hides the draw). */
+  update(camera) {
     this.strength.value = fieldAlong(camera.position.z); // (by place only, never eased in time: smooth along z already)
     this.points.visible = this.strength.value > 0.005;
-    if (this.points.visible) this.ground.value = groundAt(camera.position.x, camera.position.z);
+  }
+  /**
+   * The caps the motes leave from: x, y, z triples, nearest first (groundcover.js). Spread over all of them, a mote to
+   * a cap where there are fewer caps than motes. Returns `caps.done` (false: some cells near were still to be made).
+   */
+  from(caps) {
+    const n = Math.floor(caps.length / 3);
+    const a = this.src.array;
+    const m = n ? SPORES : 0;
+    for (let i = 0; i < m; i++) {
+      const j = (n > SPORES ? Math.floor((i * n) / SPORES) : i % n) * 3;
+      a[i * 3] = caps[j];
+      a[i * 3 + 1] = caps[j + 1];
+      a[i * 3 + 2] = caps[j + 2];
+    }
+    this.geometry.setDrawRange(0, m);
+    if (m) this.src.needsUpdate = true;
+    return caps.done !== false;
   }
 }

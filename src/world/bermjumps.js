@@ -30,7 +30,7 @@
 //     clear of every sharp bend (tighter than SIGN_BEND) within SIGN_CLEAR after it, so none can be there.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { baseTrailBerms as trailBerms, baseBermSide as bermSide, baseTrailCurvature as trailCurvature, baseTrailDX as trailDX, baseTrailX as trailX, landLie, baseNearestTrail as nearestTrail, waterAt, cabinDistance, treadFree } from './land.js';
+import { baseTrailBerms as trailBerms, baseBermSide as bermSide, baseTrailCurvature as trailCurvature, baseTrailDX as trailDX, baseTrailX as trailX, landLie, baseNearestTrail as nearestTrail, waterAt, cabinDistance, pickTreadFree as treadFree, inMushroomField } from './land.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 const SEED = 51171;
@@ -147,7 +147,7 @@ function chunkAt(c) {
     ch = [];
     for (const b of trailBerms(c * CHUNK, (c + 1) * CHUNK)) {
       const j = jumpFor(b);
-      if (j) ch.push(j);
+      if (j) ch.push(Object.assign(j, { out: inMushroomField(j.lo0, j.hi0) })); // (one in a mushroom field is laid out and left out of the world: land.js pickPlaceAt)
     }
   } finally {
     building = false;
@@ -157,8 +157,10 @@ function chunkAt(c) {
   return ch;
 }
 /** The jumps whose zone (with its fades) overlaps the BUCKET of trail parameter b. */
-function bucketAt(b) {
-  let list = buckets.get(b);
+const pickBuckets = new Map();
+function bucketAt(b, all = false) {
+  const map = all ? pickBuckets : buckets; // (all: with the jumps left out of a mushroom field, as the pickers see the trail)
+  let list = map.get(b);
   if (list) return list;
   list = [];
   const s0 = b * BUCKET;
@@ -166,10 +168,10 @@ function bucketAt(b) {
   const c = Math.floor(s0 / CHUNK);
   for (let k = c - 1; k <= c + 1; k++) {
     if (k < 0) continue;
-    for (const j of chunkAt(k)) if (j.hi0 > s0 && j.lo0 < s1) list.push(j);
+    for (const j of chunkAt(k)) if ((all || !j.out) && j.hi0 > s0 && j.lo0 < s1) list.push(j);
   }
-  buckets.set(b, list);
-  if (buckets.size > 512) buckets.delete(buckets.keys().next().value);
+  map.set(b, list);
+  if (map.size > 512) map.delete(map.keys().next().value);
   return list;
 }
 
@@ -179,9 +181,11 @@ function bucketAt(b) {
  * c (signed offset of its middle from the centre line), H (m), L (m of ramp), foot, start (where the
  * dirt begins), end (where the landing ends), lo / hi (the zone), apex / w0 / w1 (its berm) }.
  */
-export function trailBermJumps(s0, s1, out = []) {
+/** (the pickers' list: every jump, those left out of a mushroom field included) */
+export const pickBermJumps = (s0, s1, out = []) => trailBermJumps(s0, s1, out, true);
+export function trailBermJumps(s0, s1, out = [], all = false) {
   for (let c = Math.max(0, Math.floor(s0 / CHUNK) - 1); c * CHUNK < s1 + CHUNK; c++) {
-    for (const j of chunkAt(c)) if (j.lip >= s0 && j.lip < s1) out.push(j);
+    for (const j of chunkAt(c)) if ((all || !j.out) && j.lip >= s0 && j.lip < s1) out.push(j);
   }
   return out.sort((a, b) => a.lip - b.lip);
 }
@@ -194,13 +198,13 @@ export function bermJumpNear(s, margin = 0) {
 }
 
 /** 1 across a jump's zone and its fades, easing to 0 over HOLD_EASE beyond: land.js's roller and kicker gates are scaled by 1 less this, and no ledge's lip is where it is above 0. */
-export function jumpHold(s) {
+export function jumpHold(s, all = false) {
   if (s < JUMP_START - 80) return 0;
   let h = 0;
-  for (const j of bucketAt(Math.floor(s / BUCKET))) h = Math.max(h, 1 - smoothstep(0, HOLD_EASE, Math.max(j.lo0 - s, s - j.hi0)));
+  for (const j of bucketAt(Math.floor(s / BUCKET), all)) h = Math.max(h, 1 - smoothstep(0, HOLD_EASE, Math.max(j.lo0 - s, s - j.hi0)));
   // (the bucket holds the jumps whose zone and fades overlap it; the ease reaches HOLD_EASE further)
   for (const b of [Math.floor((s - HOLD_EASE) / BUCKET), Math.floor((s + HOLD_EASE) / BUCKET)]) {
-    for (const j of bucketAt(b)) h = Math.max(h, 1 - smoothstep(0, HOLD_EASE, Math.max(j.lo0 - s, s - j.hi0)));
+    for (const j of bucketAt(b, all)) h = Math.max(h, 1 - smoothstep(0, HOLD_EASE, Math.max(j.lo0 - s, s - j.hi0)));
   }
   return h;
 }

@@ -33,10 +33,10 @@
 //     one may stand in a burn.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { placeAt, PLACE_PERIOD, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, trailSteepDrops, trailLongSteeps, trailRutSections, grandHillZones, flowZones, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX } from './land.js';
-import { trailBrush } from './brushplan.js';
-import { trailBoulders, trailSplits, trailFords } from './slowplan.js';
-import { trailBermJumps } from './bermjumps.js';
+import { pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, baseNearestTrail as nearestTrail, baseDirtDistance as dirtDistance, TRAIL_HALF_WIDTH, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, pickRutSections as trailRutSections, grandHillZones, flowZones, baseTrailAhead as trailAhead, baseTrailLength as trailLength, baseTrailX as trailX, baseTrailDX as trailDX } from './land.js';
+import { pickBrush } from './brushplan.js';
+import { pickBoulders, pickSplits, trailFords } from './slowplan.js';
+import { pickBermJumps } from './bermjumps.js';
 import { hash2i, makeNoise2D, smoothstep } from '../util.js';
 
 const SEED = 52111;
@@ -76,7 +76,7 @@ function records(lo, hi) {
     if (turn === 'cabin') hard.push([gap - 150, gap + 150]);
     else if (turn === 'stream') hard.push([gap - 110, gap + 110]);
   }
-  for (const z of trailBrush(lo - PLACE_PERIOD * 2, hi + PLACE_PERIOD)) hard.push([z.a0 - 30, z.b0 + 30]);
+  for (const z of pickBrush(lo - PLACE_PERIOD * 2, hi + PLACE_PERIOD)) hard.push([z.a0 - 30, z.b0 + 30]);
   for (const h of grandHillZones()) hard.push([h.a - 40, h.b + 40]);
   for (const f of flowZones()) hard.push([f.a - 40, f.b + 40]); // (a flow section's berms want green round them)
   const r0 = lo - PLACE_PERIOD;
@@ -84,9 +84,9 @@ function records(lo, hi) {
   for (const d of trailSteepDrops(r0, r1)) soft.push([d.s - 54, d.s + 60]);
   for (const d of trailLongSteeps(r0, r1)) soft.push([d.a - 12, d.b + 12]);
   for (const d of trailRutSections(r0, r1)) soft.push([d.a - 20, d.b + 20]);
-  for (const d of trailBermJumps(r0, r1)) soft.push([d.lo0 - 20, d.hi0 + 20]);
-  for (const d of trailSplits(r0, r1)) soft.push([d.a0 - 20, d.b0 + 20]);
-  for (const d of trailBoulders(r0, r1)) soft.push([d.a0 - 20, d.b0 + 20]);
+  for (const d of pickBermJumps(r0, r1)) soft.push([d.lo0 - 20, d.hi0 + 20]);
+  for (const d of pickSplits(r0, r1)) soft.push([d.a0 - 20, d.b0 + 20]);
+  for (const d of pickBoulders(r0, r1)) soft.push([d.a0 - 20, d.b0 + 20]);
   for (const d of trailFords(r0, r1)) soft.push([d.s0 - d.half - 20, d.s0 + d.half + 20]);
   return { hard, soft };
 }
@@ -136,7 +136,10 @@ function makeGroup(g) {
 const groups = new Map();
 function groupAt(g) {
   if (g < 0) return null;
-  if (!groups.has(g)) groups.set(g, makeGroup(g));
+  if (!groups.has(g)) {
+    const z = makeGroup(g);
+    groups.set(g, z && inMushroomField(z.a, z.b, 0) ? null : z); // (none burnt in a mushroom field: land.js pickPlaceAt; nothing reads one back)
+  }
   return groups.get(g);
 }
 

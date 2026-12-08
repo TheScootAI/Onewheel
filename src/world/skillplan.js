@@ -44,16 +44,16 @@
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
 import {
-  baseGroundHeight as groundHeight, baseNearestTrail as nearestTrail, baseTrailX as trailX, baseTrailDX as trailDX, baseTrailAhead as trailAhead, baseTrailCurvature as trailCurvature, placeAt, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
-  grandHillZones, trailHillSigns, trailSteepDrops, trailSteepSigns, trailLongSteeps, trailLongSigns, trailRutSections, trailLandmarks, baseTrailPumps as trailPumps, pumpSigns, basePumpCircuitAt as pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, baseTrailDrops as trailDrops, trailBridges, baseTrailObstacles as trailObstacles, baseTreadPlain as treadPlain, flowZones,
+  baseGroundHeight as groundHeight, baseNearestTrail as nearestTrail, baseTrailX as trailX, baseTrailDX as trailDX, baseTrailAhead as trailAhead, baseTrailCurvature as trailCurvature, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, waterAt, cabinDistance, landmarkDistance,
+  grandHillZones, trailHillSigns, pickSteepDrops as trailSteepDrops, pickSteepSigns as trailSteepSigns, pickLongSteeps as trailLongSteeps, pickLongSigns as trailLongSigns, pickRutSections as trailRutSections, trailLandmarks, baseTrailPumps as trailPumps, pumpSigns, basePumpCircuitAt as pumpCircuitAt, baseBermStrength as bermStrength, trailSigns, signDistance, pickTrailDrops as trailDrops, trailBridges, pickTrailObstacles as trailObstacles, pickTreadPlain as treadPlain, flowZones,
   SIGN_OFFSET, SIGN_POST_RADIUS as POST_RADIUS, signPanelHit, // (the signs' one geometry; read at call time only)
   sectionSkills, // (an editor section's own timber, land.js "Sections": never read by a picker, see the end of this file)
 } from './land.js';
 import { postsBetween } from './passersby.js'; // (the rangers and the hikers who stand by the trail: read at call time only, as land.js is)
 import { faunaBetween } from './fauna.js'; // (the animals, likewise)
-import { trailBrush } from './brushplan.js'; // (the brush runs: they read nothing of this file)
-import { trailBoulders, trailSplits, trailFords, splitZone, splitLanePoint, SKILLS_PICK, SPLIT_TAPER, PATH_SWERVE_HALF } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
-import { trailBermJumps, jumpDirtDistance } from './bermjumps.js'; // (the berm jumps: likewise)
+import { trailBrush, pickBrush } from './brushplan.js'; // (the brush runs: they read nothing of this file)
+import { trailBoulders, trailSplits, pickBoulders, pickSplits, trailFords, splitZone, splitLanePoint, SKILLS_PICK, SPLIT_TAPER, PATH_SWERVE_HALF } from './slowplan.js'; // (the boulder gardens, splits and fords: likewise)
+import { trailBermJumps, pickBermJumps, jumpDirtDistance } from './bermjumps.js'; // (the berm jumps: likewise)
 import { hash2i, makeRng } from '../util.js';
 
 const SEED = 77123;
@@ -399,12 +399,12 @@ function makeSkill(k, prev, ordinal, counts) {
   for (const br of trailBridges(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([br.sA - 32, br.sB + 32]);
   // a power line's cut: nothing is built under the wires
   for (const lm of trailLandmarks(B - 200, B + PLACE_PERIOD + 200)) if (lm.type === 'powerline') no.push([lm.s - 45, lm.s + 45]);
-  for (const z of trailBrush(B - PLACE_PERIOD - 700, B + 2 * PLACE_PERIOD + 700)) no.push([z.a0 - 30, z.b0 + 30]); // a brush run has the tread to itself (brushplan.js)
+  for (const z of pickBrush(B - PLACE_PERIOD - 700, B + 2 * PLACE_PERIOD + 700)) no.push([z.a0 - 30, z.b0 + 30]); // a brush run has the tread to itself (brushplan.js)
   // so does a boulder garden or a trail split, and a ford with its sign (slowplan.js: picked before this, and never reads it)
-  for (const z of [...trailBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...trailSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
+  for (const z of [...pickBoulders(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300), ...pickSplits(B - PLACE_PERIOD - 300, B + 2 * PLACE_PERIOD + 300)]) no.push([z.a0 - 12, z.b0 + 12]);
   for (const f of trailFords(B - PLACE_PERIOD, B + 2 * PLACE_PERIOD)) no.push([f.s0 - f.half - 40, f.s0 + f.half + 30]);
   // a berm jump (bermjumps.js): no timber beside its ramp and boulder (a friend skirting it would ride up the ramp's side); its sign keeps off the line (makeSign)
-  for (const j of trailBermJumps(B - 200, B + PLACE_PERIOD + 200)) no.push([Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8]);
+  for (const j of pickBermJumps(B - 200, B + PLACE_PERIOD + 200)) no.push([Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8]);
   // The tread's own ledges, rocks and roots: the timber stands on the tread, so none of those
   // under it, nor on the way in or the landing (a kicker: see straight, below)
   for (const d of trailDrops(B - 60, B + PLACE_PERIOD + 60)) no.push([d.s - 3, d.s + 12]);
@@ -478,7 +478,8 @@ function skillSlot(k) {
     }
   }
   const f = slots[k];
-  return f && f.phantom ? null : f;
+  if (f && !f.phantom && f.out === undefined) f.out = inMushroomField(f.s - 40, f.s + 40); // (one that would stand in a mushroom field is laid out, counted and left out: land.js pickPlaceAt)
+  return f && (f.phantom || f.out) ? null : f;
 }
 
 /**

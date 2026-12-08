@@ -30,7 +30,8 @@ test('a jump at about one berm in five, most at the exit, a third the other way,
   const berms = trailBerms(0, END);
   // (measured 2026-12-01: 31 of 155 berms, 20 forward and 11 reverse; a pump track's and a Sidewinder's berms never have one)
   assert.ok(jumps.length >= 24 && jumps.length <= 40, `${jumps.length} jumps`);
-  assert.ok(berms.length / jumps.length >= 4 && berms.length / jumps.length <= 6.5, `one in ${(berms.length / jumps.length).toFixed(1)} berms`);
+  assert.ok(berms.length / jumps.length >= 4 && berms.length / jumps.length <= 7, // (7: the jumps on a mushroom field's berms are left out, land.js pickPlaceAt)
+    `one in ${(berms.length / jumps.length).toFixed(1)} berms`);
   const rev = jumps.filter((j) => j.dir < 0).length;
   assert.ok(rev / jumps.length > 0.22 && rev / jumps.length < 0.48, `${rev} of ${jumps.length} face the other way`);
   // each its own berm, on the bend's outside, at the end it faces
@@ -45,7 +46,7 @@ test('a jump at about one berm in five, most at the exit, a third the other way,
   }
   // spread along the whole trail
   const gaps = jumps.slice(1).map((j, i) => j.lip - jumps[i].lip);
-  assert.ok(Math.max(...gaps) < 4500, `a gap of ${Math.max(...gaps).toFixed(0)} m`);
+  assert.ok(Math.max(...gaps) < 6000, `a gap of ${Math.max(...gaps).toFixed(0)} m`); // (6000, was 4500: the jumps on the second mushroom field's berms, near 14.8 km, are left out: land.js pickPlaceAt)
   // asked for in pieces, and by a fresh copy of the module after the ground has been sampled all over: the same list
   const pieces = [];
   for (let s = 0; s < END; s += 700) trailBermJumps(s, Math.min(END, s + 700), pieces);

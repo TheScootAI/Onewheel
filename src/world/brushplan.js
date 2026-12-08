@@ -33,7 +33,7 @@
 //     the most and climbs the least (a seeded nudge among near ties).
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
-import { grandHillZones, flowZones, placeAt, PLACE_PERIOD, trailSteepDrops, trailLongSteeps, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailLength as trailLength, baseTrailAhead as trailAhead, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail } from './land.js';
+import { grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailLength as trailLength, baseTrailAhead as trailAhead, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail } from './land.js';
 import { hash2i, smoothstep } from '../util.js';
 
 const SEED = 40213;
@@ -164,6 +164,12 @@ function groupAt(g) {
   }
   return groups[g];
 }
+/** groupAt as the world sees it: a run that would stand in a mushroom field (land.js pickPlaceAt) is left out, still laid out in the chain. */
+function groupOut(g) {
+  const z = groupAt(g);
+  if (z && z.out === undefined) z.out = inMushroomField(z.a0, z.b0);
+  return z && !z.out ? z : null;
+}
 
 /**
  * Every brush run whose middle is in [s0, s1), in order: { g (its group), a0, ra, a, b, rb, b0, s, len,
@@ -171,25 +177,27 @@ function groupAt(g) {
  * footprint is [a0, b0] (the clear stretches included), the bushes grow in from ra to a, stand whole
  * from a to b (len metres of trail) and thin out to rb.
  */
-export function trailBrush(s0, s1, out = []) {
+/** (the pickers' list: every run, those left out of a mushroom field included) */
+export const pickBrush = (s0, s1, out = []) => trailBrush(s0, s1, out, true);
+export function trailBrush(s0, s1, out = [], all = false) {
   for (let g = Math.max(0, Math.floor(s0 / BRUSH_SPAN) - 1); g * BRUSH_SPAN < s1; g++) {
-    const z = groupAt(g);
+    const z = all ? groupAt(g) : groupOut(g);
     if (z && z.s >= s0 && z.s < s1) out.push(z);
   }
   return out;
 }
 /** The brush run whose footprint, widened by `margin` metres of trail parameter, holds s; or null. */
-export function brushZone(s, margin = 0) {
+export function brushZone(s, margin = 0, all = false) {
   const g = Math.floor(s / BRUSH_SPAN);
   for (let i = g + (s + margin >= (g + 1) * BRUSH_SPAN ? 1 : 0); i >= g - 1; i--) {
-    const z = groupAt(i);
+    const z = all ? groupAt(i) : groupOut(i);
     if (z && s >= z.a0 - margin && s <= z.b0 + margin) return z;
   }
   return null;
 }
 /** 1 on a run's footprint, easing to 0 over BRUSH_EASE beyond it: land.js ordinary() is 1 less this. */
-export function brushHold(s) {
-  const z = brushZone(s, BRUSH_EASE);
+export function brushHold(s, all = false) {
+  const z = brushZone(s, BRUSH_EASE, all);
   return z ? 1 - smoothstep(0, BRUSH_EASE, Math.max(z.a0 - s, s - z.b0)) : 0;
 }
 /** 0..1: how whole the brush is at trail parameter s (0 outside a run, 1 between a and b). */

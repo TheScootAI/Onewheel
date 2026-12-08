@@ -1,6 +1,7 @@
-// The mushroom trip, phase 1: the field (src/world/tripplan.js; docs/features/mushroom-trip.md). The owner: "can you
-// add a mushroom field for them to ride through?" ... "the mushrooms should be normal size as they enter it and then as
-// it switches to the low poly version they are HUGE mushrooms all around them."
+// The mushroom trip (src/world/tripplan.js; docs/features/mushroom-trip.md). The owner: "can you add a mushroom field
+// for them to ride through?" ... "the mushrooms should be normal size as they enter it and then as it switches to the
+// low poly version they are HUGE mushrooms all around them."; "I feel like you need a new section for the mushroom field
+// rather than adding it to an existing area?": the field is land.js's own place ('mushroom'); the trip follows it.
 //
 // Checked on EVERY trip in the first 80 km, not the first. What is not here: the drawing (groundcover.js and
 // mushrooms.js load three and the trees' ez-tree, which plain node cannot): its guarantees are read from the source,
@@ -15,9 +16,14 @@ import { trailBurns, burnAt } from '../src/world/burnplan.js';
 import { trailVistas, trailRollVistas } from '../src/world/vistaplan.js';
 import {
   trailTrips, tripZone, tripAt, tripRamp, fieldAt, fieldAlong, tripState, tripMushrooms, mushroomScale, setTripDebug,
-  FIELD, FRONT, GROVE, TRIP_LEN, TRIP_SPAN, TRIP_FIRST, TRIP_GROW, MUSH_H, MUSH_CAP, MUSH_CLEAR, FIELD_EDGE, TRACE,
+  FIELD, FRONT, GROVE, TRIP_LEN, TRIP_SPAN, TRIP_GROW, MUSH_H, MUSH_CAP, MUSH_CLEAR, FIELD_EDGE, TRACE, ENTRY,
+  giantAt, giantFits, giantShape, treeLook, CAP_FLOOR, GIANT_TRACE,
 } from '../src/world/tripplan.js';
-import { KIND_IDS, featureAt } from '../src/checkpoints.js';
+import { TREE_METRICS } from '../src/world/treemetrics.js';
+import { trailSkills } from '../src/world/skillplan.js';
+import { trailBoulders, trailSplits, trailFords } from '../src/world/slowplan.js';
+import { trailBermJumps } from '../src/world/bermjumps.js';
+import { KINDS, KIND_IDS, featureAt, startFor } from '../src/checkpoints.js';
 import { FEATURES } from '../src/segments.js';
 import { tutorialFieldDef } from '../src/tutorial.js';
 
@@ -35,17 +41,20 @@ test('a group is TRIP_SPAN = 24 place slots (a literal: land.js is an import cyc
   assert.equal(TRIP_SPAN, 24 * L.PLACE_PERIOD);
 });
 
-test('where: the first one about 4 km of trail in (past the first river, before the great lake); then one a group, far apart, each inside its group', () => {
+test('where: each field is land.js\'s mushroom place (the cabin slot 5, then one in every 24); the first about 3.3 km of trail in; each inside its group', () => {
   assert.ok(all.length >= 6, `${all.length} trips in ${FAR / 1000} km of z`);
   const first = all[0];
-  assert.ok(first.a0 >= TRIP_FIRST && first.a0 < 3300, `the first at s ${first.a0}`);
   const km = len(0, first.a0) / 1000;
-  assert.ok(km > 3.5 && km < 5, `${km.toFixed(2)} km of trail to the first`);
-  const river = L.placeAt(6);
-  const great = L.placeAt(7);
-  assert.equal(river.type, 'river');
-  assert.equal(great.type, 'greatlake');
-  assert.ok(first.a0 > river.s0 + river.half && first.f1 < great.s0 - 280, 'between the river and the great lake');
+  assert.ok(km > 3 && km < 4, `${km.toFixed(2)} km of trail to the first`);
+  for (const t of all) {
+    const p = L.placeAt(L.MUSH_FIELD_SLOT[0] + t.k * L.MUSH_FIELD_SLOT[1]);
+    assert.equal(p.type, 'mushroom');
+    assert.equal(t.a0, p.s0 - p.half, `${name(t)}: begins where its place does`);
+    assert.ok(t.f1 > p.s0 + p.half && t.f0 < p.s0 + p.half, `${name(t)}: the gate's band at the field's far end`);
+    const field = len(t.a0, p.s0 + p.half);
+    assert.ok(field > 500 && field < 1000, `${name(t)}: ${field.toFixed(0)} m of trail of open field`);
+  }
+  for (let k = 1; k < 200; k++) if (L.slotType(k) === 'mushroom') assert.ok((k - 5) % 24 === 0, `slot ${k}`);
   for (let i = 0; i < all.length; i++) {
     const t = all[i];
     assert.ok(t.a0 >= t.k * TRIP_SPAN && t.e0 <= (t.k + 1) * TRIP_SPAN, `${name(t)}: inside its group`);
@@ -56,29 +65,52 @@ test('where: the first one about 4 km of trail in (past the first river, before 
 test('the record: FIELD to the gate, the bands FRONT wide, the grove GROVE, the gate to the exit TRIP_LEN, the field mirrored after', () => {
   for (const t of all) {
     const near = (got, want, tol, what) => assert.ok(Math.abs(got - want) < tol, `${name(t)}: ${what} ${got.toFixed(1)} (want ${want})`);
-    near(len(t.a0, t.g), FIELD, 2, 'a0 to the gate');
+    near(len(t.a0, t.fa), ENTRY, 2, 'the entry (the field thickening)');
     near(len(t.f0, t.f1), FRONT, 2, 'the entry band');
     near(len(t.g, t.b), GROVE, 2, 'the grove');
     near(len(t.g, t.e), TRIP_LEN, 4, 'the gate to the exit');
     near(len(t.x0, t.x1), FRONT, 2, 'the exit band');
     near(len(t.e, t.e0), FIELD, 2, 'the exit field');
-    assert.ok(t.a0 < t.f0 && t.f0 < t.g && t.g < t.f1 && t.f1 < t.b && t.b < t.b1 && t.b1 < t.x0 && t.x0 < t.e && t.e < t.x1 && t.x1 < t.e0, `${name(t)}: in order`);
+    assert.ok(t.a0 < t.fa && t.fa < t.f0 && t.f0 < t.g && t.g < t.f1 && t.f1 < t.b && t.b < t.b1 && t.b1 < t.x0 && t.x0 < t.e && t.e < t.x1 && t.x1 < t.e0, `${name(t)}: in order`);
   }
 });
 
-test('the field and its gate stand in green forest: no open land, water, cabin, long bridge, brush run, burn, grand hill or vista', () => {
+test('the field is a section of its own: open, nothing on its tread, nothing else in it (water, a cabin, a bridge, a brush run, a burn, a grand hill, a vista, ruts, a steep, a skills feature, boulders, a split, a ford)', () => {
   for (const t of all) {
-    const g60 = t.f1; // (the field and the entry band)
-    for (const p of L.trailPlaces(t.a0 - 1000, g60 + 1000)) {
-      const r = { mountain: 250, greatlake: 250, sidewinder: p.half, meadow: p.half, cabin: 30, stream: p.half, lake: p.half, river: p.half }[p.type];
-      if (r !== undefined) assert.ok(!over(t.a0, g60, p.s0 - r, p.s0 + r), `${name(t)}: on a ${p.type} at ${p.s0.toFixed(0)}`);
+    const p = L.placeAt(L.MUSH_FIELD_SLOT[0] + t.k * L.MUSH_FIELD_SLOT[1]);
+    const [a, b] = [p.s0 - p.half, p.s0 + p.half];
+    for (const q of L.trailPlaces(a - 1000, b + 1000)) {
+      if (q === p) continue;
+      const r = { mountain: 250, greatlake: 250, sidewinder: q.half, meadow: q.half, cabin: 30, stream: q.half, lake: q.half, river: q.half }[q.type];
+      if (r !== undefined) assert.ok(!over(a, b, q.s0 - r, q.s0 + r), `${name(t)}: a ${q.type} at ${q.s0.toFixed(0)}`);
     }
-    for (const b of L.trailLongBridges(t.a0 - 1000, g60 + 1000)) assert.ok(!over(t.a0, g60, b.a - 30, b.b + 30), `${name(t)}: a long bridge`);
-    for (const b of trailBrush(t.a0 - 2000, g60 + 1000)) assert.ok(!over(t.a0, g60, b.a0, b.b0), `${name(t)}: a brush run`);
-    for (const b of trailBurns(t.a0 - 2000, g60 + 2000)) assert.ok(!over(t.a0, g60, b.a0, b.b0), `${name(t)}: a burn`);
-    for (const h of L.trailGrandHills(0, FAR)) assert.ok(!over(t.a0, g60, h.a, h.b), `${name(t)}: a grand hill`);
-    for (const v of trailVistas(t.a0 - 1000, g60 + 1000)) assert.ok(!over(t.a0, g60, v.s, v.foot ?? v.s), `${name(t)}: a vista`);
-    for (const v of trailRollVistas(t.a0 - 1000, g60 + 1000)) assert.ok(!over(t.a0, g60, v.s, v.b ?? v.s), `${name(t)}: a long view`);
+    const lists = {
+      'long bridge': [L.trailLongBridges(a - 1000, b + 1000), (x) => [x.a, x.b]],
+      'brush run': [trailBrush(a - 2000, b + 1000), (x) => [x.a0, x.b0]],
+      burn: [trailBurns(a - 2000, b + 2000), (x) => [x.a, x.b]], // (a burn's fade may reach its first metres, where the mushrooms are few: fieldAt has none on char)
+      'grand hill': [L.trailGrandHills(0, FAR), (x) => [x.a, x.b]],
+      vista: [trailVistas(a - 1000, b + 1000), (x) => [x.s, x.foot ?? x.s]],
+      'long view': [trailRollVistas(a - 1000, b + 1000), (x) => [x.s, x.b ?? x.s]],
+      ruts: [L.trailRutSections(a - 1000, b + 1000), (x) => [x.a, x.b]],
+      'long steep': [L.trailLongSteeps(a - 1000, b + 1000), (x) => [x.a, x.b]],
+      'steep drop': [L.trailSteepDrops(a - 1000, b + 1000), (x) => [x.s - 30, x.s + 30]],
+      'skills feature': [trailSkills(a - 1000, b + 1000), (x) => [x.s - 10, x.s + 10]],
+      boulders: [trailBoulders(a - 1000, b + 1000), (x) => [x.a0, x.b0 ?? x.a0]],
+      split: [trailSplits(a - 1000, b + 1000), (x) => [x.a0 ?? x.a, x.b0 ?? x.b]],
+      ford: [trailFords(a - 1000, b + 1000), (x) => [x.s0 - x.half, x.s0 + x.half]],
+      'berm jump': [trailBermJumps(a - 1000, b + 1000), (x) => [x.w0 ?? x.lip, x.lip ?? x.w0]],
+    };
+    for (const [what, [list, span]] of Object.entries(lists)) for (const x of list) assert.ok(!over(a, b, ...span(x)), `${name(t)}: a ${what} at ${span(x)[0].toFixed(0)}`);
+    for (let s = a; s < b; s += 3) assert.deepEqual(L.trailObstacles(s, s + 3), [], `${name(t)}: a rock or a root at ${s}`);
+    // open meadow across it: no trees by the trail
+    for (let s = a + 40; s < b - 40; s += 25) for (const d of [-30, -12, 12, 30]) assert.equal(L.treeDensity(L.trailX(s) + d, s), 0, `${name(t)}: trees at ${s}, ${d}`);
+    // the riding surface never steps along it
+    let last = L.surfaceHeight ? L.surfaceHeight(L.trailX(a), a) : L.groundHeight(L.trailX(a), a);
+    for (let s = a; s < b; s += 0.5) {
+      const h = L.surfaceHeight ? L.surfaceHeight(L.trailX(s), s) : L.groundHeight(L.trailX(s), s);
+      assert.ok(Math.abs(h - last) < 0.12, `${name(t)}: a step of ${(h - last).toFixed(3)} m at ${s}`);
+      last = h;
+    }
   }
 });
 
@@ -230,12 +262,99 @@ test('nothing in the world reads it, and it reads records only: no feature, coll
   assert.match(gc, /trip && hash2i\(Math\.floor\(v\.x \* 32\), Math\.floor\(v\.z \* 32\), 9917\)/);
 });
 
-test('Start at "Mushroom trip", a segment over its field, and tools/where.mjs trip', () => {
+test('Start at "Mushroom field", a segment over its field, and tools/where.mjs trip', () => {
   assert.ok(KIND_IDS.includes('trip'));
   assert.equal(featureAt('trip', 0), all[0].a0);
   assert.equal(featureAt('trip', 1), all[1].a0);
+  assert.equal(KINDS.find((k) => k.id === 'trip').label, 'Mushroom field');
+  // it lands at the field's start (land.js's mushroom place), before its first mushrooms and well before the entry band
+  const p = L.placeAt(L.MUSH_FIELD_SLOT[0]);
+  assert.equal(all[0].a0, p.s0 - p.half);
+  const at = startFor('trip', 0);
+  assert.ok((at.z ?? at.s ?? at) <= all[0].a0 && (at.z ?? at.s ?? at) < all[0].f0 - 200, `Start at lands at ${JSON.stringify(at)}`);
   const seg = FEATURES.find((f) => f.kind === 'trip');
   assert.deepEqual(seg.span(all[0]), [all[0].a0, all[0].b]);
   const out = execFileSync(process.execPath, [new URL('../tools/where.mjs', import.meta.url).pathname, 'trip'], { encoding: 'utf8' });
   assert.match(out, /trailTrips\(0, 31200\): 3 /);
+});
+
+test('phase 2, which look each tree wears: giants up with the entry band, whole through the grove, a trace, the mirror at the exit; deterministic; never a low cap over the tread', () => {
+  const pine = TREE_METRICS.find((m) => m.name === 'pineA');
+  const bush = TREE_METRICS.find((m) => m.name === 'bushA');
+  for (const t of all.slice(0, 3)) {
+    let last = -1;
+    for (let z = t.a0; z <= t.f1 + 5; z += 1) {
+      const v = giantAt(z);
+      assert.ok(v >= last - 1e-12, `${name(t)}: giantAt at ${z}`);
+      assert.ok(Math.abs(v - tripAt(z)) < 1e-12, `${name(t)}: the giants turn with the look in the entry band (${z})`);
+      last = v;
+    }
+    assert.equal(giantAt(t.f0 - 1), 0);
+    assert.equal(giantAt((t.g + t.b) / 2 + 20), 1);
+    assert.equal(giantAt((t.b1 + t.c0) / 2), GIANT_TRACE);
+    assert.equal(giantAt((t.c + t.x0) / 2), 1);
+    last = 2;
+    for (let z = t.x0; z <= t.x1 + 5; z += 1) {
+      const v = giantAt(z);
+      assert.ok(v <= last + 1e-12 && Math.abs(v - tripAt(z)) < 1e-12, `${name(t)}: the exit mirrored at ${z}`);
+      last = v;
+    }
+    assert.equal(giantAt(t.x1 + 1), 0);
+    // (the bands run by z, the gates by metres of trail: on a winding band the two middles differ a little)
+    assert.ok(Math.abs(tripAt(t.e) - 0.5) < 0.15 && Math.abs(tripAt(t.g) - 0.5) < 0.15, `${name(t)}: each band about centred on its gate`);
+  }
+  // the pick: by where it stands, the same asked twice; outside a trip always as launched; no paper unless the look turns
+  const t = all[0];
+  let giants = 0;
+  let paper = 0;
+  for (let z = t.a0 - 100; z < t.b1 + 400; z += 1.7) {
+    for (const d of [-25, -9, -5.5, 6, 14]) {
+      const x = L.trailX(z) + d;
+      const ad = L.dirtDistance(x, z, L.nearestTrail(x, z, {}));
+      for (const m of [pine, bush, TREE_METRICS.find((q) => q.name === 'aspenC')]) {
+        for (const sc of [0.78, 1.28]) {
+          const a = treeLook(x, z, m, sc, ad, true);
+          assert.equal(a, treeLook(x, z, m, sc, ad, true), 'deterministic');
+          assert.notEqual(treeLook(x, z, m, sc, ad, false), 1, 'no paper when the look does not turn');
+          if (giantAt(z) === 0 && tripAt(z) === 0) assert.equal(a, 0);
+          if (a === 2) {
+            giants++;
+            const g = giantShape(m);
+            if (g.cap * sc + MUSH_CLEAR >= ad - L.TRAIL_HALF_WIDTH) assert.ok(!g.bush && g.low * sc >= CAP_FLOOR, `a cap ${(g.low * sc).toFixed(2)} m up over the tread`);
+          }
+          if (a === 1) paper++;
+          assert.equal(treeLook(x, z, m, sc, ad, true, true) === 2, false, 'a charred tree is never a giant');
+        }
+      }
+    }
+  }
+  assert.ok(giants > 100 && paper > 100, `${giants} giants, ${paper} paper`);
+  assert.equal(giantFits(TREE_METRICS.find((m) => m.name === 'brush'), 1, 50), false, 'a brush run\'s bush never');
+});
+
+test('the features that stood where a field is now are laid out as before and left out of the world: everything else as it was', async () => {
+  const { pickBrush } = await import('../src/world/brushplan.js');
+  const { pickBoulders, pickSplits } = await import('../src/world/slowplan.js');
+  const { pickBermJumps, trailBermJumps } = await import('../src/world/bermjumps.js');
+  const p = L.pickPlaceAt(L.MUSH_FIELD_SLOT[0]);
+  assert.equal(p.type, 'cabin', 'the pickers see the slot as the cabin it was');
+  assert.equal(L.placeAt(L.MUSH_FIELD_SLOT[0]).type, 'mushroom');
+  const lists = {
+    'steep drop': [L.pickSteepDrops, L.trailSteepDrops, (d) => [d.s - 60, d.end + 50]],
+    'long steep': [L.pickLongSteeps, L.trailLongSteeps, (d) => [d.a, d.b]],
+    ruts: [L.pickRutSections, L.trailRutSections, (d) => [d.a, d.b]],
+    brush: [pickBrush, trailBrush, (z) => [z.a0, z.b0]],
+    boulders: [pickBoulders, trailBoulders, (z) => [z.a0, z.b0]],
+    split: [pickSplits, trailSplits, (z) => [z.a0, z.b0]],
+    'berm jump': [pickBermJumps, trailBermJumps, (j) => [j.lo0, j.hi0]],
+  };
+  for (const [what, [pick, world, span]] of Object.entries(lists)) {
+    const all = pick(0, FAR);
+    const key = (d) => span(d).map((v) => v.toFixed(3)).join();
+    const kept = new Set(world(0, FAR).map(key));
+    const mine = new Set(all.map(key));
+    assert.ok([...kept].every((k) => mine.has(k)), `${what}: the world's are the pickers' own`);
+    for (const d of all) if (!kept.has(key(d))) assert.ok(L.inMushroomField(...span(d)), `${what} at ${span(d)[0].toFixed(0)}: left out, but not in a field`);
+    assert.ok(all.length > kept.size || what === 'split', `${what}: none left out in ${FAR} m?`);
+  }
 });

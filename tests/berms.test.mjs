@@ -895,7 +895,8 @@ test('friends wait on the trail by the spur while the player laps, and ride on w
 test('pump tracks, circuits and berms keep clear of steep drops and great lakes, and the other way round', async () => {
   const { trailSteepDrops } = await import('../src/world/land.js');
   const steep = trailSteepDrops(0, END);
-  assert.ok(steep.length >= 26, `${steep.length} steep drops in 31 km`);
+  assert.ok(steep.length >= 23, // (23: three left out of the mushroom fields, land.js pickPlaceAt)
+    `${steep.length} steep drops in 31 km`);
   for (const d of steep) {
     // a steep drop's footprint: 42 m of climb and run-up before the lip, 48 m after it
     for (const p of pumps) assert.ok(d.s + 48 < p.a - 10 || d.s - 42 > p.b + 10, `the steep drop at ${d.s} is in the pump track at ${p.a}`);

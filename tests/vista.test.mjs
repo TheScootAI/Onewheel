@@ -164,7 +164,7 @@ test('nothing that lays the world out reads a vista: only treeDensity / hillBare
       if (readFileSync(new URL(`../${dir}/${f}`, import.meta.url), 'utf8').includes('vistaplan.js')) users.push(f);
     }
   }
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'env.js', 'forest.js', 'land.js', 'ruts.js', 'segments.js', 'terrain.js', 'tripplan.js', 'water.js']); // (tripplan.js: the mushroom trip's picker keeps its field off a vista)
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'env.js', 'forest.js', 'land.js', 'ruts.js', 'segments.js', 'terrain.js', 'water.js']); // (tripplan.js no longer: the mushroom field is land.js's own place)
   const land = readFileSync(new URL('../src/world/land.js', import.meta.url), 'utf8');
   assert.equal(land.match(/vistaOpen\(/g).length, 2, 'land.js: treeDensity and hillBare only');
   const plan = readFileSync(new URL('../src/world/vistaplan.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
