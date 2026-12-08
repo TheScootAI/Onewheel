@@ -583,6 +583,14 @@ unchanged, no old line moved.
 - **Gent**: his one line, "Good heavens! Enormous!", joined to 2,002,875 B, 2,875 B over the 2,000,000 B cap, so it was
   not appended and Gent has no trip lines. Michelle was cut to one line before recording for the same reason.
 - **Cost**: 6,684 credits (account 74,655 -> 81,339 of 128,620; 47,281 left).
-- Nobody has heard them; levels are as `voice_add.mjs` set them.
+- **Level** (ffmpeg volumedetect, mean / max dB, each speaker's `tripHuge` against their first `otherFall`): rootbeer
+  -17.4 / -1.2 vs -16.5 / -2.0; howlau -19.4 / -1.5 vs -19.0 / -1.1; pixie -19.2 / -1.2 vs -16.3 / -2.9; ranger -18.1 /
+  -1.9 vs -17.7 / -1.4; bolt -19.8 / -1.4 vs -17.6 / -1.8; trooper -21.8 / -1.7 vs -17.1 / -1.2 (his line is three
+  words with pauses, so the mean is lower; the peaks match); mannequin -16.9 / -1.1 vs -16.7 / -0.9; michelle -19.7 /
+  -1.6 vs -16.4 / -1.4.
+- **Cuts checked** against the words files: Ranger's hand-set intervals hold the first take of each line, whole; Pixie's
+  "Ranger, are mushrooms supposed to be this big?" (match 0.764 at append) correlates 0.91 with the take at 22.38 s
+  and its 3.06 s reach past "big?" (ends 25.34 s) into silence.
+- Nobody has heard them.
 
 **Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.
