@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { lathe, paint, join, rgb, mixRgb, mulRgb } from '../toon/kit.js';
-import { MUSH_CAP, MUSH_KINDS, fieldAlong } from './tripplan.js';
+import { MUSH_CAP, MUSH_KINDS, fieldAlong, giantShape } from './tripplan.js';
 import { hash2i, makeRng } from '../util.js';
 import { shared } from './env.js';
 
@@ -71,6 +71,68 @@ export function mushroomGeometry(kind, look = 'default') {
   }
   g.setAttribute('aMush', new THREE.BufferAttribute(m, 2));
   return { geometry: g, tris: g.index.count / 3 };
+}
+
+/**
+ * A giant (phase 2; tripplan.js giantShape, treeLook): the mushroom a forest tree of metrics `m` (treemetrics.js) is
+ * drawn as, on the tree's own trunk collider: the stalk the trunk's radius (a little flare at the foot), the cap
+ * GIANT_CAP of its crown, its underside GIANT_LOW up. Which kind by the tree's: a conifer a violet cone, an aspen a
+ * tan parasol, a broadleaf a red toadstool with pale spots; bushes one of the three. Two levels of detail as the
+ * forest draws trees: `bark` the stalk, `leaves` the cap (the mid level is also the shadow caster).
+ * `look`: 'paper' (few sides, the material flat) or 'vivid' (smooth).
+ */
+export function giantGeometry(m, look = 'paper') {
+  const G = giantShape(m);
+  const paper = look === 'paper';
+  const kind = m.kind === 'conifer' ? 2 : m.kind === 'aspen' ? 1 : m.kind === 'bush' ? { bushA: 0, bushB: 1 }[m.name] ?? 2 : 0;
+  const [capHex, gillHex, stalkHex, glow, spotted] = (LOOKS[look] || LOOKS.paper)[kind];
+  const H = G.h;
+  const R = G.cap;
+  const L = G.low;
+  const rs = G.bush ? Math.max(0.05, R * 0.14) : m.trunkRadius * 1.08; // (the collider is m.trunkRadius times the tree's scale: the stalk is drawn on it)
+  const top = kind === 1 ? L + 0.24 * H : H;
+  const capProfile = kind === 2
+    ? [[rs * 0.8, L], [R, L + 0.04 * H], [R * 0.62, L + 0.16 * H], [R * 0.28, L + 0.28 * H], [0, top]]
+    : kind === 1
+      ? [[rs * 0.8, L], [R, L + 0.03 * H], [R * 0.82, L + 0.1 * H], [R * 0.4, L + 0.19 * H], [0, top]]
+      : [[rs * 0.8, L], [R * 0.96, L + 0.04 * H], [R, L + 0.09 * H], [R * 0.78, L + 0.22 * H], [R * 0.42, L + 0.33 * H], [0, top]];
+  const stalkCol = rgb(stalkHex);
+  const capCol = rgb(capHex);
+  const gill = rgb(gillHex);
+  const shine = glow ? 1.2 : 1; // (kind 2's glow, without an emissive pass: a little brighter)
+  const build = (capSides, stalkSides, spots) => {
+    const foot = Math.min(0.6, H * 0.05);
+    const stalk = paint(lathe([[rs * 1.45, 0], [rs * 1.12, foot], [rs, L * 0.5], [rs * 0.92, L + 0.02 * H]], stalkSides), (x, y) => mulRgb(stalkCol, 0.72 + 0.3 * Math.min(1, y / L)));
+    const cap = paint(lathe(paper ? capProfile.filter((_, i) => i !== 2 || capProfile.length < 6) : capProfile, capSides), (x, y, z, nx, ny) =>
+      ny < -0.2 || y < L + 0.02 * H ? mulRgb(gill, shine) : mulRgb(mixRgb(capCol, mulRgb(capCol, 1.2), Math.max(0, ny)), (0.85 + 0.2 * ny) * shine),
+    );
+    const parts = [cap];
+    if (spots && spotted) {
+      // pale spots: small flat bosses on the dome, fixed to the cap
+      const rng = makeRng(hash2i(Math.round(H * 10), kind, 4243));
+      for (let i = 0; i < spots; i++) {
+        const k = 1 + Math.floor(rng() * (capProfile.length - 2)); // between the rim and the top
+        const f = rng();
+        const [r0, y0] = capProfile[k];
+        const [r1, y1] = capProfile[k + 1];
+        const r = r0 + (r1 - r0) * f;
+        const y = y0 + (y1 - y0) * f;
+        const th = rng() * Math.PI * 2;
+        const s = R * (0.07 + 0.05 * rng());
+        const spot = paint(lathe([[s, 0], [s * 0.6, s * 0.35], [0, s * 0.45]], paper ? 5 : 7), () => [0.95, 0.92, 0.86]);
+        spot.rotateZ(-Math.atan2(y1 - y0, -(r1 - r0))); // the dome's outward normal there: the spot lies on it
+        spot.rotateY(-th);
+        spot.translate(Math.cos(th) * r * 0.99, y, Math.sin(th) * r * 0.99);
+        parts.push(spot);
+      }
+    }
+    return { stalk: join([stalk]), cap: join(parts) };
+  };
+  const full = build(paper ? 9 : 18, paper ? 6 : 10, 9);
+  const mid = build(paper ? 6 : 10, paper ? 4 : 6, 0);
+  const tris = (b) => (b.stalk.index.count + b.cap.index.count) / 3;
+  // as the forest draws a tree: `bark` the stalk, `leaves` the cap (and its spots), each at the two levels
+  return { kind, h: H, cap: R, bark: [full.stalk, mid.stalk], leaves: [full.cap, mid.cap], tris: [tris(full), tris(mid)] };
 }
 
 /** The kinds, for groundcover.js: one geometry each. */

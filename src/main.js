@@ -4,7 +4,8 @@ import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.j
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
 import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
-import { setTripDebug } from './world/tripplan.js';
+import { setTripDebug, tripZone } from './world/tripplan.js';
+import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
 import { loadSection } from './sectionload.js';
 import { TIME, TIME_NAME, saveTime, headlightWanted, headlightLevel, AUTORIDE_KEY, autoRide } from './timeofday.js';
@@ -20,7 +21,8 @@ import { toonProps } from './toon/props.js';
 import { toonSkin } from './toon/character.js';
 // (the low-poly papercraft's own objects, docs/features/style-lowpoly.md; static for the same reason)
 import { lowPolyProps } from './world/lowpoly.js';
-import { buildPrototypes, texturesReady } from './world/trees.js';
+import { buildPrototypes, texturesReady, buildPaperPrototype, TREE_DEFS } from './world/trees.js';
+import { TREE_METRICS } from './world/treemetrics.js';
 import { downloads, fileName } from './downloads.js';
 import { Water } from './world/water.js';
 import { Structures } from './world/structures.js';
@@ -314,6 +316,7 @@ async function boot() {
   if (quality.msaa > 0 && KIT !== 'pixar') for (const p of protos) p.leafMat.alphaToCoverage = p.leafMat0.alphaToCoverage = true;
   if (KIT !== 'pixar') await texturesReady(protos); // (the Pixar style draws no photo)
   const forest = new Forest(scene, renderer, protos, quality);
+  forest.tripTurn = STYLE_NAME === DEFAULT_STYLE && !TUTORIAL; // a mushroom trip turns Original's look to paper (tripKit below); giants in every style
 
   hud.progress(0.62, 'Laying the trail');
   await nextFrame();
@@ -2121,7 +2124,78 @@ async function boot() {
 
   /** Bring the streamed world and the HUD up to date with the camera. */
   const debugInfo = () => `${quality.name}${adaptive.rung ? ' -' + adaptive.rung : ''}  ${renderer.domElement.width}x${renderer.domElement.height}  ${(renderer.info.render.triangles / 1e6).toFixed(2)}M tris  ${renderer.info.render.calls} calls${friends.active.length ? '  friends ' + friends.active.length : ''}`; // (friends: how many ride along, for the group-ride trial)
+  // A mushroom trip's kit (docs/features/mushroom-trip.md "The look"): the paper trees and giants (forest.js buildAlt)
+  // are built from TRIP_LEAD m of trail before a trip in idle slices (one a frame), their programs compiled off the
+  // frame (compileAsync), and put in the scene only then; dropped once the trip is TRIP_DROP behind. A sync frame (a
+  // boot, Start at, a respawn: behind the loading screen or the fade) builds and compiles it whole at once.
+  const TRIP_LEAD = 1500;
+  const TRIP_DROP = 1900;
+  const trip = { build: null, warming: false, warmMs: 0, programs: 0 };
+  function tripProtos() {
+    const metric = (name) => TREE_METRICS.find((m) => m.name === name);
+    const list = [];
+    if (forest.tripTurn) TREE_DEFS.forEach((def, i) => list.push(buildPaperPrototype(metric(def.name), i)));
+    const look = STYLE_NAME === DEFAULT_STYLE || KIT === 'lowpoly' ? 'paper' : 'vivid';
+    for (const def of TREE_DEFS) list.push(buildPaperPrototype(metric(def.name), 0, giantGeometry(metric(def.name), look), look === 'paper'));
+    return list;
+  }
+  function* tripBuild() {
+    const t0 = performance.now();
+    const list = tripProtos();
+    yield;
+    yield* forest.buildAlt(renderer, list);
+    trip.buildMs = performance.now() - t0;
+  }
+  /** For the shadow pass: the trip set's casters drawn with their depth materials (compiled beside the set itself). */
+  function tripDepthScene() {
+    const g = new THREE.Group();
+    for (const m of forest.altGroup.children) {
+      if (!m.isInstancedMesh || !m.castShadow) continue;
+      const d = new THREE.InstancedMesh(m.geometry, m.customDepthMaterial, 1);
+      d.castShadow = true;
+      g.add(d);
+    }
+    return g;
+  }
+  function tripKit(z, sync) {
+    if (TUTORIAL) return;
+    const want = tripZone(z, TRIP_LEAD);
+    if (!want) {
+      if (!tripZone(z, TRIP_DROP) && (forest.alt || forest.altReady || trip.build)) {
+        trip.build = null;
+        trip.warming = false;
+        forest.dropAlt();
+      }
+      return;
+    }
+    if (forest.alt || trip.warming) return;
+    if (!forest.altReady && !trip.build) trip.build = tripBuild();
+    if (trip.build) {
+      if (sync) for (let r = trip.build.next(); !r.done; r = trip.build.next());
+      else if (!trip.build.next().done) return;
+      trip.build = null;
+    }
+    const before = renderer.info.programs.length;
+    const t0 = performance.now();
+    const depth = tripDepthScene();
+    const done = () => {
+      trip.warmMs = performance.now() - t0;
+      trip.programs = renderer.info.programs.length - before;
+      trip.warming = false;
+      for (const d of depth.children) d.dispose();
+      forest.showAlt();
+    };
+    if (sync) {
+      renderer.compile(forest.altGroup, camera, scene);
+      renderer.compile(depth, camera, scene);
+      done();
+    } else {
+      trip.warming = true;
+      Promise.all([renderer.compileAsync(forest.altGroup, camera, scene), renderer.compileAsync(depth, camera, scene)]).then(() => trip.warming && forest.altReady && done());
+    }
+  }
   function present(dt, sync = false) {
+    tripKit(camera.position.z, sync);
     terrain.update(camera.position.x, camera.position.z, sync);
     forest.update(camera, sync);
     cover.update(camera, sync);
@@ -2505,6 +2579,8 @@ async function boot() {
     section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,
+    /** the mushroom trip's kit (tripKit): built, warming, buildMs, warmMs, programs compiled by its warm-up */
+    trip: () => ({ ...trip, build: !!trip.build, built: !!forest.altReady, shown: !!forest.alt }),
     /** voice lines decoded on demand (audio.js voiceStats): resident PCM bytes, peak, decode and lateness times */
     voices: () => sound.voiceStats(),
     /** game feel (docs/features/controls.md "Game feel: buffer, coyote, hit stop"): the windows in use, and the hit stop left */

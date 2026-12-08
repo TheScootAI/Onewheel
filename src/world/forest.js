@@ -11,6 +11,7 @@ import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './br
 import { inSlow, rockDistance } from './slowplan.js';
 import { burnAt } from './burnplan.js';
 import { vistaTreesIn } from './vistaplan.js';
+import { tripZone, treeLook } from './tripplan.js';
 import { hash2i, makeRng, clamp, smoothstep, CellCache, deepestOverlap, castsInto, crowded } from '../util.js';
 import { shared, COLORS, SUN_INTENSITY, HEMI_INTENSITY, shadowPlan } from './env.js';
 import { SWAY_GLSL, LEAF_LIGHT_GLSL, LOD_FADE_GLSL, UNPREMULTIPLY_GLSL } from './trees.js';
@@ -116,6 +117,14 @@ function pick(rng, list) {
   return list[0];
 }
 
+/** Run a generator to its end: its return value. */
+function runAll(gen) {
+  for (;;) {
+    const r = gen.next();
+    if (r.done) return r.value;
+  }
+}
+
 export class Forest {
   constructor(scene, renderer, protos, quality) {
     this.protos = protos;
@@ -142,70 +151,80 @@ export class Forest {
     this.sun = shadowPlan(quality);
     this._ring = [];
 
-    const band = quality.lodBand;
-    protos.forEach((p) => {
-      const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
-      p.lod0 = quality.lod0 * f; // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
-      p.lod1 = quality.lod1 * f; // impostor fully in by here
-      // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
-      // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
-      // It ends CULL_MOVE inside lod0, so the full meshes (13k to 22k triangles each) are held
-      // no further out than before the fade: the cost is the mid LOD drawn across the band.
-      p.band0 = Math.min(band * 0.6, p.lod0 * 0.3);
-      p.fade0 = p.lod0 - CULL_MOVE; // LOD0 fully gone by here
-      p.uniforms0.uFade.value.set(p.fade0 - p.band0, p.fade0);
-      p.uniforms.uFadeIn.value.set(p.fade0 - p.band0, p.fade0);
-      p.uniforms.uFade.value.set(p.lod1 - band, p.lod1);
-      p.uniforms.uShadowCap.value.set(this.sun.cap * 0.7, this.sun.cap);
-      const instanced = (geometry, material, cap) => {
-        const m = new THREE.InstancedMesh(geometry, material, cap);
-        m.count = 0;
-        m.frustumCulled = false;
-        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-        this.group.add(m);
-        return m;
-      };
-      // The meshes you see: two levels of detail holding only the trees in view. They
-      // do not cast shadows themselves.
-      p.meshes = [0, 1].map((lod) => {
-        const cap = lod === 0 ? quality.cap0 : quality.cap1;
-        const bark = instanced(p.bark[lod], lod === 0 ? p.barkMat0 : p.barkMat, cap);
-        const leaves = instanced(p.leaves[lod], lod === 0 ? p.leafMat0 : p.leafMat, cap);
-        leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-        leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
-        leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
-        bark.receiveShadow = leaves.receiveShadow = true;
-        return { bark, leaves, cap, n: 0, green: 0, later: [] }; // (green, later: a burnt forest's charred trees, _instance)
-      });
-      // What the sun sees: every tree whose shadow can reach the shadowed disc round the
-      // camera, in view or not (see update), as thinned foliage on the mid-LOD trunk. It has no instances in the
-      // colour pass (count 0 skips the draw); onBeforeShadow switches it on.
-      {
-        const cap = quality.cap0 + quality.cap1;
-        const bark = instanced(p.shadowBark, p.barkMat, cap);
-        const leaves = instanced(p.shadowLeaves, p.leafMat, cap);
-        leaves.instanceMatrix = bark.instanceMatrix;
-        bark.customDepthMaterial = p.barkDepth;
-        leaves.customDepthMaterial = p.leafDepth;
-        const sm = { bark, leaves, cap, n: 0, green: 0, later: [] };
-        for (const m of [bark, leaves]) {
-          m.castShadow = true;
-          m.onBeforeShadow = () => (m.count = m === leaves ? sm.green : sm.n); // (charred trees, last in the buffer, have no leaves)
-          m.onAfterShadow = () => (m.count = 0);
-        }
-        p.shadow = sm;
-      }
-    });
+    this.alt = null; // a mushroom trip's prototypes, while one is near (setAlt; tripplan.js treeLook)
+    this.tripTurn = false; // the launch look turns to paper on a trip (Original only: main.js); giants in every style
+    protos.forEach((p) => this._setup(p));
+    Object.assign(this, runAll(this._bakeImpostors(renderer, protos, TILE_W, TILE_H))); // atlas, tileInfo (whole: the launch prototypes bake behind the loading screen)
+    Object.assign(this, this._makeImpostorMesh(this.atlas, this.tileInfo, protos, quality.capImp, 'impostors'));
+  }
 
-    this._bakeImpostors(renderer);
-    this._makeImpostorMesh();
+  /** A prototype's instanced meshes: two levels of detail and the shadow casters (in `group`). */
+  _setup(p) {
+    const quality = this.q;
+    const band = quality.lodBand;
+    const f = clamp(p.height / 16, 0.45, 1); // small plants hand over to impostors sooner
+    p.lod0 = quality.lod0 * f; // (the brush prototype's too: handing it over sooner, 0.75 of this, quadrupled the pop-in through a brush run on Low)
+    p.lod1 = quality.lod1 * f; // impostor fully in by here
+    // the full mesh dithers into the mid LOD across band0 (a hard swap of a near tree's
+    // leaves was the biggest single pop the meter found), the mid LOD into the impostor across band
+    // It ends CULL_MOVE inside lod0, so the full meshes (13k to 22k triangles each) are held
+    // no further out than before the fade: the cost is the mid LOD drawn across the band.
+    p.band0 = Math.min(band * 0.6, p.lod0 * 0.3);
+    p.fade0 = p.lod0 - CULL_MOVE; // LOD0 fully gone by here
+    p.uniforms0.uFade.value.set(p.fade0 - p.band0, p.fade0);
+    p.uniforms.uFadeIn.value.set(p.fade0 - p.band0, p.fade0);
+    p.uniforms.uFade.value.set(p.lod1 - band, p.lod1);
+    p.uniforms.uShadowCap.value.set(this.sun.cap * 0.7, this.sun.cap);
+    const instanced = (geometry, material, cap) => {
+      const m = new THREE.InstancedMesh(geometry, material, cap);
+      m.count = 0;
+      m.frustumCulled = false;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(m);
+      return m;
+    };
+    // The meshes you see: two levels of detail holding only the trees in view. They
+    // do not cast shadows themselves.
+    p.meshes = [0, 1].map((lod) => {
+      const cap = lod === 0 ? quality.cap0 : quality.cap1;
+      const bark = instanced(p.bark[lod], lod === 0 ? p.barkMat0 : p.barkMat, cap);
+      const leaves = instanced(p.leaves[lod], lod === 0 ? p.leafMat0 : p.leafMat, cap);
+      leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      leaves.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      leaves.instanceMatrix = bark.instanceMatrix; // one buffer, uploaded once, for both
+      bark.receiveShadow = leaves.receiveShadow = true;
+      return { bark, leaves, cap, n: 0, green: 0, later: [] }; // (green, later: a burnt forest's charred trees, _instance)
+    });
+    // What the sun sees: every tree whose shadow can reach the shadowed disc round the
+    // camera, in view or not (see update), as thinned foliage on the mid-LOD trunk. It has no instances in the
+    // colour pass (count 0 skips the draw); onBeforeShadow switches it on.
+    {
+      const cap = quality.cap0 + quality.cap1;
+      const bark = instanced(p.shadowBark, p.barkMat, cap);
+      const leaves = instanced(p.shadowLeaves, p.leafMat, cap);
+      leaves.instanceMatrix = bark.instanceMatrix;
+      bark.customDepthMaterial = p.barkDepth;
+      leaves.customDepthMaterial = p.leafDepth;
+      const sm = { bark, leaves, cap, n: 0, green: 0, later: [] };
+      for (const m of [bark, leaves]) {
+        m.castShadow = true;
+        m.onBeforeShadow = () => (m.count = m === leaves ? sm.green : sm.n); // (charred trees, last in the buffer, have no leaves)
+        m.onAfterShadow = () => (m.count = 0);
+      }
+      p.shadow = sm;
+    }
   }
 
   // --- impostor atlas ---------------------------------------------------------------
-  _bakeImpostors(renderer) {
-    const rows = Math.ceil(this.protos.length / ATLAS_COLS);
+  /**
+   * Bake `protos` into an atlas of TILE_W x TILE_H tiles (a trip's prototypes: smaller ones). A generator: the first
+   * next() makes the target, each later one bakes one tile (the renderer's state restored after each, so a trip's
+   * can be sliced over frames: setAlt), the last returns { atlas, tileInfo }.
+   */
+  *_bakeImpostors(renderer, protos, TILE_W, TILE_H) {
+    const rows = Math.ceil(protos.length / ATLAS_COLS);
     // and a row of half-size tiles below them: each prototype charred (a burnt forest, burnplan.js), bark only
-    const rt = new THREE.WebGLRenderTarget(TILE_W * ATLAS_COLS, TILE_H * rows + (TILE_H / 2) * Math.ceil(this.protos.length / (ATLAS_COLS * 2)), {
+    const rt = new THREE.WebGLRenderTarget(TILE_W * ATLAS_COLS, TILE_H * rows + (TILE_H / 2) * Math.ceil(protos.length / (ATLAS_COLS * 2)), {
       type: THREE.UnsignedByteType,
       colorSpace: THREE.SRGBColorSpace,
       generateMipmaps: true,
@@ -214,25 +233,42 @@ export class Forest {
       depthBuffer: true,
     });
     rt.texture.anisotropy = 2;
-    const prevTarget = renderer.getRenderTarget();
-    const prevClear = renderer.getClearColor(new THREE.Color());
-    const prevAlpha = renderer.getClearAlpha();
-    const prevAuto = renderer.autoClear;
-    renderer.autoClear = false;
+    const prevClear = new THREE.Color();
+    let prevTarget, prevAlpha, prevAuto;
+    const begin = () => {
+      prevTarget = renderer.getRenderTarget();
+      renderer.getClearColor(prevClear);
+      prevAlpha = renderer.getClearAlpha();
+      prevAuto = renderer.autoClear;
+      renderer.autoClear = false;
+    };
+    const end = () => {
+      rt.scissorTest = false;
+      rt.viewport.set(0, 0, rt.width, rt.height);
+      renderer.setRenderTarget(prevTarget);
+      renderer.setClearColor(prevClear, prevAlpha);
+      renderer.autoClear = prevAuto;
+    };
+    begin();
     renderer.setRenderTarget(rt);
     // clear to a dark foliage colour with zero alpha so mip-mapped edges don't fringe
     renderer.setClearColor(new THREE.Color(0.05, 0.075, 0.03), 0);
     renderer.clear();
+    end();
+    yield;
 
     const cam = new THREE.OrthographicCamera();
     const bakeScene = new THREE.Scene();
-    if (this.protos[0].paper) {
+    if (protos[0].paper) {
       const key = new THREE.DirectionalLight(0xffffff, 1.9);
       key.position.set(-0.5, 0.8, 0.6);
       bakeScene.add(key, new THREE.AmbientLight(0xffffff, 2.1));
     }
-    this.tileInfo = [];
-    [...this.protos, ...this.protos.map((p) => ({ ...p, charred: true }))].forEach((p, i) => {
+    const tileInfo = [];
+    const all = [...protos, ...protos.map((p) => ({ ...p, charred: true }))];
+    for (let i = 0; i < all.length; i++) {
+      const p = all[i];
+      begin();
       const w = Math.max(p.crownRadius * 2.15, p.trunkRadius * 4);
       const h = p.height * 1.04;
       if (p.charred) {
@@ -245,7 +281,7 @@ export class Forest {
         cam.lookAt(0, 0, 0);
         cam.updateProjectionMatrix();
         cam.updateMatrixWorld();
-        const j = i - this.protos.length;
+        const j = i - protos.length;
         const tw = TILE_W / 2;
         const th = TILE_H / 2;
         const x = (j % (ATLAS_COLS * 2)) * tw;
@@ -257,11 +293,13 @@ export class Forest {
         renderer.render(bakeScene, cam);
         bakeScene.remove(a);
         char.dispose();
-        this.tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
-        return;
+        tileInfo.push({ w, h, u0: (x + 1) / rt.width, v0: (y + 1) / rt.height, du: (tw - 2) / rt.width, dv: (th - 2) / rt.height });
+        end();
+        yield;
+        continue;
       }
       // (a paper tree, lowpoly.js: its facets baked as lit from up and to the left, so a far tree is still folded)
-      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
+      const leafMat = p.paper ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: p.flat !== false, fog: false }) : new THREE.MeshBasicMaterial({ map: p.leafMat.map, alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
       if (!p.paper) leafMat.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 ${UNPREMULTIPLY_GLSL}`);
@@ -291,34 +329,30 @@ ${UNPREMULTIPLY_GLSL}`);
       bakeScene.remove(a, b);
       leafMat.dispose();
       barkMat.dispose();
-      this.tileInfo.push({ w, h, u0: (tx * TILE_W + 2) / rt.width, v0: (ty * TILE_H + 2) / rt.height, du: (TILE_W - 4) / rt.width, dv: (TILE_H - 4) / rt.height });
-    });
-    rt.scissorTest = false;
-    rt.viewport.set(0, 0, rt.width, rt.height);
-    renderer.setRenderTarget(prevTarget);
-    renderer.setClearColor(prevClear, prevAlpha);
-    renderer.autoClear = prevAuto;
-    this.atlas = rt;
+      tileInfo.push({ w, h, u0: (tx * TILE_W + 2) / rt.width, v0: (ty * TILE_H + 2) / rt.height, du: (TILE_W - 4) / rt.width, dv: (TILE_H - 4) / rt.height });
+      end();
+      if (i < all.length - 1) yield;
+    }
+    return { atlas: rt, tileInfo };
   }
 
-  _makeImpostorMesh() {
-    const cap = this.q.capImp;
+  /** The impostor billboards of `protos` from their atlas: { impMesh, impData, impBuffer, impCap } (added to the group). */
+  _makeImpostorMesh(atlas, tileInfo, protos, cap, name) {
     const geo = new THREE.InstancedBufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0]), 3));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    this.impData = new Float32Array(cap * IMP_STRIDE);
-    this.impBuffer = new THREE.InstancedInterleavedBuffer(this.impData, IMP_STRIDE);
-    this.impBuffer.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute('iPos', new THREE.InterleavedBufferAttribute(this.impBuffer, 4, 0));
-    geo.setAttribute('iData', new THREE.InterleavedBufferAttribute(this.impBuffer, 2, 4));
+    const impData = new Float32Array(cap * IMP_STRIDE);
+    const impBuffer = new THREE.InstancedInterleavedBuffer(impData, IMP_STRIDE);
+    impBuffer.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iPos', new THREE.InterleavedBufferAttribute(impBuffer, 4, 0));
+    geo.setAttribute('iData', new THREE.InterleavedBufferAttribute(impBuffer, 2, 4));
     geo.instanceCount = 0;
-    this.impCap = cap;
 
-    const n = this.tileInfo.length; // every prototype, then every prototype charred
+    const n = tileInfo.length; // every prototype, then every prototype charred
     const tiles = [];
     const sizes = [];
-    this.tileInfo.forEach((t, i) => {
-      const p = this.protos[i % this.protos.length];
+    tileInfo.forEach((t, i) => {
+      const p = protos[i % protos.length];
       tiles.push(new THREE.Vector4(t.u0, t.v0, t.du, t.dv));
       sizes.push(new THREE.Vector4(t.w, t.h, p.lod1 - this.q.lodBand, p.kind === 'conifer' ? 0.3 : 0.5));
     });
@@ -328,7 +362,7 @@ ${UNPREMULTIPLY_GLSL}`);
       fog: true,
       uniforms: {
         ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
-        tAtlas: { value: this.atlas.texture },
+        tAtlas: { value: atlas.texture },
         uTiles: { value: tiles },
         uSizes: { value: sizes },
         uTime: shared.uTime,
@@ -415,9 +449,9 @@ ${UNPREMULTIPLY_GLSL}`);
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
-    mesh.name = 'impostors';
-    this.impMesh = mesh;
+    mesh.name = name;
     this.group.add(mesh);
+    return { impMesh: mesh, impData, impBuffer, impCap: cap };
   }
 
   // --- placement ----------------------------------------------------------------------
@@ -547,7 +581,18 @@ ${UNPREMULTIPLY_GLSL}`);
       xs: new Float32Array(n),
       zs: new Float32Array(n),
       solids: null, // trunks as [x, z, r] triples; shrubs are soft
+      alt: null, // a mushroom trip (tripplan.js treeLook): 1 + the tree's index among the trip's prototypes (setAlt), 0 as launched
     };
+    // a mushroom trip: each tree's look by where it stands (after every other rule: pi, its solid and every number above stay the tree's own)
+    if (n && tripZone(z0 + CELL / 2, CELL)) {
+      const NP = this.protos.length;
+      for (let i = 0; i < n; i++) {
+        const t = trees[i];
+        const p = this.protos[t.pi];
+        const look = treeLook(t.x, t.z, p, t.scale, dirtDistance(t.x, t.z, nearestTrail(t.x, t.z, _nt)), this.tripTurn, !!t.burnt);
+        if (look) (cell.alt || (cell.alt = new Uint8Array(n)))[i] = 1 + (look === 2 && this.tripTurn ? NP : 0) + t.pi; // (the trip's set: paper trees, then giants; giants only when the look does not turn)
+      }
+    }
     const solids = [];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -657,7 +702,11 @@ ${UNPREMULTIPLY_GLSL}`);
     const o = lm.n * 16;
     const src = i * 16;
     for (let k = 0; k < 16; k++) mats[o + k] = cell.mats[src + k];
-    if (lm.leaves.instanceColor) {
+    if (lm.leaves.instanceColor && lm.alt) {
+      // (a trip's paper tree or giant: white prototypes, the tree's own tint and hue)
+      const cols = lm.leaves.instanceColor.array;
+      cols[lm.n * 3] = cols[lm.n * 3 + 1] = cols[lm.n * 3 + 2] = cell.imp[i * IMP_STRIDE + 5];
+    } else if (lm.leaves.instanceColor) {
       const cols = lm.leaves.instanceColor.array;
       cols[lm.n * 3] = cell.cols[i * 3];
       cols[lm.n * 3 + 1] = cell.cols[i * 3 + 1];
@@ -688,10 +737,30 @@ ${UNPREMULTIPLY_GLSL}`);
     this.cands.tick++;
     const far = q.treeRange;
     const protos = this.protos;
-    for (const p of protos) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.n = lm.later.length = 0;
+    const alt = this.alt; // a mushroom trip's prototypes (setAlt), or null: its trees are drawn as launched
+    const all = alt ? alt.every : protos;
+    for (const p of all) for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.n = lm.later.length = 0;
     let ni = 0;
+    let na = 0;
     const imp = this.impData;
     const impCap = this.impCap;
+    // a tree's impostor: into the launch atlas's buffer, or a trip tree's into the trip's (its index there; charred: past them)
+    const impOne = (cell, i) => {
+      const o = i * IMP_STRIDE;
+      const a = alt && cell.alt ? cell.alt[i] : 0;
+      if (!a) {
+        if (ni >= impCap) return;
+        for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
+        ni++;
+        return;
+      }
+      if (na >= alt.impCap) return;
+      const d = alt.impData;
+      for (let k = 0; k < IMP_STRIDE; k++) d[na * IMP_STRIDE + k] = cell.imp[o + k];
+      d[na * IMP_STRIDE + 4] = a - 1 + (cell.burnt && cell.burnt[i] ? alt.protos.length : 0);
+      na++;
+    };
+    const protoOf = (cell, i) => (alt && cell.alt && cell.alt[i] ? alt.protos[cell.alt[i] - 1] : protos[cell.pi[i]]);
     const nearLimit = q.lod1 + CULL_MOVE + CELL * 0.75;
     const band = q.lodBand;
     const sphere = this._sphere;
@@ -734,6 +803,10 @@ ${UNPREMULTIPLY_GLSL}`);
         sphere.center.set(ccx, cell.cy + 12, ccz);
         sphere.radius = 44 + CULL_MOVE + dc * CULL_TURN_SIN;
         if (!this.frustum.intersectsSphere(sphere) || ni + cell.n > impCap) continue;
+        if (alt && cell.alt) {
+          for (let i = 0; i < cell.n; i++) impOne(cell, i);
+          continue;
+        }
         imp.set(cell.imp, ni * IMP_STRIDE);
         ni += cell.n;
       }
@@ -749,14 +822,14 @@ ${UNPREMULTIPLY_GLSL}`);
       else this._instance(p.shadow, cell, i);
     };
     for (const cell of ring) {
-      for (let i = 0; i < cell.n; i++) caster(cell, i, protos[cell.pi[i]], Math.hypot(cell.xs[i] - px, cell.zs[i] - pz));
+      for (let i = 0; i < cell.n; i++) caster(cell, i, protoOf(cell, i), Math.hypot(cell.xs[i] - px, cell.zs[i] - pz));
     }
 
     // Near ring: trees in view go to their level of detail (both of the two they are crossing
     // between, across a fade band) and to the shadow casters if their shadow can reach.
     for (const cell of near) {
       for (let i = 0; i < cell.n; i++) {
-        const p = protos[cell.pi[i]];
+        const p = protoOf(cell, i);
         const d = Math.hypot(cell.xs[i] - px, cell.zs[i] - pz);
         const o = i * IMP_STRIDE;
         const scale = cell.imp[o + 3];
@@ -769,10 +842,7 @@ ${UNPREMULTIPLY_GLSL}`);
           if (d > p.fade0 - p.band0 - CULL_MOVE) this._instance(p.meshes[1], cell, i);
         }
         caster(cell, i, p, d);
-        if (visible && d > p.lod1 - band - CULL_MOVE && ni < impCap) {
-          for (let k = 0; k < IMP_STRIDE; k++) imp[ni * IMP_STRIDE + k] = cell.imp[o + k];
-          ni++;
-        }
+        if (visible && d > p.lod1 - band - CULL_MOVE) impOne(cell, i);
       }
     }
 
@@ -784,7 +854,7 @@ ${UNPREMULTIPLY_GLSL}`);
       a.addUpdateRange(0, count * a.itemSize);
       a.needsUpdate = true;
     };
-    for (const p of protos) {
+    for (const p of all) {
       for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) this._charred(lm);
       for (let l = 0; l < 2; l++) {
         const lm = p.meshes[l];
@@ -808,7 +878,82 @@ ${UNPREMULTIPLY_GLSL}`);
     this.impBuffer.clearUpdateRanges();
     this.impBuffer.addUpdateRange(0, ni * IMP_STRIDE);
     this.impBuffer.needsUpdate = true;
-    stats.imp = ni;
+    if (alt) {
+      alt.impMesh.geometry.instanceCount = na;
+      alt.impBuffer.clearUpdateRanges();
+      alt.impBuffer.addUpdateRange(0, na * IMP_STRIDE);
+      alt.impBuffer.needsUpdate = true;
+    }
+    stats.imp = ni + na;
+    stats.trip = na;
+  }
+
+  // --- a mushroom trip's prototypes (tripplan.js treeLook; docs/features/mushroom-trip.md "The look") ----------------
+  /**
+   * Build the trip's set: `protos` (paper trees then giants in Original, giants only in the other styles; trees.js
+   * buildPaperPrototype) get their meshes and a small atlas of their own. A generator, one slice a step (main.js runs
+   * it over idle frames from TRIP_LEAD before a trip, or whole behind the loading screen); done, the cells' trip trees
+   * draw with it at the next rebuild. Until then they draw as launched (none is in view by then: the lead is far
+   * beyond treeRange).
+   */
+  *buildAlt(renderer, protos) {
+    if (this.alt) return;
+    const group = new THREE.Group();
+    group.name = 'forest-trip';
+    const keep = this.group;
+    this.group = group; // (_setup and _makeImpostorMesh add to this.group)
+    try {
+      for (const p of protos) {
+        this._setup(p);
+        for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) lm.alt = true;
+      }
+    } finally {
+      this.group = keep;
+    }
+    yield;
+    const { atlas, tileInfo } = yield* this._bakeImpostors(renderer, protos, TILE_W / 2, TILE_H / 2);
+    this.group = group;
+    const im = this._makeImpostorMesh(atlas, tileInfo, protos, Math.round(this.q.capImp / 3), 'impostors-trip');
+    this.group = keep;
+    this.altGroup = group;
+    this.altReady = { protos, atlas, tileInfo, ...im, every: [...this.protos, ...protos] };
+  }
+
+  /** The materials the trip's set draws with, colour and depth (for a warm-up before they are first seen: main.js). */
+  altMaterials() {
+    const a = this.altReady || this.alt;
+    if (!a) return [];
+    const out = new Set([a.impMesh.material]);
+    for (const p of a.protos) for (const m of [p.barkMat, p.leafMat, p.barkMat0, p.leafMat0, p.barkDepth, p.leafDepth]) out.add(m);
+    return [...out];
+  }
+
+  /** Put the built set in the scene (after its programs are warm): the next rebuild draws the trip's trees with it. */
+  showAlt() {
+    if (!this.altReady || this.alt) return;
+    this.alt = this.altReady;
+    this.group.add(this.altGroup);
+    this.cullPos.x = NaN;
+  }
+
+  /** Drop the trip's set (a trip far behind): every buffer, geometry, material and the atlas. */
+  dropAlt() {
+    const a = this.alt || this.altReady;
+    if (!a) return;
+    this.alt = this.altReady = null;
+    this.group.remove(this.altGroup);
+    this.altGroup = null;
+    const seen = new Set();
+    const free = (x) => x && !seen.has(x) && (seen.add(x), x.dispose());
+    for (const p of a.protos) {
+      for (const lm of [p.meshes[0], p.meshes[1], p.shadow]) for (const m of [lm.bark, lm.leaves]) m.dispose();
+      for (const g of [...p.bark, ...p.leaves, p.shadowBark, p.shadowLeaves]) free(g);
+      for (const m of [p.barkMat, p.leafMat, p.barkMat0, p.leafMat0, p.barkDepth, p.leafDepth]) free(m);
+    }
+    a.impMesh.geometry.dispose();
+    a.impMesh.material.dispose();
+    a.atlas.dispose();
+    this.cullPos.x = NaN;
   }
 
   /**

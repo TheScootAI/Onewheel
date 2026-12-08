@@ -218,7 +218,7 @@ test('nothing in the world reads it, and it reads records only: no feature, coll
     }
   };
   walk(src);
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js']);
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'forest.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js']); // (forest.js: a tree's look, after every rule: treeLook)
   const code = readFileSync(new URL('world/tripplan.js', src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const word of ['groundHeight', 'surfaceHeight', 'treeDensity', 'trailObstacles', 'landmark', 'trailSkills', 'Sign', "from 'three'", 'document', 'localStorage']) assert.ok(!code.includes(word), `tripplan.js reads ${word}`);
   // groundcover.js: the field's block draws from its own numbers and adds nothing a body can hit

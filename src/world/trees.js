@@ -412,8 +412,8 @@ function makeDepthMaterial(uniforms, leafMap, alphaTest = 0, paperLeaf = false) 
  * The same wind, push, level-of-detail dither and shadow-caster thinning as the classic ones (patchTree), and
  * a charred trunk (burnplan.js) by the same uBurnFrom rule.
  */
-function makePaperMaterial(uniforms, leaf) {
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+function makePaperMaterial(uniforms, leaf, flat = true) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat });
   if (!leaf) mat.userData.burnFrom = { value: 1e9 };
   mat.onBeforeCompile = (shader) => {
     patchTree(shader, uniforms, leaf, true);
@@ -431,17 +431,19 @@ function makePaperMaterial(uniforms, leaf) {
 `,
     );
   };
-  mat.customProgramCacheKey = () => (leaf ? 'ow-paper-leaf' : 'ow-paper-bark');
+  mat.customProgramCacheKey = () => (leaf ? 'ow-paper-leaf' : 'ow-paper-bark') + (flat ? '' : '-smooth'); // (smooth: a trip's giants in Cartoon and Pixar, mushrooms.js)
   return mat;
 }
 
-/** One low-poly prototype: lowpoly.js's meshes on the classic tree's own numbers (treemetrics.js), so forest.js plants it exactly where the classic one stands. */
-function buildPaperPrototype(m, index) {
-  const geo = lowPolyTree(m, index);
+/**
+ * One low-poly prototype: lowpoly.js's meshes on the classic tree's own numbers (treemetrics.js), so forest.js plants it exactly where the classic one stands.
+ * Also a mushroom trip's (forest.js setAlt): `geo` a giant mushroom's (mushrooms.js giantGeometry), `flat` false for a smooth one.
+ */
+export function buildPaperPrototype(m, index, geo = lowPolyTree(m, index), flat = true) {
   const uniforms = {
     uTime: shared.uTime,
     uWind: shared.uWind,
-    uTreeH: { value: m.height },
+    uTreeH: { value: geo.h || m.height },
     uFlutter: { value: 0 }, // (a facet's corners must move together)
     uBarkFlex: { value: m.kind === 'bush' ? 0.8 : m.height < 10 ? 0.35 : 0 },
     uRider: shared.uRider,
@@ -456,21 +458,22 @@ function buildPaperPrototype(m, index) {
   return {
     name: m.name,
     kind: m.kind,
-    height: m.height,
-    crownRadius: m.crownRadius,
+    height: geo.h || m.height,
+    crownRadius: geo.cap || m.crownRadius,
     lowReach: Float32Array.from(m.lowReach),
     trunkRadius: m.trunkRadius,
     paper: true,
+    flat,
     uniforms,
     uniforms0,
     bark: geo.bark,
     leaves: geo.leaves,
     shadowBark: geo.bark[1],
     shadowLeaves: geo.leaves[1],
-    barkMat: makePaperMaterial(uniforms, false),
-    leafMat: makePaperMaterial(uniforms, true),
-    barkMat0: makePaperMaterial(uniforms0, false),
-    leafMat0: makePaperMaterial(uniforms0, true),
+    barkMat: makePaperMaterial(uniforms, false, flat),
+    leafMat: makePaperMaterial(uniforms, true, flat),
+    barkMat0: makePaperMaterial(uniforms0, false, flat),
+    leafMat0: makePaperMaterial(uniforms0, true, flat),
     barkDepth: makeDepthMaterial(uniforms),
     leafDepth: makeDepthMaterial(uniforms, null, 0, true),
     leafTint: new THREE.Color(1, 1, 1),

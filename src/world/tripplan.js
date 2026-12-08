@@ -110,11 +110,13 @@ function makeTrip(k, a0) {
   const f1 = ahead(g, FRONT / 2);
   const b = ahead(g, GROVE);
   const b1 = ahead(b, TAIL);
+  const c0 = ahead(g, TRIP_LEN - FRONT / 2 - GROVE - TAIL); // the exit grove (the entry's mirrored): giants c0..c up to whole, whole to x0
+  const c = ahead(g, TRIP_LEN - FRONT / 2 - GROVE);
   const x0 = ahead(g, TRIP_LEN - FRONT / 2);
   const e = ahead(x0, FRONT / 2);
   const x1 = ahead(e, FRONT / 2);
   const e0 = ahead(e, FIELD);
-  return { k, a0, f0, g, f1, b, b1, x0, e, x1, e0, s: a0, len: TRIP_LEN };
+  return { k, a0, f0, g, f1, b, b1, c0, c, x0, e, x1, e0, s: a0, len: TRIP_LEN };
 }
 
 function makeGroup(k) {
@@ -240,6 +242,64 @@ export function tripState(z) {
   if (!trip) return { trip: null, phase: 'out', t: 0, ramp: 0, field: 0 };
   const phase = z < trip.f0 ? 'field' : z < trip.f1 ? 'band' : z < trip.b ? 'grove' : z < trip.x0 ? 'zone' : z < trip.x1 ? 'exit' : 'tail';
   return { trip, phase, t: tripAt(z), ramp: tripRamp(z), field: along(trip, z) };
+}
+
+// --- phase 2: which look each tree wears (forest.js asks once, when its cell is made: fixed by where it stands) ------
+// The giants (the owner: "as it switches to the low poly version they are HUGE mushrooms all around them"): a forest
+// tree drawn as a mushroom on its own trunk's collider (forest.js keeps the tree's `pi`, so its solid is the tree's).
+// Their shapes, for mushrooms.js and the clearance rule here (three-free):
+export const GIANT_H = 0.85; // a canopy tree's giant: this much of the tree's height ...
+export const GIANT_CAP = 0.75; // ... its cap this much of the crown's radius ...
+export const GIANT_LOW = 0.62; // ... the cap's underside this far up it; the stalk is the trunk (trunkRadius)
+export const BUSH_GIANT_H = 1.5; // a bush's: 1.5 times the bush (2 to 4 m), cap 0.45 of its crown, the stalk thicker (no collider: bushes are soft)
+export const BUSH_GIANT_CAP = 0.45;
+export const GIANT_TRACE = 1 / 12; // past the grove one tree in about twelve stays a giant, so the zone keeps its mark
+export const CAP_FLOOR = 4.5; // m: a cap's underside over the tread (or within MUSH_CLEAR of it) is never lower: the camera (about 3 m) and a jump stay under it
+
+/** 0..1 at z: the share of trees drawn as giants (up with the entry band, whole through the grove, a trace, the mirror at the exit). */
+export function giantAt(z) {
+  const t = tripZone(z);
+  if (!t) return 0;
+  if (z < t.f1) return smoothstep(t.f0, t.f1, z);
+  if (z <= t.b) return 1;
+  if (z < t.b1) return 1 - (1 - GIANT_TRACE) * smoothstep(t.b, t.b1, z);
+  if (z < t.c0) return GIANT_TRACE;
+  if (z < t.c) return GIANT_TRACE + (1 - GIANT_TRACE) * smoothstep(t.c0, t.c, z);
+  if (z <= t.x0) return 1;
+  return 1 - smoothstep(t.x0, t.x1, z);
+}
+
+/** A giant's numbers for a tree of metrics `m` (treemetrics.js row): { h (m tall at scale 1), cap (radius), low (underside), bush }. */
+export function giantShape(m) {
+  const bush = m.kind === 'bush';
+  const h = m.height * (bush ? BUSH_GIANT_H : GIANT_H);
+  return { h, cap: m.crownRadius * (bush ? BUSH_GIANT_CAP : GIANT_CAP), low: h * GIANT_LOW, bush };
+}
+
+/**
+ * Can a tree of metrics `m` at `scale`, `ad` m from the tread's centre line (dirtDistance), be a giant? Its cap stays
+ * MUSH_CLEAR off the tread, or (a canopy tree) its underside is CAP_FLOOR up. A brush run's bushes never are.
+ */
+export function giantFits(m, scale, ad) {
+  if (m.name === 'brush') return false;
+  const g = giantShape(m);
+  if (g.cap * scale + MUSH_CLEAR < ad - TRAIL_HALF_WIDTH) return true;
+  return !g.bush && g.low * scale >= CAP_FLOOR;
+}
+
+/**
+ * How the tree at (x, z) is drawn: 0 as the launch style draws it, 1 in paper (Low-poly), 2 a giant mushroom. By a
+ * hash of where it stands against the look's share (tripAt; only when `turn`: the launch look changes, Original) and
+ * the giants' (giantAt): the same tree the same from anywhere, never by time. In the entry band one hash decides
+ * both, so every tree that has turned there is a giant. A charred tree (`burnt`) is never a giant.
+ */
+export function treeLook(x, z, m, scale, ad, turn, burnt = false) {
+  const look = turn ? tripAt(z) : 0;
+  const giant = burnt ? 0 : giantAt(z);
+  if (look <= 0 && giant <= 0) return 0;
+  const u = hash2i(Math.floor(x * 16), Math.floor(z * 16), 6271) / 4294967296;
+  if (u < giant && giantFits(m, scale, ad)) return 2;
+  return u < look ? 1 : 0;
 }
 
 const _nt = { s: 0, d: 0 };
