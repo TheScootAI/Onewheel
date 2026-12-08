@@ -16,7 +16,7 @@ import { nearestTrail, trailAhead, trailDX, trailX } from './land.js';
 import { TIME } from '../timeofday.js';
 
 const MAX_SLOTS = 48; // animals on screen at once, all species together
-const CAP = { deer: 12, bear: 4, squirrel: 8, rabbit: 6, fox: 4, turkey: 12, hawk: 6, bigfoot: 2 };
+const CAP = { deer: 18, bear: 4, squirrel: 8, rabbit: 6, fox: 6, turkey: 12, hawk: 6, bigfoot: 2 }; // (deer and foxes: the mushroom trip's extra animals; at most 15 deer and 4 foxes awake there at Ultra's range, fauna.js)
 const LAZY_KEEP = 20; // s: a LAZY species' mesh (Bigfoot) is dropped this long after the last one was awake
 const TILT = 0.75; // how much of the ground's slope a standing animal leans with
 const SHADE_GLOW = 0.16 * TIME.shadeGlow; // of its own colour, unlit (more at sunset: timeofday.js)
