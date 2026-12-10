@@ -127,7 +127,7 @@ drops of z 0 to 31200, from 8, 10, 15 and 20 mph (164 runs), then nothing pushed
   about 6 s after, given 16 s). In the game the foot goes back on as it rolls (`V_GO`) and a player holds the brake;
 - steep drops: no fall either way.
 So nothing new is thrown by the slam itself (it adds no load); stopping on a face too steep to stand on is the existing
-rule.
+rule. (Since 2026-12-10 hill 13 is the owner's, 76 % plunge and 54 % face: there a quick stop slams and slows but the tail throws you at 0.9 to 9 mph; the face test rides hill 61 and the long steep, and hill 13's own test pins that as measured, an open question for the owner: `grand-hills.md`.)
 
 - It is the motor braking, so it is within `-A_PEAK` with the slope's hold: down a steep it stops more slowly, up one
   more quickly. It never falls by itself: the brake replaces the lean, overload drains (it counts as easing off), a

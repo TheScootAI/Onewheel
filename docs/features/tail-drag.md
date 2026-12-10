@@ -61,7 +61,7 @@ metre over +-0.45 / +-1 / +-2 m, the usual way of travel:
 
 | Kind | +-0.45 | +-1 (the tail's span) | +-2 | Notes |
 | --- | --- | --- | --- | --- |
-| grand hill | 0.48 | 0.48 | 0.48 | the plunge; the long face below is 0.26 |
+| grand hill | 0.48 | 0.48 | 0.48 | hill 61's plunge; its long face below is 0.26 (hill 13 since 2026-12-10, the owner's: plunge 0.76, face 0.54; `grand-hills.md`; the mechanic's tests ride hill 61) |
 | long steep | 0.45 | 0.45 | 0.44 | faces 0.35 to 0.45 |
 | steep drop | 0.61 | 0.55 | 0.46 | short chutes |
 | mountain | 0.27 | 0.25 | 0.16 | 0.30 the other way |
