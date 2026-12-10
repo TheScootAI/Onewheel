@@ -156,6 +156,15 @@ Down anything steeper than about 37 % the tail drags unless you lean forward: th
 lifts the tail clear; braking (stick down) makes it worse, and stopping on a face goes down hard. The same sticks, no new
 control; Redwood alike; riding switch mirrored. `tail-drag.md`.
 
+While the tail drags the right stick turns nothing (the owner, 2026-12-10: "when your tail is dragging you should not be
+able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail"): inside
+`TAIL_TURN_FREE` 0.35 of steer (0.25 at a full scrape) the board just holds its heading, the low-speed turn
+(`lowTurn`) included; past it, after a 0.15 s grace, a strain fills and the rider goes down (cause `tail`,
+`tailTurnFall`). In stick travel at Normal sensitivity (steer = stick^1.6): 0.35 is about half the stick, 0.25 about
+42 %, `TAIL_TURN_BAIL` 0.6 about 73 %; at Gentle (top steer 0.55) only the sustained strain can throw you. The keyboard
+steers at full (1.0): a key held through the grace and about 0.1 s more is a fall. Commit and the turn comes back.
+`tail-drag.md`, "Turning with the tail down".
+
 ## Control modes: Redwood (Easy) and Skyline (Advanced)
 
 - **Now (2026-12-03)**. The owner: "Let's change redwood mode to not have the speed selections on the left.  It controls the same as Skyline, except the max speed is 25 so there is no worry of nosedive."

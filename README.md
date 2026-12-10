@@ -296,8 +296,9 @@ The second, at 41.5 km (`?start=hill:2`): a 31 m plunge at 48 %, then about 195 
 hands off it runs to about 15 mph. Pinned, either nosedives at 33 mph. Friends stop at the crest to look.
 
 **Tail drag.** Down a face steeper than about 37 % the back of the deck comes down to the dirt: it
-scrapes (a rasp, a rumble, dust), the steering goes mushy and the HUD says "Lean forward — tail
-dragging". Commit: lean forward and the nose dips, the tail lifts and the scrape stops. Braking hard,
+scrapes (a rasp, a rumble, dust) and the HUD says "Lean forward — tail dragging". While it drags
+the board will not turn: steer a little and nothing happens (the HUD: "Tail dragging: commit to turn"),
+steer harder and you bail. Commit: lean forward and the nose dips, the tail lifts and the scrape stops. Braking hard,
 crawling or stopping on the face is the worst: keep scraping and you go down hard. Friends never fall
 to it. `?tail=0` turns it off (`docs/features/tail-drag.md`).
 

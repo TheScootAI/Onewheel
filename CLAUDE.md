@@ -220,6 +220,7 @@ Details: `long-steeps.md`.
 
 ### Tail drag
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
+Then (2026-12-10) "when your tail is dragging you should not be able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail": `TAIL_TURN_*`.
 Details: `tail-drag.md`.
 
 ### Grand hills
@@ -302,7 +303,6 @@ Details: `menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
-Must not break: places come from the pickers only (no ground sampling).
 Details: `checkpoints.md`.
 
 ### Brush runs
@@ -368,19 +368,16 @@ Details: `workshop.md`, `controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `idle.test`.
-Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `rider-motion.md`.
 
 ### Graphics pass
 (the owner: "Try doing a graphics optimization pass like mentioned above.  And loosening the garden spacing still feels like it would help.  After that do another code review.  We have over night for you to work.  Could loosen the tree spacing away from the trail as well if it would help.") `post.js`, `env.js`, `forest.js` `THIN_CURVES`; `tools/gpucost.cjs`.
 Then: "I think you could do a few less trees as well to help with performace.  Performance is fine on High, still unplayable on my iPad at Ultra.  But if we free up some head room then we can add more details to other things as they come up": `quality.js` `TOUCH`. "I still think you could cut the amount of the number grass objects in half and it would still look good and increase performance?": `groundcover.js` `GRASS_THIN`, `?grass=1` the old amount.
 Then (2026-12-02, off the trail in a thick stretch): "I went off the trail and see all these trees close together and foliage.  This is where i think we could save triangles by thinning these areas out?  Also there are a bit too many branches that grow over the trail and block the vision.  It is good here and there but there are too many.": `forest.js` `CROWD` (`?crowd=0`), `OVERHANG` (`?overhang=0`).
-Must not break: High's look; thinning drops a tree, never moves one.
 Details: `graphics-pass.md`.
 
 ### Long bridges
 (the owner: "is there a really long bridge to go over?  Because that sound is so satisfying!!!!"; then "oh I can just go off the side of bridges.  THe railings do nothing.") `land.js` "Long bridges", `structures.js`, `buddy.js` `deckHold`; `longbridge.test`.
-Must not break: the deck never steps (`onDeck`); rails are one geometry (`railCollide`).
 Details: `long-bridges.md`.
 
 ### Segment timing
@@ -399,7 +396,6 @@ Details: `valley-cards.md`.
 ### Vistas
 (the owner, with a photo: "I want to make a spot like this.  Where you can see the trail curving way off into the distance.  Would we need a bit less trees and such to increase the draw distance this far?") Every third mountain's way down: no forest, less haze. `world/vistaplan.js`; `vista.test`.
 Long views (then "it is great. 1. Try another one where you can see it going for a long distance in front of you curling and rolling over the hills like the photo I sent.").
-Must not break: a look only (tested both ways).
 Details: `vista.md`.
 
 ### Trail editor sections

@@ -853,3 +853,35 @@ From "Low frame rate warning":
 ```text
 Must not break: once per session; never on Low or in a fall.
 ```
+
+## Moved from CLAUDE.md (2026-12-10, verbatim, to make room for the tail-drag turning quote)
+
+From "Start at (checkpoints)":
+
+```text
+Must not break: places come from the pickers only (no ground sampling).
+```
+
+From "Riding-straight motion":
+
+```text
+Must not break: visual only; hips only drop; off in turns, air, falls, preload.
+```
+
+From "Graphics pass":
+
+```text
+Must not break: High's look; thinning drops a tree, never moves one.
+```
+
+From "Long bridges":
+
+```text
+Must not break: the deck never steps (`onDeck`); rails are one geometry (`railCollide`).
+```
+
+From "Vistas":
+
+```text
+Must not break: a look only (tested both ways).
+```
