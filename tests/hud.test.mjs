@@ -142,3 +142,23 @@ test('HUD scale: the fixed-px HUD font sizes left are phone-only (inside a max-w
   const bare = hud.split('\n').filter((l) => !/@media \((max-width|max-height)/.test(l)).filter((l) => /(^|[\s;{])font-size: [\d.]+px/.test(l) && !/#jumpBtn|\.tbtn|#pauseBtn|\.tbtn svg/.test(l));
   assert.deepEqual(bare, [], 'a HUD font-size without --hud-scale');
 });
+
+test('the tail drag lines: steering while it drags says "commit to turn"; a fall from turning against it says so', async () => {
+  // (physics.js TAIL_TURN_*: the owner, "when your tail is dragging you should not be able to turn")
+  const { BoardSim } = await import('../src/rider/physics.js');
+  const stub = () => ({ style: { setProperty() {} }, textContent: '', classList: { toggle() {}, add() {}, remove() {} }, firstElementChild: { style: {} }, getBoundingClientRect: () => ({}) });
+  const els = {};
+  const h = Object.create(Hud.prototype);
+  h.el = new Proxy(els, { get: (o, k) => (o[k] ??= stub()) });
+  Object.assign(h, { last: {}, best: 0, top: 0, warnText: '', hintTimer: 0, metric: false });
+  const sim = new BoardSim([], 400);
+  const warn = () => (h.update(sim, 1 / 60, {}, false), h.warnText);
+  Object.assign(sim, { faceScrape: 0.5, tailScrape: 0.5, tailTurnLock: 0.2, tailTurnTry: 1 });
+  assert.equal(warn(), 'Tail dragging: commit to turn');
+  sim.tailTurnTry = 0;
+  assert.equal(warn(), 'Lean forward — tail dragging');
+  Object.assign(sim, { crashed: true, crashCause: 'tail', tailTurnFall: true });
+  assert.equal(warn(), 'Turned with the tail down — commit first');
+  sim.tailTurnFall = false;
+  assert.equal(warn(), 'Tail drag — commit and lean forward');
+});

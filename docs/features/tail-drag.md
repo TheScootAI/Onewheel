@@ -26,7 +26,8 @@ on a device: there is no GPU, speaker or controller in the build environment.
 - Contact for `TAIL_ONSET` 1.2 m of travel (at `TAIL_ONSET_V` 2 m/s at least, so a stopped board gets there in 0.6 s)
   is a scrape, `sim.faceScrape` 0..1 (`sim.tailScrape`, what the sound, dust and rumble read, is the louder of it and a
   quick stop's slam: `step-off.md`). A kicker's back or a ledge's lip is over before that.
-- Scraping: drag `TAIL_DRAG` 1.6 m/s^2, steering mushy (`TAIL_MUSH` half gone at full), a sway at `SW_HZ`
+- Scraping: drag `TAIL_DRAG` 1.6 m/s^2, no turning at all (below, "Turning with the tail down"; `TAIL_MUSH`, half the
+  steering gone at full, is left acting only as the lock lets go and the scrape fades), a sway at `SW_HZ`
   (`TAIL_WOB` 0.12 rad roll, `TAIL_WOB_YAW` 0.25 rad/s yaw at full load; its own amplitude, never a speed wobble).
 - The fall: `sim.tailLoad` fills while the scrape is deeper than `TAIL_SAFE` 0.45 (that allowance only while moving;
   it fades out from 3 to 0.5 m/s, `TAIL_SLOW_V`), at `TAIL_RATE` 1/s times how far past, and `TAIL_SLOW` 2 times more
@@ -53,6 +54,65 @@ The rest of the game:
 | `rider/dust.js` | a spray behind the trailing end (`TAIL_PUFFS` 26, `TAIL_PER_MS`, `TAIL_FLECK` light flecks, `TAIL_AT` 0.41 m) |
 | `main.js` | `TAIL_SHAKE` 0.012: a tiny judder of the chase camera (`chase.shake`) times the scrape; `sim.onTail` to chatter; the rumble in `feel()` |
 | `chatter.js` | `steepScrape` / `steepCommit` / `steepClear` / `steepFall` (cooldowns 20 / 20 / 25 / 0 s, priority as a steep drop's): only a speaker who has a recorded line for it speaks. The commit line only at the drop-in or after a tail fall is over (below, "The commit line"). Recorded 2026-12-03 for all nine (below) |
+
+## Turning with the tail down
+
+The owner (2026-12-10): "when your tail is dragging you should not be able to turn.  if you try a little it just won't
+turn and if you try a little harder then you will bail".
+
+`physics.js` `_tailTurn` (constants `TAIL_TURN_*` at the end of the "Tail drag" block), the player's board only
+(`tailDrag`); off, the step is the old one exactly (checked against gamefeel: a friend's ride down the grand hill, a
+committed descent and ordinary trail z 380 on, x / z / yaw / v identical).
+
+| Constant | Value | What |
+| --- | --- | --- |
+| (onset) | `_tail`'s `live` | the lock comes on exactly with the scrape: TAIL_ONSET of contact, the moment `faceScrape` starts rising |
+| `TAIL_TURN_HOLD` | 0.2 s | the lock outlasts the scrape this long (no flicker at the edge of a face) |
+| `TAIL_TURN_BACK` | 10 /s | then the stick eases back in (damped to exactly 1) |
+| `TAIL_TURN_FREE` | 0.35 | steer (`input.steer`, after the stick's curve) a light scrape ignores with no consequence ... |
+| `TAIL_TURN_FREE_MIN` | 0.25 | ... narrowing to this at a full scrape (`faceScrape` 1) |
+| `TAIL_TURN_GRACE` | 0.15 s | of lock before a try strains at all (a rider already carving as it bites gets that long to let go) |
+| `TAIL_TURN_BAIL` | 0.6 | steer at which the strain fills in ... |
+| `TAIL_TURN_TIME` | 0.25 s | ... this long; between the band and it proportionally slower, past it up to twice as fast |
+| `TAIL_TURN_DRAIN` | 4 /s | the strain drains back inside the band |
+
+- Locked, the board's steer is taken as none (`steerEff` 0): no yaw from the stick, the low-speed turn (`lowTurn`)
+  and Redwood included. What the stick does not drive still acts: a cross slope's pull, a rut's walls and floor (with
+  the tail dragging you cannot steer out of a groove or into a line), the tail's own sway. The rider is still drawn
+  leaning into the turn asked for (`sim.steer` is untouched): the board just does not answer.
+- The strain at 1: `crash('tail')` with `tailTurnFall` true, so everything a tail fall has comes with it: the ragdoll,
+  health (`'tail'`), the restart above the face, a friend's `steepFall` line (no new recordings). The HUD's fall line
+  reads "Turned with the tail down — commit first" (a load fall: "Tail drag — commit and lean forward").
+- `tailTurnTry`: steering past 0.12 while locked puts the HUD's warn line to "Tail dragging: commit to turn" (in place
+  of "Lean forward — tail dragging", for 1.5 s after the last try, only while the lock is on): the warn line, not a
+  toast, so a friend's `steepScrape` subtitle cannot hide it.
+- Commit and the scrape stops: 0.2 s on the lock lets go and the turn eases back.
+- The quick stop's slam (`QS_SCRAPE`) does not lock the turn: a quick stop never falls (`step-off.md`), and blocking
+  the steer through a quick stop into a bend is a change to the stop itself. Left for the owner to call.
+- In stick travel at Normal (steer = stick^1.6): the band is about half the stick (42 % at a full scrape), the bail
+  about 73 %. Gentle tops out at 0.55 of steer: only the sustained strain throws a Gentle rider. Keyboard steering is
+  full (1.0) at once: a key held through the grace and about 0.1 s more is a fall.
+
+Measured (`tools/tailride.mjs --to 65000`, which now lists each scrape's largest steer and its time past the band and the
+bail; `--letgo` lets go of the stick while it drags):
+
+- At its own pace: 46 scrapes, 2 falls (was 45 and 2): the only falls are still hill 13's plunge held back at 12.5 mph,
+  now 'tail, turned' 0.9 s into the scrape (the autopilot steers 0.55 at it) instead of the load at 1.6 s. Every lock
+  comes on once a scrape (no chatter). Locked, its steer stays under 0.3 everywhere but the long steep at s 27926, where
+  it reaches 0.61 and the strain 0.95 (a near bail: the lock moved its line, the scrape split in two, 2.8 + 5.4 s).
+- Hill 13 held back by braking (the owner's numbers, gamefeel's: 12 and 15 mph fall to the tail, 18 and 22 scrape 0.80
+  and 0.72 and hold): now steering on is a turned fall at all four (the plunge's line asks 0.55 to 0.58 of steer while
+  it drags); letting go, 12 falls to the load, 15 and 18 are thrown by the grooves ('rut': no steering out of them),
+  22 holds. Committed: clean, unchanged. Pinned: 18 mph held back, steering, is a turned fall.
+- `--letgo`: the same two falls, to the load, as before; one steep drop fewer counted ridden out (24, a voice event only).
+- `--commit`: 0 scrapes, so nothing changes: the same 6 'rut' falls at the long steeps' bottoms.
+- The owner's side trail (z 872), ridden down by the tests' follower at 6 and 8 mph braking: steering on through its
+  scrapes (up to 0.6 to 1.0 of steer) bails 132 m from the bottom; letting go while it drags rides it clean, 0.43 to
+  0.47 m off the line at most (its half width 0.45). `tests/sidetrail.test.mjs` lets go.
+- Redwood full stick down hill 13 (capped at 25 mph, scrapes 0.57): letting go, clean; steering on, a turned fall.
+
+Not verified: the feel (how long the grace is in the hands, whether 0.35 / 0.6 suit a real stick or the touch
+stick), the HUD line on the phone. No device here.
 
 ## Measurements
 
@@ -123,7 +183,7 @@ dust spray does not show in a still from the software renderer (small, short-liv
 
 ## Test
 
-`tests/tailscrape.test.mjs`: the numbers; ordinary trail and a mountain never scrape; stopped braking on a long steep
+`tests/tailscrape.test.mjs` (turning, 2026-12-10): a small steer while dragging leaves the board exactly where the centred stick does (twins, step for step), the low-speed turn and Redwood too; a hard steer is a 'tail' fall (`tailTurnFall`) within the grace and a quarter second, the hint up first, a 0.1 s flick nothing; commit and the stick turns again; riding switch the same; a board without the drag steers as ever and a committed one is never gated. Before: the numbers; ordinary trail and a mountain never scrape; stopped braking on a long steep
 or the plunge falls 'tail' in time; committing recovers; committed descents are clean; braking at about 8 mph holds; the
 switch mirror; the drawn pitch; Redwood; the restart above the face; health; friends bit for bit without the flag; the
 voices silent until recorded (a bank without them); an editor 18 m hill. `tests/chatter.test.mjs`: the recorded lines in
@@ -136,6 +196,7 @@ committed descent raises `dropin` first and a stopped one never does.
 ## Rules that must not break
 
 - Player only (`sim.tailDrag`); off, the step is the old one exactly (friends' hashes, the section check).
+- No turning while the face's scrape is on (`TAIL_TURN_*`), and a hard try is a fall; never from the quick stop's slam.
 - No scrape on ordinary trail or a mountain's legs at the autopilot's pace (`tools/grades.mjs --over 0.37` lists only
   stretches shorter than `TAIL_ONSET`; `tools/tailride.mjs` shows none).
 - A tail fall costs more than an ordinary fall of that speed and never more than a nosedive, never a knockout alone.

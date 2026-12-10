@@ -268,8 +268,10 @@ export class Hud {
     let warn = '';
     let bad = false;
     if (sim.crashed) {
-      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', skillside: 'Into its side — ride it from the end', dropoff: 'Rode off it — jump at the edge', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: 'Tail drag — commit and lean forward', varial: 'Switch stance — reverse the stick after a varial' }[sim.crashCause] || 'Wipe-out');
+      warn = ({ nosedive: 'Nosedive — you out-leaned the motor', tree: 'Tree.', rock: 'Clipped an obstacle', landing: 'Hard landing', sideways: 'Landed sideways', rut: sim.rutGroove ? 'Rutted! Over 15 mph a groove throws you' : 'Rutted! Slow down and ride one groove', water: 'Splash!', cabin: 'Somebody lives there', sign: 'That sign was the warning', landmark: 'That was built to last', rail: 'Into the rail', skillside: 'Into its side — ride it from the end', dropoff: 'Rode off it — jump at the edge', brush: 'Swallowed by the bushes', wobble: 'Speed wobble — you held it on', pileup: 'Pile-up! Ran into a fallen rider', tail: sim.tailTurnFall ? 'Turned with the tail down — commit first' : 'Tail drag — commit and lean forward', varial: 'Switch stance — reverse the stick after a varial' }[sim.crashCause] || 'Wipe-out');
       bad = true;
+    } else if (sim.tailTurnTry > 0 && sim.tailTurnLock > 0) {
+      warn = 'Tail dragging: commit to turn'; // (steering while the tail drags turns nothing: physics.js TAIL_TURN_*; shown while the lock is on, 1.5 s after the last try at most)
     } else if ((sim.faceScrape ?? sim.tailScrape) > 0.15) {
       warn = 'Lean forward — tail dragging'; // (physics.js "Tail drag": only while a face scrapes, never a quick stop's slam; calm, not the red 'bad')
     } else if (sim.speedWobble > 0) {

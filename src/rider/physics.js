@@ -635,6 +635,27 @@ export const TAIL_AHEAD = 2; // m: a face this far ahead at least ...
 export const TAIL_AHEAD_T = 0.8; // ... or this many seconds of travel is the drop-in (onTail('dropin'), the commit shout)
 export const TAIL_SHOW = [0.15, 0.25]; // the board is seen on the face's terms (level, tail on the dirt) from the first fall per metre to all at the second
 const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on it starts again
+// Turning with the tail down (the owner, 2026-12-10: "when your tail is dragging you should not be able to turn.  if you
+// try a little it just won't turn and if you try a little harder then you will bail"). Only with `tailDrag`, only a
+// face's scrape (never the quick stop's slam: a quick stop never falls). The lock comes on exactly with the scrape
+// (`_tail`'s `live`: TAIL_ONSET of contact) and lets go TAIL_TURN_HOLD after it ends (no flicker); while it is on the
+// board's steer is taken as none (`steerEff` 0: no yaw from the stick, lowTurn included; the bank's pull, a rut's walls
+// and the sway still act), then the stick comes back over TAIL_TURN_BACK. The stick (|input.steer|, after the stick's
+// curve: at Normal 0.35 is about half the stick's travel, 0.6 about three quarters) inside the free band does nothing
+// else; past it a strain fills, at TAIL_TURN_BAIL in TAIL_TURN_TIME (twice as fast at most), after TAIL_TURN_GRACE of
+// lock (a rider already carving as it bites gets that long to let go); at 1 a fall, cause 'tail' (`tailTurnFall` true:
+// health, the restart above the face, the voices are a tail fall's). Back inside the band it drains. Commit and the
+// scrape stops: turning returns. `tailTurnTry` (s left) is the HUD's "commit to turn" hint.
+export const TAIL_TURN_FREE = 0.35; // |steer| a light scrape ignores without consequence ...
+export const TAIL_TURN_FREE_MIN = 0.25; // ... narrowing to this at a full scrape (faceScrape 1)
+export const TAIL_TURN_BAIL = 0.6; // |steer| that throws the rider in TAIL_TURN_TIME
+export const TAIL_TURN_TIME = 0.25; // s (sim) at TAIL_TURN_BAIL; between the band and it, proportionally longer
+export const TAIL_TURN_GRACE = 0.15; // s of lock before a try strains at all
+export const TAIL_TURN_DRAIN = 4; // 1/s the strain drains at, back inside the band or unlocked
+export const TAIL_TURN_HOLD = 0.2; // s the lock outlasts the scrape
+export const TAIL_TURN_BACK = 10; // 1/s the steering eases back in at after the lock (damped)
+const TAIL_TURN_TRY = 0.12; // |steer| that counts as trying (the hint) ...
+const TAIL_TURN_HINT = 1.5; // ... which stays this long after the last try
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
 const _side = {}; // sideTrailAt's (respawn)
@@ -1051,6 +1072,13 @@ export class BoardSim {
     this.tailFaceTop = 0; // ... which began at this height ...
     this.tailFaceSaid = 0; // ... bits: 1 scrape said
     this.tailDropSaid = false; // the drop-in (onTail('dropin')) was raised for the face being ridden or just ahead
+    this.tailLive = false; // the face's scrape is on (past TAIL_ONSET): the turn lock's own onset
+    this.tailTurnLock = 0; // s: the turn lock (TAIL_TURN_HOLD while the scrape is on, counting down after)
+    this.tailTurnAge = 0; // s the lock has been on
+    this.tailTurnStrain = 0; // 0..1: steering against the lock; at 1 a fall
+    this.tailTurnGate = 1; // 0..1: how much of the stick turns the board (0 locked, easing back to exactly 1)
+    this.tailTurnTry = 0; // s left of the HUD's hint (the rider steered while the tail dragged)
+    this.tailTurnFall = false; // the last 'tail' fall came from turning against the lock
     this.measureGrade();
   }
 
@@ -1411,12 +1439,15 @@ export class BoardSim {
       this.accel = ax;
 
       // --- steering
+      // (the tail dragging down a face: the stick turns nothing, and pushed past TAIL_TURN_FREE it throws the rider: TAIL_TURN_*)
+      const steerEff = this.tailDrag ? this._tailTurn(dt, input) : this.steer;
+      if (this.crashed) return;
       const grip = A_LAT_TRAIL + (A_LAT_OFF - A_LAT_TRAIL) * (1 - this.onTrail);
       // The bank: gravity along a cross slope is g * cross toward board -X. Turning that way the
       // surface carries so much of the turn; turning up the slope the tyre has that much less.
       const bank = Math.sign(this.cross) * Math.max(0, Math.abs(this.cross) - BANK_DEAD); // tangent, less the dead band
       const tb = G * bank;
-      const toX = -this.steer * dir; // > 0: the turn asked for accelerates toward board +X
+      const toX = -steerEff * dir; // > 0: the turn asked for accelerates toward board +X
       // (the banked-turn law: with friction mu = grip / g on a bank of tangent t the surface holds
       // g (mu + t) / (1 - mu t) across the turn; g (mu + t) for a small bank, and half as much
       // again at 30 degrees, which is what lets a tall wall hold a tight turn)
@@ -1425,16 +1456,16 @@ export class BoardSim {
       const cap = Math.max(grip * BANK_MIN_GRIP, (G * (mu + tt)) / (1 - mu * Math.min(tt, BANK_MAX)));
       const slow = this.lowTurn ? lowTurn(speed) : 1; // (the player's board: 1 from 10 mph up)
       const rate = Math.min(PIVOT_RATE, cap / Math.max(speed, 0.1)) * slow;
-      this.yawRate = -this.steer * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
+      this.yawRate = -steerEff * rate * (this.tailDrag ? 1 - TAIL_MUSH * this.faceScrape : 1); // (a dragging tail: mushy, TAIL_MUSH)
       // a rider who is not steering is drawn a little way downhill (never much: SIDE_PULL)
-      if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(this.steer)) * this.v) / Math.max(this.v * this.v, 4);
+      if (tb !== 0) this.yawRate -= (SIDE_PULL * tb * (1 - Math.abs(steerEff)) * this.v) / Math.max(this.v * this.v, 4);
       // a rut (land.js "Long steeps"): its walls turn a wheel that is not being steered back down into
       // it, and its floor holds the wheel along it. Steering is how you get out: the more you steer,
       // the less of either.
       this.rut = 0;
       if (_g.r > 0) {
         const wall = clamp((surfaceHeight(this.x + cs * RUT_E, this.z - sn * RUT_E) - surfaceHeight(this.x - cs * RUT_E, this.z + sn * RUT_E)) / (2 * RUT_E), -RUT_WALL, RUT_WALL); // + rising toward board +X
-        const free = 1 - Math.abs(this.steer);
+        const free = 1 - Math.abs(steerEff);
         // (slow: below 10 mph the groove turns the player's board no faster than its rider can, so steering out at a walk stays as easy as it was)
         this.yawRate -= (slow * RUT_PULL * G * wall * free * this.v) / Math.max(this.v * this.v, 4);
         if (_g.g > 0) {
@@ -1449,7 +1480,7 @@ export class BoardSim {
       this.latAccel = this.yawRate * this.v; // (the wobble's own yaw is left out: it rocks the deck, not the rider's lean or the camera)
       this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input) + (this.tailDrag ? this._tailSway(dt) : 0)) * dt);
       this.moveYaw = this.yaw;
-      this.steer0 = this.steer;
+      this.steer0 = this.steer; // (the stick, even through the tail drag's turn lock: a held stick at a lip is the takeoff carve, never an air twist)
       if (this.crashed) return;
       // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
       this.v -= dir * Math.min(Math.abs(this.latAccel), Math.abs(this.latAccel + tb)) * 0.035 * dt * Math.min(1, speed);
@@ -2012,6 +2043,7 @@ export class BoardSim {
     this.tailOn = dig > 0 ? this.tailOn + dt * Math.max(speed, TAIL_ONSET_V) : 0;
     const live = this.tailOn >= TAIL_ONSET ? Math.max(dig, 0.15) : 0; // (a scrape is heard from the first: never a whisper)
     const was = this.faceScrape;
+    this.tailLive = live > 0; // (the turn lock's onset: TAIL_TURN_*)
     this.faceScrape = damp(this.faceScrape, live, live > this.faceScrape ? 14 : 6, dt);
     this.tailScrape = this.faceScrape; // (the quick stop's slam may raise it after: QS_SCRAPE)
     // (moving, a scrape under TAIL_SAFE is ridden out; slowing to a stop that allowance goes, and the fill quickens)
@@ -2054,10 +2086,42 @@ export class BoardSim {
     if (this.tailLoad >= 1) {
       this.tailLoad = 1;
       this.tailFace = false;
+      this.tailTurnFall = false;
       this.crash('tail');
       return 0;
     }
     return TAIL_DRAG * this.faceScrape * smoothstep(0.1, 1, speed);
+  }
+
+  /**
+   * The turn lock of a dragging tail (TAIL_TURN_*), on the ground with `tailDrag`, after `_tail`: returns the steer that
+   * turns the board (this.steer exactly while it has never locked); a hard enough try throws the rider (cause 'tail').
+   */
+  _tailTurn(dt, input) {
+    this.tailTurnLock = this.tailLive ? TAIL_TURN_HOLD : Math.max(0, this.tailTurnLock - dt);
+    const a = Math.abs(input.steer || 0);
+    if (this.tailTurnLock > 0) {
+      this.tailTurnAge += dt;
+      this.tailTurnGate = 0;
+      if (a > TAIL_TURN_TRY) this.tailTurnTry = TAIL_TURN_HINT;
+      else this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);
+      const free = TAIL_TURN_FREE + (TAIL_TURN_FREE_MIN - TAIL_TURN_FREE) * clamp(this.faceScrape, 0, 1);
+      // (only while the scrape itself is on and past the grace: the hold after it, never)
+      if (this.tailLive && this.tailTurnAge > TAIL_TURN_GRACE && a > free) this.tailTurnStrain += (dt * Math.min(2, (a - free) / (TAIL_TURN_BAIL - free))) / TAIL_TURN_TIME;
+      else this.tailTurnStrain = Math.max(0, this.tailTurnStrain - TAIL_TURN_DRAIN * dt);
+      if (this.tailTurnStrain >= 1) {
+        this.tailTurnStrain = 1;
+        this.tailTurnFall = true;
+        this.tailFace = false;
+        this.crash('tail');
+      }
+      return 0;
+    }
+    this.tailTurnAge = 0;
+    this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);
+    this.tailTurnStrain = Math.max(0, this.tailTurnStrain - TAIL_TURN_DRAIN * dt);
+    if (this.tailTurnGate < 1) this.tailTurnGate = this.tailTurnGate > 0.995 ? 1 : damp(this.tailTurnGate, 1, TAIL_TURN_BACK, dt);
+    return this.tailTurnGate === 1 ? this.steer : this.steer * this.tailTurnGate;
   }
 
   /** The sway of a dragging tail (see "Tail drag"): rolls the board (wobbleRoll) and returns the yaw rate it adds. */
@@ -2075,6 +2139,10 @@ export class BoardSim {
   /** In the air the tail touches nothing: the scrape stops, the load drains, the onset starts over. */
   _tailAir(dt) {
     this.tailOn = 0;
+    this.tailLive = false;
+    this.tailTurnLock = this.tailTurnAge = this.tailTurnStrain = 0; // (in the air the stick is the air's: see "Jumping")
+    this.tailTurnGate = 1;
+    this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);
     this.faceScrape = damp(this.faceScrape, 0, 10, dt);
     this.tailScrape = this.faceScrape;
     this.tailLoad = Math.max(0, this.tailLoad - TAIL_DRAIN * dt);

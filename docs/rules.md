@@ -862,6 +862,8 @@ From "Camera lag":
 Must not break: `?camlag=0` bit for bit; falls, look-back, switch.
 ```
 
+## Moved from CLAUDE.md (2026-12-10, verbatim, to make room for the tail-drag turning quote)
+
 From "Start at (checkpoints)":
 
 ```text
@@ -884,4 +886,21 @@ Must not break: by z only; no collider; only the colour on the tread; not in the
 ```text
 (the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `mountain.test`.
 (the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") The long straights are the great lakes' rides (`tools/straights.mjs`): each shore swells, has rollers, 2 to 4 rocks and roots. Not bent yet (bends made berms or a sign): ask the owner. `land.js` "Straights"; `straights.test`.
+
+From "Graphics pass":
+
+```text
+Must not break: High's look; thinning drops a tree, never moves one.
+```
+
+From "Long bridges":
+
+```text
+Must not break: the deck never steps (`onDeck`); rails are one geometry (`railCollide`).
+```
+
+From "Vistas":
+
+```text
+Must not break: a look only (tested both ways).
 ```

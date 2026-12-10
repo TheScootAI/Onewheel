@@ -65,7 +65,10 @@ function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
       break;
     }
     sidePoint(t, Math.max(0, Math.min(info.length, s.u + dir * (1.6 + Math.abs(sim.v) * 0.3))), aim);
-    sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), steer: steerToward(wrapAngle(Math.atan2(aim.x - sim.x, aim.z - sim.z) - sim.yaw)) });
+    // (the stick let go while the tail drags: it turns nothing then, and pushed on it throws the rider, physics.js
+    // TAIL_TURN_*; steering on through it, down at 6 and 8 mph the autopilot bails 132 m from the bottom)
+    const steer = sim.tailTurnLock > 0 ? 0 : steerToward(wrapAngle(Math.atan2(aim.x - sim.x, aim.z - sim.z) - sim.yaw));
+    sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), steer });
     r.off = Math.max(r.off, Math.abs(s.d));
     r.onTrail = Math.min(r.onTrail, sim.onTrail);
     r.top = Math.max(r.top, Math.abs(sim.v) * MPH);
