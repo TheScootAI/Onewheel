@@ -26,7 +26,7 @@ import { hash2i, makeRng, smoothstep } from '../util.js';
  * drops, dropH: how many ledges, and their heights. rocks: how full the 3 m slots are; roots: the
  * share of them that are root mats.
  */
-const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 6, dropH: [0.35, 0.55], rocks: 0.6, roots: 0.4 });
+const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 7, dropH: [0.35, 0.55], rocks: 0.7, roots: 0.4 });
 export const SIDE_TRAILS_DEFAULT = Object.freeze([
   // the owner's test: from the hairpin at the foot of the first mountain (z 872) straight up its face to the crest (z 1024)
   Object.freeze({ a: 872, b: 1024, seed: 7 }),
@@ -41,10 +41,10 @@ const SMOOTH = 5; // m of path either side that the tread's height is averaged o
 const END_CLEAR = 8; // m of path from each junction with no rock or root
 const DROP_END = 14; // ... and no ledge
 const DROP_FALL = 1.2; // m of path a ledge falls over
-const DROP_RUN = 12; // m of path above a ledge that the tread runs flatter over
+const DROP_RUN = 9; // m of path above a ledge that the tread runs flatter over
 const VEG_CLEAR = 0.3; // m more than the main trail's rule that trunks, bushes and grass keep from the narrow tread's edge (a rider's body is as wide on it)
 export const CLEAN = 0.42; // m of clean tread beside every rock, at the least
-const OB_SLOT = 3; // m of path: at most one rock or root in each (the main trail's is 7)
+const OB_SLOT = 2.5; // m of path: at most one rock or root in each (the main trail's is 7)
 export const SIDE_SIGN_LEAD = 10; // m of main trail from a SIDE TRAIL sign to its fork
 const SIGN_OFF = 1.8; // m from the main trail's centre line to the post (land.js SIGN_OFFSET)
 
@@ -205,7 +205,7 @@ function build(t) {
     for (let k = 0; k < t.drops; k++) {
       const u = DROP_END + (k + 0.2 + 0.6 * rng()) * bin;
       const h = t.dropH[0] + (t.dropH[1] - t.dropH[0]) * rng();
-      if (drops.length && u - drops[drops.length - 1].u < DROP_END) continue;
+      if (drops.length && u - drops[drops.length - 1].u < DROP_RUN) continue; // (never one in the flat run above another)
       drops.push({ u, h });
     }
     for (let i = 0; i <= n; i++) for (const d of drops) T[i] += d.h * (sstep(d.u - DROP_FALL, d.u, U[i]) - sstep(d.u, d.u + DROP_RUN, U[i]));

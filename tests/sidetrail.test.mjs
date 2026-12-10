@@ -17,7 +17,8 @@ import {
 } from '../src/world/sidetrailplan.js';
 import { blocked } from '../src/world/fauna.js';
 import { wrapAngle } from '../src/util.js';
-import { cruise, DT, MPH, ride } from './helpers.mjs';
+import { autopilotSteer, cruise, DT, MPH, ride } from './helpers.mjs';
+import { crew } from './pileup-crew.mjs';
 
 const FAR = 66000;
 const trails = trailSideTrails(0, FAR);
@@ -323,6 +324,37 @@ test('a SIDE TRAIL sign before each fork, beside the main trail, solid, clear of
     assert.ok(Math.cos(low.yaw) < 0 || Math.abs(Math.sin(low.yaw)) > 0.5);
     assert.ok(sectionBlockers(t.a - 100, t.b + 100).some((k) => /side trail/.test(k.what)), 'the editor keeps its sculpts out of it');
   }
+});
+
+test('friends keep to the main trail while the player takes the side trail, and nobody falls or is lost', () => {
+  const t = trails[0];
+  const w = crew({ start: t.a - 30, friends: 2, speed: 4 });
+  const at = {};
+  const aim = {};
+  let onSide = 0;
+  let friendOff = 0;
+  w.input = () => {
+    const p = w.player;
+    // up the main trail to the fork, then up the side line (as rideSide), then on along the main trail
+    const s = p.z > t.a - 1 ? sideTrailAt(p.x, p.z, 6, at) : null;
+    if (!s || s.u > t.length - 1.5) return null;
+    onSide++;
+    sidePoint(t.trail, Math.min(t.length, s.u + 1.6 + Math.abs(p.v) * 0.3), aim);
+    return { thr: Math.max(-1, Math.min(0.85, (9 / MPH - p.v) * 0.7)), steer: steerToward(wrapAngle(Math.atan2(aim.x - p.x, aim.z - p.z) - p.yaw)) };
+  };
+  const input = w.input;
+  w.input = (time) => input(time) || { thr: cruise(4)(w.player), steer: autopilotSteer(w.player) };
+  w.run(140, () => {
+    for (const b of w.buddies) {
+      assert.ok(Number.isFinite(b.sim.x) && Number.isFinite(b.sim.z) && Number.isFinite(b.sim.v));
+      friendOff = Math.max(friendOff, Math.abs(nearestTrail(b.sim.x, b.sim.z, {}).d));
+    }
+  });
+  assert.ok(onSide > 20 / DT, `the player rode the side trail (${(onSide * DT).toFixed(0)} s on it)`);
+  assert.ok(!w.player.crashed && w.falls.player === 0 && w.falls.friends === 0, 'nobody fell');
+  assert.ok(w.player.z > t.b, 'the player came out at the top fork and rode on');
+  assert.ok(friendOff < 2.5, `the friends never left the main trail (${friendOff.toFixed(2)} m off it at the most)`);
+  for (const b of w.buddies) assert.ok(Math.abs(trailLength(b.sim.z, w.player.z)) < 400, 'and they are on their way round, not lost');
 });
 
 test('nothing stands on it: no animal is placed on or beside a side trail', () => {

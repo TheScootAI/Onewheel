@@ -40,14 +40,24 @@ World z is the main trail's parameter, and a side trail's too: its centre line i
 `SIDE_TRAILS` (the list; `setSideTrails(list)` replaces it, `[]` turns them off) holds one record each:
 
 ```js
-{ a: 872, b: 1016,      // main trail parameters of the two junctions (a < b)
+{ a: 872, b: 1024,      // main trail parameters of the two junctions (a < b): all an entry must have
   seed: 7,              // the weave's phases, where the ledges, rocks and roots fall
   half: 0.45,           // half width of the tread (the main trail's is 0.8)
-  weave: 6, wave: 44,   // m: how far and how often it winds
-  bulge: 0, vertex: .., // the shape of the base line (see the file)
-  drops: 6, dropH: [0.35, 0.55],   // ledges, their height
-  rocks: 0.6, roots: 0.4 }         // how full the slots are, how many are roots
+  weave: 5.5, wave: 34, // m: how far it winds either side, and the length of one wind (m of z)
+  turn: 0.12,           // how hard it bends off the main trail at each fork (dx/dz per m of z)
+  bulge: 0,             // m the middle swings out toward +x
+  drops: 7, dropH: [0.35, 0.55],   // ledges, their heights
+  rocks: 0.7, roots: 0.4 }         // how full the 2.5 m slots are, the share that are root mats
 ```
+
+`sideTrailProblems(info)` says why an entry cannot stand where it is (below); the test runs it on every
+entry, and `node tools/where.mjs sidetrail` prints each one's numbers.
+
+**The test trail as built** (`where.mjs sidetrail`): z 872 to 1024, 188 m of path against 381 m of main
+trail, 34.4 m of climb (18% on average; its steepest 2 m is 65%, over a ledge), tightest bend 3.75 m,
+7 ledges, 26 rocks, 9 root mats. It leaves the foot hairpin straight on where the main trail bends
+right, winds up the open face about x 35 to 47, and sweeps right on the crest to join the main trail
+beside the hairpin sign at z 1022.
 
 ## The tread and the ground
 
@@ -60,8 +70,9 @@ World z is the main trail's parameter, and a side trail's too: its centre line i
 - Width: `out.t` (how far from a tread "as |d| reads on the ordinary trail") is `0.8 + |d| - half`, the
   trail split's own formula. `physics.js` `onTrail` and the terrain's dirt ribbon read `out.t`, so the
   narrow tread rides and paints with no change to either. `out.d` is the side line's on it.
-- `dirtDistance` takes the same number: trees, bushes, grass, props, flowers and animals keep off the
-  side tread by the rules that keep them off the main one.
+- `dirtDistance` takes the same number less `VEG_CLEAR` 0.3 m: trees, bushes, grass, props, flowers and
+  animals keep off the side tread by the rules that keep them off the main one, 0.3 m further out (a
+  rider's body is as wide on a narrow tread).
 - Hooked at the exported wrappers (`groundHeight`, `surfaceHeight`, `dirtDistance`, `obstacleAt`), as an
   editor section is. The base world (`baseGroundHeight` ..., what every picker reads) never sees a side
   trail, so **nothing else in the world moves because of one**, and beyond `SIDE_REACH` of its line the
@@ -69,13 +80,15 @@ World z is the main trail's parameter, and a side trail's too: its centre line i
 
 ## Technical features (existing mechanisms, denser)
 
-- **Ledges** ("drops"): `drops` of them, at least 14 m apart and 14 m from either end. Going down, the
-  tread runs flatter for 12 m, then falls `dropH` within 1.2 m of path; the same shape as the main
+- **Ledges** ("drops"): `drops` of them, 14 m or more from either fork. Going down, the
+  tread runs flatter for 9 m, then falls `dropH` within 1.2 m of path; the same shape as the main
   trail's drops (`rawProfile`), smaller and closer together. A ledge is a ramp in the surface, never a
-  step (`STEP_MAX` 0.3 m is per physics step; the test walks the surface in 5 cm steps).
+  step (`STEP_MAX` 0.3 m is per physics step; the test walks the surface in 5 cm steps). The terrain mesh
+  (1 m vertices) cannot show a 1.2 m fall, so `groundcover.js` lays a short log across the tread just
+  below each lip, as it does on the main trail's drops (a look only).
 - **Rocks and roots**: the main trail's obstacle records (`type`, `a`, `b`, `h`, `yaw`: `obstacleAt`'s
-  dome and root mat), one slot per 3 m of path against the main trail's 7 m. A rock hugs one edge and
-  leaves at least 0.4 m of clean tread on the other; a root mat crosses the whole tread, 5 to 8 cm
+  dome and root mat), one slot per 2.5 m of path against the main trail's 7 m. A rock hugs one edge (alternate
+  edges: a slalom) and leaves at least `CLEAN` 0.42 m of clean tread on the other; a root mat crosses the whole tread, 5 to 8 cm
   high, to be ridden over. None within 8 m of a junction, or from 4 m above a ledge to 3 m below.
   **Never a minefield: a clean line always exists** (tested).
 - They are a list of their own (`sideObstacles`), added to `obstacleAt` for the wheel and drawn by
@@ -90,11 +103,12 @@ World z is the main trail's parameter, and a side trail's too: its centre line i
   meets again at the far junction (the pump circuit's pattern). While the player is on the side trail,
   `nearestTrail` gives the nearest main leg, so the gap the friends read jumps by the length of the loop
   cut off: they see a player far ahead (going up) or behind (going down) and catch up or wait as they
-  already do. Nothing in `buddy.js` changes.
+  already do. Nothing in `buddy.js` changes. Tested: the player up the side trail with two friends,
+  nobody falls, the friends never leave the main trail.
 - **Traffic and wildlife never on it**: passers-by ride the main line by `s`; animals are not placed
   within 3 m of it.
 - **Segments, checkpoints**: read the main trail's `s`. A segment that spans the loop is finished sooner
-  by the short cut (open question for the owner). Start at: `?z=860` is 12 m before the bottom fork.
+  by the short cut (open question for the owner). `?z=860` starts 12 m before the bottom fork.
 
 ## Rules a side trail must keep (`sideTrailProblems(t)`, tested for every entry)
 
@@ -115,6 +129,26 @@ which is never sculpted anyway).
 One table per side trail (about 600 samples), built the first time anything asks near it. Outside its
 bounding box the hook is two comparisons. No new mesh for the tread (the terrain's own), no downloads;
 the SIDE TRAIL face is one small canvas, its rocks and roots are instances of the meshes already drawn.
+
+## How it rides (the line follower in the test; the board with tail drag on, rocks and wobble on)
+
+| | result |
+| --- | --- |
+| down at 5 to 11 mph | to the bottom fork, on the tread all the way (0.16 to 0.37 m off the line at the most), no fall; about 0.6 to 1.5 s of air off the ledges from 7 mph |
+| down at 13 mph | gets down, but 1.1 m off the line in the bends (off the tread) |
+| down at 16 to 17 mph | loses the line within 75 m |
+| up at 7, 9, 11 mph | climbs it |
+| up at 5 mph | stalls on the first ledge, 34 m up |
+
+A follower rides the middle of the tread exactly; a hand will not. Expect it to be harder than the table.
+
+## Open questions for the owner
+
+- Too easy or too hard? The knobs are per trail: `half`, `weave` / `wave`, `drops` / `dropH`, `rocks` / `roots`.
+- A segment that spans the loop is finished sooner by the short cut (segments read the main trail's `s`).
+- To ride it DOWN from a start: `?z=1034` is just past the top fork, facing up the trail; turn round
+  (or ride switch) and the SIDE TRAIL sign faces you. A "Start at: Side trail" checkpoint is not built.
+- The friends ride round. Following the player onto it is possible later (a line follower for `buddy.js`).
 
 ## What cannot be verified here
 
