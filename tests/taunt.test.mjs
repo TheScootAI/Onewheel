@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BOULDER, V_PAST, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
+import { Buddy, NOSE_MARGIN, RACE_AWAY, RACE_BOULDER, V_PAST, RACE_BURST, RACE_DEFEND, RACE_LOST, RACE_PACE, RACE_REST, REJOIN_BACK, RIDER_SPACE, Taunt, TAUNT_DEBOUNCE, V_MAX, V_RACE } from '../src/rider/buddy.js';
 import { BoardSim, REDWOOD_MAX, trailSpeed } from '../src/rider/physics.js';
 import { autopilotSteer, autopilotThrottle, DT as DT_STEP } from './helpers.mjs';
 import { Chatter, TAUNT_EVENTS } from '../src/chatter.js';
@@ -243,7 +243,7 @@ test('racing friends never wait and are never handed the front: far ahead they s
   assert.ok(far > RACE_AWAY[0] && far < RACE_AWAY[1] + 5, `rode ${far.toFixed(0)} m off`);
   assert.ok(back < 1, `and was never brought back (${back.toFixed(1)} m at the most in a step)`);
   assert.ok(w.buddies.every((b) => b.state !== 'wait'), 'not pulled over waiting');
-  // left further behind than the world keeps a friend: put RACE_LOST back, still chasing (friendly: put in front)
+  // left further behind than the world keeps a friend: put RACE_LOST back, still chasing (friendly: REJOIN_BACK back, never in front: friendstop.test.mjs)
   for (const mode of ['race', 'friendly']) {
     const c = crew({ start: 3000, falls: false, speed: 20 * MPH });
     for (const b of c.buddies) {
@@ -253,7 +253,7 @@ test('racing friends never wait and are never handed the front: far ahead they s
     c.run(0.5);
     for (const b of c.buddies) {
       if (mode === 'race') assert.ok(b.gap < -RACE_LOST + 15 && b.gap > -RACE_LOST - 15, `racing: ${b.gap.toFixed(0)} m, behind`);
-      else assert.ok(b.gap > 0, `friendly: ${b.gap.toFixed(0)} m, in front as ever`);
+      else assert.ok(b.gap < -REJOIN_BACK + 15 && b.gap > -REJOIN_BACK - 15, `friendly: ${b.gap.toFixed(0)} m, behind out of sight (REJOIN_BACK; it was put in front, stopped: tests/friendstop.test.mjs)`);
     }
   }
 });

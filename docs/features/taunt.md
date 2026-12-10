@@ -74,7 +74,7 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
   `RACE_BERM` 10% higher per metre of wall.
 - **Nobody is waited for.** No pulling over (`wait`), no easing off for a slow player, no yields, no pit stop at a pump
   circuit, no standing at a steep drop's lip (`_ponder` is off while `race > 0`, and one already under way is dropped).
-- **Left far behind** (`TOO_FAR`): put `RACE_LOST` 300 m back, still chasing, never handed the front (friendly: put in front).
+- **Left far behind** (`TOO_FAR`): put `RACE_LOST` 300 m back, still chasing, never handed the front (friendly, since 2026-12-10: `REJOIN_BACK` 60 m back at the player's speed, `friends.md` "Never stood in your way").
 - **Toggled back**, a friend way up the trail does what friendly does that far ahead: pulls over and waits. Its target
   falls at `RACE_COOL` 2 m/s^2 at most (`coolV`), so it rolls to a stop, it does not stand on the brake (5.4 m/s^2
   without it). Only more than `RACE_NEAR` in front of the player, never over its own speed nor `trailSpeed`, and cleared
