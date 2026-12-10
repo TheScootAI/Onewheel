@@ -7,6 +7,8 @@
 // Everything is checked on EVERY entry of the list. docs/features/side-trails.md.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { BoardSim, STEP_MAX, steerToward } from '../src/rider/physics.js';
 import {
   TRAIL_HALF_WIDTH, baseDirtDistance, baseGroundHeight, baseNearestTrail, baseObstacleAt, baseSurfaceHeight, dirtDistance, groundHeight, nearestTrail, obstacleAt,
@@ -21,6 +23,7 @@ import { autopilotSteer, cruise, DT, MPH, ride } from './helpers.mjs';
 import { crew } from './pileup-crew.mjs';
 
 const FAR = 66000;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const trails = trailSideTrails(0, FAR);
 
 /** Ride side trail `info` along its line (dir -1: down from its top junction, 1: up from its bottom) holding `mph`. */
@@ -96,6 +99,22 @@ test('both ends join the main trail with no step, and the surface never steps al
       }
     }
     assert.ok(worst < 0.09, `the most the surface moves in 5 cm of path is ${worst.toFixed(3)} m (a ledge is a ramp; STEP_MAX is ${STEP_MAX})`);
+    // the whole corridor, a grid of 20 cm (the bench reaches further than its tightest bend's radius)
+    let grid = 0;
+    const xa = Math.min(t.x0, t.x1) - 20;
+    const xb = Math.max(t.x0, t.x1) + 20;
+    let row = null;
+    for (let z = t.a - 8; z <= t.b + 8; z += 0.2) {
+      const cur = [];
+      for (let x = xa, i = 0; x <= xb; x += 0.2, i++) {
+        const h = groundHeight(x, z);
+        if (i > 0) grid = Math.max(grid, Math.abs(h - cur[i - 1]));
+        if (row) grid = Math.max(grid, Math.abs(h - row[i]));
+        cur.push(h);
+      }
+      row = cur;
+    }
+    assert.ok(grid < 0.28, `the ground about it never moves more than ${grid.toFixed(3)} m in 20 cm`);
     // across the forks, a grid of 10 cm
     for (const s of [t.a, t.b]) {
       let step = 0;
@@ -305,6 +324,52 @@ test('a fall on a side trail starts again on it, facing the way it was ridden', 
   sim.crashed = true;
   sim.respawn();
   assert.ok(Math.abs(nearestTrail(sim.x, sim.z, {}).d) < 1.5);
+});
+
+test('a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again', () => {
+  for (const t of trails) {
+    for (let u = 4; u < t.length - 4; u += 1.3) {
+      for (const dir of [-1, 1]) {
+        const p = sidePoint(t.trail, u, {});
+        const sim = new BoardSim([], t.a);
+        sim.tailDrag = true;
+        sim.reset(t.a, { x: p.x, z: p.z, yaw: dir < 0 ? p.yaw + Math.PI : p.yaw });
+        sim.crashed = true;
+        sim.crashCause = 'rock';
+        sim.respawn();
+        if (Math.abs(nearestTrail(p.x, p.z, {}).d) <= 3) {
+          // in a fork, where the two treads are one: the main trail's own restart
+          assert.ok(Math.abs(nearestTrail(sim.x, sim.z, {}).d) < 1.5);
+          continue;
+        }
+        const at = sideTrailAt(sim.x, sim.z, 1);
+        assert.ok(at && Math.abs(at.d) < 0.05, 'on the side line');
+        assert.ok(dir < 0 ? at.u >= u - 0.01 && at.u < u + 19 : at.u <= u + 0.01 && at.u > u - 19, 'where it fell, or a little back the way it came');
+        assert.ok(sideDrops(t.a, t.b).every((d) => at.u < d.u - 3.19 || at.u > d.u + 1.49), 'not on a ledge');
+        for (const thr of [0, 0.3]) {
+          const b = new BoardSim([], t.a);
+          b.tailDrag = true;
+          b.reset(t.a, { x: sim.x, z: sim.z, yaw: sim.yaw });
+          for (let i = 0; i < 3 / DT && !b.crashed; i++) b.step(DT, { thr, steer: 0 });
+          assert.ok(!b.crashed, `a fall ${u.toFixed(0)} m along (riding ${dir < 0 ? 'down' : 'up'}) starts again at ${at.u.toFixed(0)} m and falls again (${b.crashCause}) with the lean at ${thr}`);
+        }
+      }
+    }
+  }
+});
+
+test('only the endless trail has them: none on the Sidewinder course', () => {
+  const src = `
+    import { setCourse, groundHeight, baseGroundHeight, obstacleAt, baseObstacleAt, signCollide, trailX } from './src/world/land.js';
+    import { trailSideTrails, sideSigns, sideObstacles, sideTrailAt } from './src/world/sidetrailplan.js';
+    setCourse('sidewinder');
+    let bad = trailSideTrails(0, 66000).length + sideSigns(0, 66000).length + sideObstacles(0, 66000).length;
+    for (let z = 860; z < 1040; z += 0.7) for (const d of [0, 0.4, 3, 40, 45]) {
+      const x = trailX(z) + d;
+      if (groundHeight(x, z) !== baseGroundHeight(x, z) || obstacleAt(x, z) !== baseObstacleAt(x, z) || sideTrailAt(x, z, 5)) bad++;
+    }
+    console.log(bad);`;
+  assert.equal(execFileSync(process.execPath, ['--input-type=module', '-e', src], { cwd: ROOT, encoding: 'utf8' }).trim(), '0');
 });
 
 test('a SIDE TRAIL sign before each fork, beside the main trail, solid, clear of both treads', () => {

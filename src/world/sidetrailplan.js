@@ -15,7 +15,7 @@
 // to `b` (the junctions: main trail parameters). At each end it is tangent to the main trail (a Y),
 // bends away at `turn`, then runs straight to the other end's bend with a weave of two sines on it.
 // Metres along it are `u` (from a), read from a table: never z (a metre of z is up to three of path).
-import { baseTrailX, baseTrailDX, baseGroundHeight, baseNearestTrail, baseTrailLength, TRAIL_HALF_WIDTH, waterAt, cabinDistance, landmarkDistance, lookoutCollide, trailBerms, signCollide } from './land.js'; // (a cycle: land.js reads this file, at call time only)
+import { baseTrailX, baseTrailDX, baseGroundHeight, baseNearestTrail, baseTrailLength, TRAIL_HALF_WIDTH, waterAt, cabinDistance, landmarkDistance, lookoutCollide, trailBerms, signCollide, getCourse, tutorialField } from './land.js'; // (a cycle: land.js reads this file, at call time only)
 import { hash2i, makeRng, smoothstep } from '../util.js';
 
 /**
@@ -44,6 +44,7 @@ const DROP_FALL = 1.2; // m of path a ledge falls over
 const DROP_RUN = 9; // m of path above a ledge that the tread runs flatter over
 const VEG_CLEAR = 0.3; // m more than the main trail's rule that trunks, bushes and grass keep from the narrow tread's edge (a rider's body is as wide on it)
 export const CLEAN = 0.42; // m of clean tread beside every rock, at the least
+const REST_GRADE = 0.3; // the steepest tread a fall starts again on (under the tail drag's 37%)
 const OB_SLOT = 2.5; // m of path: at most one rock or root in each (the main trail's is 7)
 export const SIDE_SIGN_LEAD = 10; // m of main trail from a SIDE TRAIL sign to its fork
 const SIGN_OFF = 1.8; // m from the main trail's centre line to the post (land.js SIGN_OFFSET)
@@ -65,8 +66,13 @@ export function setSideTrails(list = SIDE_TRAILS_DEFAULT) {
   version++;
 }
 setSideTrails();
+/**
+ * False where no side trail can be: beyond the z any of them reaches, and anywhere in a world that is not the endless
+ * trail's (the Sidewinder course, whose z 872 is another place; the tutorial's field). Every hook asks this first.
+ */
+const away = (z0, z1 = z0) => z1 < lo || z0 > hi || getCourse() !== 'endless' || tutorialField() !== null;
 /** True where world z is within reach of any side trail (land.js's hooks ask this first). */
-export const sideHas = (z) => z >= lo && z <= hi;
+export const sideHas = (z) => !away(z);
 /** Bumped by every setSideTrails (whoever caches what stands near one). */
 export const sideTrailsVersion = () => version;
 
@@ -101,6 +107,7 @@ function shape(t) {
   return t.sh;
 }
 let _dx = 0;
+const MOUTH_HALF = 0.8, MOUTH_RUN = [6, 18]; // (m: a junction's half width, and over which metres of path it narrows to the trail's own)
 const sstep = (a, b, x) => {
   const u = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a);
   return u * u * (3 - 2 * u);
@@ -324,7 +331,7 @@ function nearestOn(t, x, z, out) {
 }
 /** The side trail within `reach` m of (x, z), or null; _n holds where on it. */
 function near(x, z, reach) {
-  if (z < lo || z > hi) return null;
+  if (away(z)) return null;
   for (const t of LIST) {
     if (z < t.a - reach || z > t.b + reach) continue;
     const tb = table(t);
@@ -339,44 +346,53 @@ function near(x, z, reach) {
 }
 
 /**
+ * The tread's half width at z on trail t's line: the mouth at each junction opens to MOUTH_HALF and
+ * narrows to t.half over MOUTH_RUN, so the fork reads as a Y from the main trail (a 0.9 m ribbon
+ * leaving at a shallow angle was lost in the duff in the screenshots).
+ */
+function halfAt(t, z) {
+  const tb = table(t);
+  const u = pathAt(tb, t, z);
+  const e = Math.min(u, tb.L - u);
+  return t.half + Math.max(0, MOUTH_HALF - t.half) * (1 - sstep(MOUTH_RUN[0], MOUTH_RUN[1], e));
+}
+/**
  * land.js's hook for groundHeight and surfaceHeight: the height h at (x, z) with any side trail's
  * bench cut into it, and `o` (the sample's record, always given: its t is the distance from the main
  * tread) updated: o.t the distance from the nearest tread as |d| reads on the main trail (so the
  * narrow tread's edge reads 0.8), o.d the side line's where it is the nearer.
  */
 export function sideGround(x, z, h, o) {
-  if (z < lo || z > hi) return h;
   const t = near(x, z, SIDE_REACH);
   if (!t) return h;
   const ad = Math.abs(_n.d);
-  const edge = t.half + SIDE_BLEND;
+  const half = halfAt(t, _n.s);
+  const edge = half + SIDE_BLEND;
   if (ad >= edge) return h;
   const keep = sstep(KEEP[0], KEEP[1], o.t);
   // (the tread's paint and grip first: in the wedge of a fork, where the ground is still the main trail's shoulder, it is tread all the same)
-  const te = Math.max(0, TRAIL_HALF_WIDTH + ad - t.half);
+  const te = Math.max(0, TRAIL_HALF_WIDTH + ad - half);
   if (te < o.t) {
     o.t = te;
     o.d = _n.d;
   }
   if (keep <= 0) return h;
-  const w = (1 - sstep(t.half + 0.15, edge, ad)) * keep;
-  const tread = treadAt(t.table, t, _n.s) - SIDE_DISH * (1 - sstep(0, t.half, ad));
+  const w = (1 - sstep(half + 0.15, edge, ad)) * keep;
+  const tread = treadAt(t.table, t, _n.s) - SIDE_DISH * (1 - sstep(0, half, ad));
   h += (tread - h) * w;
   o.h = h;
   return h;
 }
 /** land.js's hook for dirtDistance: how far (x, z) is from a side tread, as |d| reads on the main trail; Infinity away from all. */
 export function sideDirt(x, z) {
-  if (z < lo || z > hi) return Infinity;
   const t = near(x, z, 12);
-  return t ? Math.max(0, TRAIL_HALF_WIDTH + Math.abs(_n.d) - t.half - VEG_CLEAR) : Infinity;
+  return t ? Math.max(0, TRAIL_HALF_WIDTH + Math.abs(_n.d) - halfAt(t, _n.s) - VEG_CLEAR) : Infinity;
 }
 /**
  * The side trail (x, z) is on or within `margin` m of, or null: { trail, u (metres along it from its
  * bottom junction), d (from its centre line), x, z, yaw (of the nearest point; yaw heads toward b), y, L }.
  */
 export function sideTrailAt(x, z, margin = 3, out = {}) {
-  if (z < lo || z > hi) return null;
   const t = near(x, z, margin);
   if (!t) return null;
   const tb = t.table;
@@ -390,6 +406,26 @@ export function sideTrailAt(x, z, margin = 3, out = {}) {
   out.L = tb.L;
   return out;
 }
+/**
+ * Where a fall at `at` (sideTrailAt's record) starts again, riding up the trail (`up`) or down it: the
+ * nearest point of the line, moved back the way the rider came until it is off every ledge and on a
+ * grade a board can stand on (physics.js: stood still on a face the tail drags at once). { x, z, yaw, u }.
+ */
+export function sideRestart(at, up, out = {}) {
+  const t = at.trail;
+  const tb = table(t);
+  const y = (u) => treadAt(tb, t, t.a + Math.min(tb.n, Math.max(0, indexOf(tb, Math.min(tb.L, Math.max(0, u))))) * STEP);
+  let u = Math.min(tb.L - 1, Math.max(1, at.u));
+  for (let i = 0; i < 24; i++) {
+    const ledge = tb.drops.some((d) => u > d.u - DROP_FALL - 2 && u < d.u + 1.5);
+    if (!ledge && Math.abs(y(u + 1) - y(u - 1)) / 2 < REST_GRADE) break;
+    u += up ? -0.75 : 0.75;
+    if (u < 1 || u > tb.L - 1) break;
+  }
+  pointAt(t, Math.min(tb.L - 1, Math.max(1, u)), out);
+  if (!up) out.yaw += Math.PI;
+  return out;
+}
 /** The point `u` metres along side trail t from its bottom junction (see pointAt). */
 export const sidePoint = (t, u, out) => pointAt(t, u, out);
 
@@ -397,7 +433,7 @@ export const sidePoint = (t, u, out) => pointAt(t, u, out);
 
 /** land.js's hook for obstacleAt: `best`, or the height of a side trail's rock or root under (x, z) if higher (out.ob set). */
 export function sideObstacleAt(x, z, best, out) {
-  if (z < lo || z > hi) return best;
+  if (away(z)) return best;
   for (const t of LIST) {
     if (z < t.a - 2 || z > t.b + 2) continue;
     const tb = table(t);
@@ -420,7 +456,7 @@ export function sideObstacleAt(x, z, best, out) {
 }
 /** Every side trail's rock and root mat with world z in [z0, z1) (for groundcover.js: drawn as the main trail's are). */
 export function sideObstacles(z0, z1, out = []) {
-  if (z1 < lo || z0 > hi) return out;
+  if (away(z0, z1)) return out;
   for (const t of LIST) {
     if (z1 < t.a || z0 > t.b) continue;
     for (const o of table(t).obstacles) if (o.z >= z0 && o.z < z1) out.push(o);
@@ -429,7 +465,7 @@ export function sideObstacles(z0, z1, out = []) {
 }
 /** Every ledge of a side trail with world z in [z0, z1): { u, h, x, z, yaw, y (the lip) }. */
 export function sideDrops(z0, z1, out = []) {
-  if (z1 < lo || z0 > hi) return out;
+  if (away(z0, z1)) return out;
   for (const t of LIST) {
     if (z1 < t.a || z0 > t.b) continue;
     for (const d of table(t).drops) if (d.z >= z0 && d.z < z1) out.push(d);
@@ -474,14 +510,14 @@ function signsOf(t) {
 }
 /** The SIDE TRAIL signs standing at main trail parameters in [s0, s1) (signs.js draws them; land.js's sign lists take them). */
 export function sideSigns(s0, s1, out = []) {
-  if (s1 < lo || s0 > hi) return out;
+  if (away(s0, s1)) return out;
   for (const t of LIST) for (const g of signsOf(t)) if (g.s >= s0 && g.s < s1) out.push(g);
   return out;
 }
 let _busy = false;
 /** The SIDE TRAIL sign whose post stands within 8 m of world z, or null (land.js postsNear: a post to run into). */
 export function sideSignNear(z) {
-  if (z < lo || z > hi || _busy) return null;
+  if (_busy || away(z)) return null;
   _busy = true; // (placing one asks land.js for the posts already standing, which asks here)
   try {
     for (const t of LIST) {
@@ -502,6 +538,7 @@ export function sideSignNear(z) {
  * over 2 m of path), radius (its tightest bend), drops, rocks, roots, x0, x1 }.
  */
 export function trailSideTrails(s0, s1, out = []) {
+  if (away(s0, s1)) return out;
   for (const t of LIST) {
     if (t.a < s0 || t.a >= s1) continue;
     out.push(sideTrailInfo(t));
@@ -525,7 +562,7 @@ function sideTrailInfo(t) {
   return { i: t.i, a: t.a, b: t.b, length: tb.L, main: baseTrailLength(t.a, t.b), half: t.half, rise: tb.T[tb.n] - tb.T[0], grade, radius, drops: tb.drops.length, rocks: ob.filter((o) => o.type === 'rock').length, roots: ob.filter((o) => o.type === 'root').length, x0: tb.X[0], x1: tb.X[tb.n], trail: t };
 }
 /** The zones the editor keeps its sculpts out of: [{ a, b }] (land.js secThings). */
-export const sideTrailZones = () => LIST.map((t) => ({ a: t.a, b: t.b }));
+export const sideTrailZones = () => (away(lo, hi) ? [] : LIST.map((t) => ({ a: t.a, b: t.b })));
 
 export const SIDE_GRADE_MAX = 1.07; // the editor's SECTION_GRADE_WARN: the owner climbed 18 m over 30 m
 const FORK_RUN = 26; // m of path from each junction within which the two treads may still run side by side (a Y, not a T)

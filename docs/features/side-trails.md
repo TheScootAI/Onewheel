@@ -61,6 +61,9 @@ beside the hairpin sign at z 1022.
 
 ## The tread and the ground
 
+- The mouth: at each junction the tread is `MOUTH_HALF` 0.8 m to the side (the main trail's width) and
+  narrows to the trail's own `half` between 6 and 18 m of path (`halfAt`), so the fork reads as a Y.
+  Rocks and roots keep to the trail's own width.
 - Its height `T(u)`: the ground as it lies along the line (the base world's `groundHeight`, without any
   side trail), low-passed over about 5 m of path, so cuts and fills stay small; then ledges are added.
 - The ground: `h += (T - h) * w`, `w` 1 across the tread, fading over `SIDE_BLEND` 3.5 m to nothing (a
@@ -97,7 +100,11 @@ beside the hairpin sign at z 1022.
 ## Who rides it
 
 - **The player**: by steering onto it. A fall on it starts again on it (`respawn`: the nearest point of
-  the side line, facing the way of travel), not on a main leg 50 m away.
+  the side line, facing the way of travel), not on a main leg 50 m away. The restart moves back
+  along the line, off a ledge and its landing (`sideRestart`), so a fall on a ledge is not followed by
+  another; within 3 m of the main trail (the forks) the restart is the main trail's.
+- **Only on the endless trail**: on the Sidewinder course and in the tutorial's field there are none
+  (`away()` in `sidetrailplan.js`).
 - **Friends stay on the main trail.** `buddy.js` rides the main line by `s`; a friend on a 0.9 m tread
   with rocks would need its own line-follower and would block the player. They ride round and the group
   meets again at the far junction (the pump circuit's pattern). While the player is on the side trail,
@@ -107,8 +114,10 @@ beside the hairpin sign at z 1022.
   nobody falls, the friends never leave the main trail.
 - **Traffic and wildlife never on it**: passers-by ride the main line by `s`; animals are not placed
   within 3 m of it.
-- **Segments, checkpoints**: read the main trail's `s`. A segment that spans the loop is finished sooner
-  by the short cut (open question for the owner). `?z=860` starts 12 m before the bottom fork.
+- **Segments**: read the main trail's `s`, and the side trail cuts 193 m off "Mountain 1" (z 780 to
+  1300). So a run on a side trail (more than 3 m from the main tread) voids the open segments
+  (`main.js` `stepSegments`, `segments.voidAll()`): no best time by the short cut.
+- **Checkpoints**: none of its own. `?z=860` starts 12 m before the bottom fork.
 
 ## Rules a side trail must keep (`sideTrailProblems(t)`, tested for every entry)
 
@@ -145,7 +154,7 @@ A follower rides the middle of the tread exactly; a hand will not. Expect it to 
 ## Open questions for the owner
 
 - Too easy or too hard? The knobs are per trail: `half`, `weave` / `wave`, `drops` / `dropH`, `rocks` / `roots`.
-- A segment that spans the loop is finished sooner by the short cut (segments read the main trail's `s`).
+- Should the side trail be a timed segment of its own? Now a run on it only voids the main trail's open segments.
 - To ride it DOWN from a start: `?z=1034` is just past the top fork, facing up the trail; turn round
   (or ride switch) and the SIDE TRAIL sign faces you. A "Start at: Side trail" checkpoint is not built.
 - The friends ride round. Following the player onto it is possible later (a line follower for `buddy.js`).

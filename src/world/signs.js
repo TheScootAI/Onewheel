@@ -229,19 +229,18 @@ function paintTutorial(g, kind) {
     g.stroke();
     arrowHead(g, -4, 34, Math.atan2(42, 16), 11);
   } else if (kind === SIDE) {
-    // a fork: the trail bending away, and a thin line winding straight on from the bend
+    // a fork: the trail going on, and a thin line winding off it
     g.lineCap = 'round';
     g.lineWidth = 13;
     g.beginPath();
-    g.moveTo(-8, 50);
-    g.lineTo(-8, 14);
-    g.quadraticCurveTo(-8, -10, -44, -22);
+    g.moveTo(-16, 50);
+    g.lineTo(-16, -50);
     g.stroke();
     g.lineWidth = 6;
     g.beginPath();
-    g.moveTo(-8, 16);
-    g.bezierCurveTo(24, 4, -14, -14, 14, -26);
-    g.bezierCurveTo(30, -33, 22, -42, 34, -48);
+    g.moveTo(-16, 22);
+    g.bezierCurveTo(22, 10, -8, -10, 20, -22);
+    g.bezierCurveTo(38, -30, 26, -40, 40, -48);
     g.stroke();
   } else if (kind === FLOW) {
     // the line weaving left and right up the panel, a berm's wall on the outside of each bend

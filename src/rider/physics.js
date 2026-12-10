@@ -178,7 +178,7 @@
 //     rider's front) leans the rider toward board +Z times stance; everything below reads that lean, so all the speed
 //     laws, mirrored by travelSign, hold in either stance.
 
-import { sideTrailAt } from '../world/sidetrailplan.js';
+import { sideTrailAt, sideRestart } from '../world/sidetrailplan.js';
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall, skillLocal } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
@@ -1076,7 +1076,7 @@ export class BoardSim {
     const st = Math.abs(_g.d) > 3 ? sideTrailAt(this.x, this.z, 4, _side) : null;
     if (st) {
       const up = Math.cos(this.moveYaw - st.yaw) * this.travelSign >= 0;
-      this.reset(_g.s, { x: st.x, z: st.z, yaw: up ? st.yaw : st.yaw + Math.PI });
+      this.reset(_g.s, sideRestart(st, up, _side)); // (off a ledge and any pitch the tail would drag on, back the way it came)
       return;
     }
     // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill
