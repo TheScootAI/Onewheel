@@ -2878,24 +2878,85 @@ const HILL_EDGE_OFF = [25, 40];
 const HILL_TREE_OFF = [7.5, 20]; // ... this far either side of the line ...
 const HILL_TREE_T = [-14, 70]; // ... from before the lip to this far down, most near the top
 export const HILL_SIGN_LEAD = 45; // m of trail from the GRAND HILL sign to the lip
+// A section may reshape a grand hill (its `world`: { kind: 'grandHill', scope: 'one', k, params }; sections.js WORLD_KINDS;
+// docs/features/editor.md "Reshaping a grand hill"). The owner: "I want to be able to make the adjustments in the editor, test
+// ride it and then give you the new values though.  That is what the editor is for". The params are this file's own numbers by
+// their names: `grade` and `face` from the hill's HILL_LIST row, and the profile's HILL_PLUNGE, HILL_PLUNGE_HOLD, HILL_LIP_R,
+// HILL_MID_R, HILL_OUT_R (shared by both hills today: an edit gives one hill its own). A hill's fall is in the datum (everything
+// beyond it lies lower) and its face's length moves the line's meander, so an edit is not an overlay: it is laid like setGrandHills,
+// before anything samples the world (setGrandHillEdits: the game's ?section= load, a section_check child). In a world already
+// sampled (the editor) it is never laid; the editor previews it with grandHillPreview / grandHillDelta (the same maths, kept nowhere).
+/** The profile's numbers a grand hill edit may change, by its params' names (the world's own: both hills). */
+export const HILL_SHAPE = Object.freeze({ plunge: HILL_PLUNGE, plungeHold: HILL_PLUNGE_HOLD, lipR: HILL_LIP_R, midR: HILL_MID_R, outR: HILL_OUT_R });
+/** Each param's name in this file (for the editor's "Copy values for Claude"). */
+export const HILL_PARAM_CODE = Object.freeze({ grade: 'HILL_LIST[k].grade', face: 'HILL_LIST[k].face', plunge: 'HILL_PLUNGE', plungeHold: 'HILL_PLUNGE_HOLD', lipR: 'HILL_LIP_R', midR: 'HILL_MID_R', outR: 'HILL_OUT_R' });
+const hillEdits = new Map(); // k -> the params an edit gives (only those that differ from the world's own)
+/** A HILL_LIST row's numbers, with the edit laid for it (if any). */
+function hillParams(def) {
+  return { grade: def.grade, face: def.face, ...HILL_SHAPE, ...(hillEdits.get(def.k) ?? {}) };
+}
+/** The world's own numbers of the grand hill at slot k (null: no grand hill there): { grade, face, plunge, plungeHold, lipR, midR, outR }. */
+export function grandHillDefaults(k) {
+  const def = HILL_LIST.find((d) => d.k === k);
+  return def ? { grade: def.grade, face: def.face, ...HILL_SHAPE } : null;
+}
+/** The grand hills' slots (13, 61) and their zones / lips (numbers: they read nothing). */
+export function grandHillSlots() {
+  return HILL_LIST.map((d) => ({ k: d.k, a: d.a, lip: d.a + HILL_CREST, e: d.k * PLACE_PERIOD + HILL_TO }));
+}
+/** Only the params that differ from hill k's own, in the table's order ({} for none). */
+function hillDiff(k, params) {
+  const own = grandHillDefaults(k);
+  const out = {};
+  for (const key of Object.keys(own)) if (params && key in params && params[key] !== own[key]) out[key] = params[key];
+  return out;
+}
+/** The edits laid now: [{ k, params }] (params only where they differ from the world's own). */
+export function grandHillEdits() {
+  return [...hillEdits].map(([k, params]) => ({ k, params: { ...params } }));
+}
+/**
+ * Lay grand hill edits ([{ k, params }], or none), before anything samples the world (like setGrandHills); laying what is
+ * laid already is allowed at any time. Throws for a slot with no grand hill, or a world already sampled.
+ */
+export function setGrandHillEdits(list) {
+  const next = new Map();
+  for (const w of list ?? []) {
+    if (!grandHillDefaults(w.k)) throw new Error(`there is no grand hill at slot ${w.k} (the grand hills are at ${HILL_LIST.map((d) => d.k).join(' and ')})`);
+    const diff = hillDiff(w.k, w.params);
+    if (Object.keys(diff).length) next.set(w.k, diff);
+  }
+  const key = (m) => JSON.stringify([...m].sort((p, q) => p[0] - q[0]));
+  if (key(next) === key(hillEdits)) return;
+  if (places.size || profileBlocks.size || sidewinders.size || mountains.size || landmarks.size || steeps.size || longs.size || rutSecs.size || hillRecs.length || flowRecs.size) {
+    throw new Error('a grand hill edit is laid when a ride loads, before anything samples the world (this page has already sampled it)');
+  }
+  hillEdits.clear();
+  for (const [k, v] of next) hillEdits.set(k, v);
+  hillLines.length = 0; // (the face's length moves the foot and the meander's end)
+}
 const hillLines = [];
 const hillRecs = [];
 /** The straight line of hill i (cheap: wanderX alone), its zone [a, e] and where the lip is. */
 function hillLine(i) {
-  let L = hillLines[i];
-  if (!L) {
+  return hillLines[i] ?? (hillLines[i] = makeHillLine(i, hillParams(HILL_DEFS[i]).face));
+}
+/** Hill i's line with its face `face` m of z long (hillLine: the world's; grandHillPreview: an edit's, kept nowhere). */
+function makeHillLine(i, face) {
+  let L;
+  {
     const def = HILL_DEFS[i];
     const a = def.a;
     const e = def.k * PLACE_PERIOD + HILL_TO;
     const lip = a + HILL_CREST;
-    const zb = lip + def.face; // the foot of the face
+    const zb = lip + face; // the foot of the face
     // the meander: the line swings gently from side to side down the face (the owner: "Water does not take a path straight
     // down. There should be a clean line down though, even if it turns a bit."), eased in below the plunge and out above the foot
     const zm0 = lip + 32;
     const zm1 = zb - 8;
     // the weave: the riding line (the trail's centre line) swings within the worn tread between the ruts (the owner: "grand hill ruts
     // still just run down the sides along the trail.  They don't really force you to find a line."): `weave` [amplitude, wavelength, phase]
-    L = hillLines[i] = { i, a, e, lip, zb, zm0, zm1, mA: def.meander[0], mL: def.meander[1], wA: def.weave[0], wL: def.weave[1], wP: def.weave[2], z1: (a + e) / 2, x1: def.line[0], m: def.line[1], c: def.line[2], rin: def.ramps[0], rout: def.ramps[1] };
+    L = { i, a, e, lip, zb, zm0, zm1, mA: def.meander[0], mL: def.meander[1], wA: def.weave[0], wL: def.weave[1], wP: def.weave[2], z1: (a + e) / 2, x1: def.line[0], m: def.line[1], c: def.line[2], rin: def.ramps[0], rout: def.ramps[1] };
   }
   return L;
 }
@@ -2984,11 +3045,11 @@ function hillDX(L, z) {
   return dx + dw * (L.x1 + (L.m + L.c * u) * u - x) + w * (L.m + 2 * L.c * u - dx) + _hmd;
 }
 /** The hills low-passed along a hill's line (+-40 m, as smoothBase, without the datum): its lie. (Beyond the zone the wander stands in for the trail.) */
-function hillLie(z) {
+function hillLie(z, Lo = null) {
   let h = 0;
   for (let j = -4; j <= 4; j++) {
     const q = z + j * 10;
-    const L = hillLineAt(q);
+    const L = Lo !== null && q > Lo.a && q < Lo.e ? Lo : hillLineAt(q); // (Lo: an edit's line, for its preview)
     h += PROFILE_W[j + 4] * hills(L ? hillX(L, q) : wanderX(q), q);
   }
   return h;
@@ -3001,12 +3062,14 @@ function hillLie(z) {
  * HILL_STEP apart) and the arc-length table S (trail parameter every HILL_STEP m of trail) the ruts use.
  */
 function grandHill(i) {
-  let d = hillRecs[i];
-  if (d) return d;
+  return hillRecs[i] ?? (hillRecs[i] = buildGrandHill(i, hillParams(HILL_DEFS[i]), hillLine(i)));
+}
+/** Hill i's record built with the numbers H (hillParams: grade, face, plunge, plungeHold, lipR, midR, outR) on the line L. Kept nowhere. */
+function buildGrandHill(i, H, L) {
+  let d;
   const def = HILL_DEFS[i];
-  const L = hillLine(i);
   const { a, e, lip } = L;
-  const G = def.grade;
+  const G = H.grade;
   const n = Math.round((e - a) / HILL_STEP);
   const Z = (j) => a + j * HILL_STEP;
   // metres of trail from the lip
@@ -3022,15 +3085,15 @@ function grandHill(i) {
   const jb = Math.round((zb - a) / HILL_STEP);
   const tb = T[jb];
   // the slope down the hill (+ falling), m of trail from the lip: roll over, plunge, ease onto the face, the face, the foot
-  const P = HILL_PLUNGE;
-  const la = P * HILL_LIP_R;
-  const lm = (P - G) * HILL_MID_R;
-  const lo = G * HILL_OUT_R;
-  const p1 = la + HILL_PLUNGE_HOLD; // the plunge ends ...
+  const P = H.plunge;
+  const la = P * H.lipR;
+  const lm = Math.max(1e-6, (P - G) * H.midR); // (an edit may make the face steeper than the plunge: grandHillProblems says so; this keeps it finite)
+  const lo = G * H.outR;
+  const p1 = la + H.plungeHold; // the plunge ends ...
   const p2 = p1 + lm; // ... and the face's grade is reached
   const slope = (t) => (t <= 0 ? 0 : t < la ? (P * t) / la : t < p1 ? P : t < p2 ? P - ((P - G) * (t - p1)) / lm : t < tb - lo ? G : t < tb ? (G * (tb - t)) / lo : 0);
   const lie = new Float32Array(n + 1);
-  for (let j = 0; j <= n; j++) lie[j] = hillLie(Z(j));
+  for (let j = 0; j <= n; j++) lie[j] = hillLie(Z(j), L);
   const design = new Float32Array(n + 1);
   const D = new Float32Array(n + 1);
   const crest = lip - a;
@@ -3149,10 +3212,11 @@ function grandHill(i) {
   const dxl = hillDX(L, lip);
   // the ruts run where the line is straight: from the end of the ramp onto it (the crest keeps a bend of the wander's own) to the
   // start of the ramp off it (the face's foot bends back to the wander)
-  d = hillRecs[i] = {
+  d = {
     kind: 'hill', i, k: def.k, s: lip, x: hillX(L, lip), z: lip, a, b: e, end: zb, len: tb, h, grade: G, side: def.side,
     w: Math.sqrt(1 + dxl * dxl), heading: Math.atan(dxl), top: lie[0] + before, fall: D[n], before,
     rutEnd: e, rut0, rut1, plunge, design, D, T, lie, n, ruts, S, n0, STEP: HILL_STEP, line: L, trees: null,
+    params: { ...H }, shape: { la, hold: H.plungeHold, lm: (P - G) * H.midR, lo, p2, tb }, // (the numbers it was built with, and the lengths of its parts: grandHillProblems)
   };
   // the trees, placed on the trail's own frame t m from the lip
   d.trees = trees.map((tr) => {
@@ -3184,6 +3248,92 @@ function hillDatum(z) {
     sum += z >= L.e ? d.fall : hillTable(d, d.D, z);
   }
   return sum;
+}
+// --- a grand hill edit's preview and what its numbers say (see setGrandHillEdits) ---
+const HILL_RUNOUT_MIN = 50; // m of z a run-out needs from the foot of the face to the zone's end (the tread after it reads the land 40 m back: smoothBase)
+const HILL_GRAV = 9.81;
+/**
+ * What hill record d's numbers come to: { lip, a, b, foot (z), len (m of trail from the lip to the foot), h (m the hill falls
+ * from the lip to the foot), plungeLen, plungeFall (from the lip to where the face's grade is reached), fall (how much lower
+ * the land lies beyond the hill), steepest (its steepest rise per m of trail over 4 m), step (m it falls in 0.25 m of z at
+ * most), airMph (the lip throws a wheel off from this speed: sqrt(g * lipR)), runout (m of z from the foot to the zone's end),
+ * grooves (how many ruts were laid), params }.
+ */
+function hillStats(d) {
+  const { design, T, n } = d;
+  let steepest = 0;
+  let step = 0;
+  let j4 = 0;
+  for (let j = 0; j <= n; j++) {
+    while (j4 < n && T[j4] < T[j] + 4) j4++;
+    if (T[j4] - T[j] > 3.5) steepest = Math.max(steepest, Math.abs(design[j4] - design[j]) / (T[j4] - T[j]));
+    if (j) step = Math.max(step, Math.abs(design[j] - design[j - 1]) / 2); // (the tables are 0.5 m of z apart: half of it in 0.25 m)
+  }
+  return {
+    k: d.k, lip: d.s, a: d.a, b: d.b, foot: d.end, len: d.len, h: d.h, plungeLen: d.plunge.len, plungeFall: d.plunge.fall, fall: d.fall,
+    steepest, step, airMph: Math.sqrt(HILL_GRAV * d.params.lipR) * 2.23694, runout: d.b - d.end, grooves: d.ruts.length, params: { ...d.params },
+  };
+}
+/** What is wrong with hill record d's shape: [{ severity: 'error' | 'warn', rule, message }] (grades and steps: sectioncheck.js). */
+function hillProblems(d) {
+  const H = d.params;
+  const sh = d.shape;
+  const out = [];
+  const m = (v) => `${v.toFixed(1)} m`;
+  if (H.plunge < H.grade) out.push({ severity: 'error', rule: 'hill-shape', message: `the plunge (HILL_PLUNGE ${H.plunge}) is gentler than the face (grade ${H.grade}): the plunge is the steep drop in, at least as steep as the face it eases onto` });
+  const need = sh.la + sh.hold + Math.max(0, sh.lm) + sh.lo;
+  if (need > sh.tb) out.push({ severity: 'error', rule: 'hill-shape', message: `the lip's roll-over (${m(sh.la)}), the plunge held (${m(sh.hold)}), its ease onto the face (${m(Math.max(0, sh.lm))}) and the foot's transition (${m(sh.lo)}) need ${m(need)} of trail, and the face is ${m(sh.tb)}: a longer face, or smaller radii or a shorter hold` });
+  if (d.b - d.end < HILL_RUNOUT_MIN) out.push({ severity: 'error', rule: 'hill-runout', message: `the face ends ${m(d.b - d.end)} before the hill's zone does (at ${Math.round(d.b)}, where the mountain begins): a run-out needs ${HILL_RUNOUT_MIN} m, so the face may be at most ${Math.floor(d.b - HILL_RUNOUT_MIN - d.s)} m` });
+  if (!d.ruts.length) out.push({ severity: 'warn', rule: 'hill-ruts', message: 'no room for ruts on the face (they run where the line is straight, below the plunge, to 4 m above the foot)' });
+  return out;
+}
+const HILL_PREVIEWS = new Map(); // `${k}|${params}` -> preview (the base world never changes under an editor)
+/**
+ * Grand hill k as an edit's params would make it, without laying anything (the editor's preview; setSection's report):
+ * { k, params (every number), own (the world's own numbers), live (true: this is the hill laid now), rec (its record),
+ *   stats, ownStats (hillStats of the world's own), problems (hillProblems) }, or null for a slot with no grand hill.
+ */
+export function grandHillPreview(k, params) {
+  const i = HILL_DEFS.findIndex((d) => d.k === k);
+  if (i < 0) return null;
+  const own = grandHillDefaults(k);
+  const H = { ...own, ...hillDiff(k, params) };
+  const key = `${k}|${JSON.stringify(H)}`;
+  let p = HILL_PREVIEWS.get(key);
+  if (p) return p;
+  const laid = grandHill(i);
+  const same = (A) => Object.keys(own).every((q) => A[q] === H[q]);
+  const rec = same(laid.params) ? laid : buildGrandHill(i, H, makeHillLine(i, H.face));
+  const isOwn = (A) => Object.keys(own).every((q) => A[q] === own[q]);
+  const ownRec = isOwn(laid.params) ? laid : isOwn(H) ? rec : buildGrandHill(i, own, makeHillLine(i, own.face));
+  p = { k, params: H, own, live: rec === laid, rec, stats: hillStats(rec), ownStats: hillStats(ownRec), problems: hillProblems(rec) };
+  if (HILL_PREVIEWS.size > 64) HILL_PREVIEWS.clear();
+  HILL_PREVIEWS.set(key, p);
+  return p;
+}
+/**
+ * How much grand hill edits ([{ k, params }]) would raise the land at world z over the world laid now (negative: lower): inside
+ * an edited hill's zone the change of its datum, beyond it the change of its fall (everything after a hill lies that much lower
+ * or higher). The datum is z's alone, so this is the ground's and the tread's change everywhere (to the centimetres a moved
+ * meander makes when `face` changes: the grooves are laid again too). The editor's 3D and profile preview; null when nothing changes.
+ */
+export function grandHillDelta(list) {
+  const parts = [];
+  for (const w of list ?? []) {
+    const p = grandHillPreview(w.k, w.params);
+    if (!p || p.live) continue;
+    const i = HILL_DEFS.findIndex((d) => d.k === w.k);
+    parts.push({ a: p.rec.a, e: p.rec.b, rec: p.rec, laid: grandHill(i), dFall: p.rec.fall - grandHill(i).fall });
+  }
+  if (!parts.length) return null;
+  return (z) => {
+    let dy = 0;
+    for (const q of parts) {
+      if (z <= q.a) continue;
+      dy += z >= q.e ? q.dFall : hillTable(q.rec, q.rec.D, z) - hillTable(q.laid, q.laid.D, z);
+    }
+    return dy;
+  };
 }
 /** The grand hill whose zone covers trail parameter s (with `margin` more either end), or null. */
 function hillNear(s, margin = 0) {
@@ -6262,6 +6412,15 @@ export function setSection(input) {
   // edits to the world's own things: not tied to the zone (see "World edits")
   const world = [];
   for (const w of doc.world ?? []) {
+    if (w.kind === 'grandHill') {
+      // a grand hill is not laid here: its fall is the datum, so setGrandHillEdits lays it before the world is sampled (the
+      // game's ?section= load). `live`: this is the hill laid now; otherwise the numbers are its preview (the editor)
+      const p = grandHillPreview(w.k, w.params);
+      const same = !!p && !Object.keys(hillDiff(w.k, w.params)).length;
+      world.push({ id: w.id, kind: w.kind, scope: w.scope, k: w.k, params: w.params, same, live: !!p && p.live, why: p ? null : `there is no grand hill at slot ${w.k}`, stats: p ? p.stats : null, own: p ? p.ownStats : null, problems: p ? p.problems : [] });
+      if (p) built.push(w.id);
+      continue;
+    }
     if (w.kind !== 'pumpCircuit') continue;
     const dims = pumpDims(w.params);
     const same = Object.keys(CIRC_DEFAULT).every((k) => dims[k] === CIRC_DEFAULT[k]);

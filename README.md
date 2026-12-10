@@ -310,7 +310,8 @@ wildflowers are 28 British meadow species baked from 3D plants into a card atlas
 
 **Trail editor (prototype).** `/editor/` (dev server) is a desktop page for making a section of trail:
 curves, hills, berms, rocks, roots, kickers, drops, skills timber, boulders, ruts and trees, and the
-size and shape of every pump circuit. `/?section=draft` rides the editor's working document,
+size and shape of every pump circuit, and the shape of either grand hill (with a "Copy values for
+Claude" block of the new numbers). `/?section=draft` rides the editor's working document,
 `/?section=<url>` a saved one, laid over the normal trail; anything that would clash is left out and
 listed, and a broken file gives the normal ride. `node tools/section_check.mjs <file> --ride` checks
 one without a browser (`docs/features/editor.md`).

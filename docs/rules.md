@@ -763,3 +763,14 @@ Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirr
 Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`).
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 ```
+
+## Moved (edithill): Must not break lines from CLAUDE.md Features (2026-12-10, verbatim, to make room for the owner's grand hill editing quote)
+
+The menu music (`menu-music.md`), pile-ups (`pileups.md`), wildlife and Bigfoot (`wildlife.md`) and step off, quick stop (`step-off.md`) entries, in that order.
+
+```text
+Must not break: title screen and Workshop only, never riding / paused / over / tutorial; no on / off control.
+Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
+Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.
+Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
+```

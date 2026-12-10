@@ -141,6 +141,17 @@ const panels = new Panels(model, viewport, {
     viewport.refreshWorld();
     return rep?.world?.find((w) => w.kind === kind) ?? null;
   },
+  // Live preview of a grand hill's numbers (a slider being dragged): the ground and the profile with them, nothing in the
+  // undo history (null: the document's own again).
+  onPreviewHill(k, params) {
+    const previewDoc = model.inZone();
+    if (params) {
+      const world = (previewDoc.world ?? []).filter((w) => !(w.kind === 'grandHill' && w.k === k));
+      world.push({ id: 'preview', kind: 'grandHill', op: 'edit', scope: 'one', k, params });
+      previewDoc.world = world;
+    }
+    viewport.setDocument(previewDoc, cachedReal, false);
+  },
 });
 
 function syncAll(refitCamera = false) {

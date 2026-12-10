@@ -1,0 +1,11 @@
+{
+  "format": "trailfloat-section",
+  "version": 0,
+  "name": "Steeper grand hill",
+  "author": "tests",
+  "zone": { "a": 6640, "b": 7020 },
+  "features": [],
+  "world": [
+    { "id": "w1", "kind": "grandHill", "op": "edit", "scope": "one", "k": 13, "params": { "grade": 0.34, "plunge": 0.7, "plungeHold": 14 } }
+  ]
+}

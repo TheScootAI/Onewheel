@@ -8,7 +8,7 @@ import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
 import { placementCheck, placementBand, nearestOk, zoneToInclude, rideGate, bandHint, itemOf, MARGIN_HELP } from './placement.js';
 import { WORLD_KINDS } from '../src/world/sections.js';
-import { CIRCUIT_LAP } from '../src/world/land.js';
+import { CIRCUIT_LAP, grandHillPreview, HILL_PARAM_CODE } from '../src/world/land.js';
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
@@ -55,6 +55,7 @@ export class Panels {
     this.realFeatures = [];
     this.worldReport = null; // land.js setSection's report.world for the document's world edits (main.js)
     this._worldPending = null; // a world edit's live preview, waiting for the next frame
+    this._hillPending = null; // a grand hill's live preview, waiting for the next frame
     this.gate = null; // placement.js rideGate: may Test ride run (and if not, why)
     this.hints = new Map(); // id -> "move it to a..b" for what the game would leave out
     this.hoverCheck = null; // placementCheck at the cursor for the active tool
@@ -194,7 +195,9 @@ export class Panels {
     // (a tree too near the tread wants to go further out, not along: say that instead of a band along the trail)
     if (!h && cand && cand.kind === 'tree' && /the tread/.test(chk.reason)) h = 'click further from the trail, or make it smaller';
     else if (!h && cand) h = bandHint(placementBand(this.model.doc, cand), cand.s);
-    const msg = `Not placed: ${chk.reason}${h ? `; ${h}` : ''}.`;
+    // (a sculpt over a grand hill: the hill has its own numbers to change instead; the owner: "I want to be able to make the adjustments in the editor, test ride it and then give you the new values though")
+    const hillNote = /grand hill/.test(chk.reason ?? '') ? ' To make the grand hill itself higher, steeper or longer, click "Grand hill" under Real trail.' : '';
+    const msg = `Not placed: ${chk.reason}${h ? `; ${h}` : ''}.${hillNote}`;
     const marginy = chk.rule === 'margin' || chk.rule === 'outside-zone';
     const help = marginy && !this._helpShown ? ` ${MARGIN_HELP}` : '';
     if (marginy) this._helpShown = true;
@@ -307,6 +310,74 @@ export class Panels {
     if (!this.model.setWorldParams(kind, patch) && this.options.onPreviewWorld) this.options.onPreviewWorld(kind, {});
   }
 
+  /** Show grand hill k with params patched in, for a look (no undo step), at most once a frame. */
+  _previewHill(k, patch) {
+    const first = !this._hillPending;
+    this._hillPending = { k, patch: { ...(this._hillPending?.k === k ? this._hillPending.patch : {}), ...patch } };
+    for (const [q, v] of Object.entries(patch)) {
+      const num = document.getElementById(`hp_${q}`);
+      const rng = document.getElementById(`hp_${q}_rng`);
+      if (num && document.activeElement !== num) num.value = String(v);
+      if (rng && document.activeElement !== rng) rng.value = String(v);
+    }
+    if (!first) return;
+    const run = () => {
+      const job = this._hillPending;
+      this._hillPending = null;
+      if (!job) return;
+      const params = { ...this.model.hillParams(job.k), ...job.patch };
+      if (this.options.onPreviewHill) this.options.onPreviewHill(job.k, params);
+      const el = document.getElementById('hillSummary');
+      if (el) el.innerHTML = this._hillSummaryHtml(grandHillPreview(job.k, params));
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+    else run();
+  }
+
+  /** Keep a grand hill's numbers (one undo step). */
+  _commitHill(k, patch) {
+    this._hillPending = null;
+    if (!this.model.setHillParams(k, patch) && this.options.onPreviewHill) this.options.onPreviewHill(k, null);
+  }
+
+  /** What grand hill preview p comes to, against the world's own. */
+  _hillSummaryHtml(p) {
+    if (!p) return '<div class="muted">No grand hill here.</div>';
+    const st = p.stats;
+    const own = p.ownStats;
+    const same = Object.keys(p.own).every((q) => p.params[q] === p.own[q]);
+    const d = (v, o, f = 1, u = ' m') => `<b>${v.toFixed(f)}${u}</b>${same || Math.abs(v - o) < 0.05 ? '' : ` <span class="muted">(was ${o.toFixed(f)}${u})</span>`}`;
+    const lower = own.fall - st.fall;
+    const errors = p.problems.filter((r) => r.severity === 'error').length;
+    return `<div class="val-item ${errors ? 'error' : 'ok'}" style="margin:6px 0;line-height:1.5">
+      Drop ${d(st.h, own.h)} from the lip to the foot, over ${d(st.len, own.len, 0)} of trail<br>
+      Steepest ${d(st.steepest * 100, own.steepest * 100, 0, '%')} · plunge ${d(st.plungeLen, own.plungeLen)} falling ${d(st.plungeFall, own.plungeFall)}<br>
+      The lip throws a wheel off from <b>${st.airMph.toFixed(0)} mph</b> · run-out ${d(st.runout, own.runout, 0)}<br>
+      ${same ? "The world's own hill (nothing changed)." : `The land past the hill lies <b>${Math.abs(lower).toFixed(1)} m ${lower >= 0 ? 'lower' : 'higher'}</b> than now (the whole trail after it)`}
+    </div>`;
+  }
+
+  /** The text for "Copy values for Claude": the hill, its numbers before and after (land.js's names), what they come to, the verdict and the entry. */
+  hillCopyText(k) {
+    const params = this.model.hillParams(k);
+    const p = grandHillPreview(k, params);
+    if (!p) return '';
+    const st = p.stats;
+    const own = p.ownStats;
+    const lines = [`Grand hill at slot k ${k} (HILL_LIST row k: ${k}, lip z ${Math.round(st.lip)}), from section "${this.model.doc.name}":`];
+    for (const q of Object.keys(WORLD_KINDS.grandHill.params)) {
+      const code = HILL_PARAM_CODE[q].replace('[k]', `[k ${k}]`);
+      const shared = !/^HILL_LIST/.test(HILL_PARAM_CODE[q]);
+      lines.push(p.params[q] === p.own[q] ? `  ${code}: ${p.own[q]} (unchanged)` : `  ${code}: ${p.own[q]} -> ${p.params[q]}${shared ? ` (shared by both hills today: for hill ${k} only, give its row its own)` : ''}`);
+    }
+    lines.push(`Comes to: drop ${own.h.toFixed(1)} -> ${st.h.toFixed(1)} m over ${own.len.toFixed(0)} -> ${st.len.toFixed(0)} m of trail; steepest ${Math.round(own.steepest * 100)}% -> ${Math.round(st.steepest * 100)}%; plunge ${own.plungeLen.toFixed(1)} m falling ${own.plungeFall.toFixed(1)} -> ${st.plungeLen.toFixed(1)} m falling ${st.plungeFall.toFixed(1)}; land beyond ${(own.fall - st.fall).toFixed(1)} m lower; ruts ${own.grooves} -> ${st.grooves} grooves (laid again from the new numbers).`);
+    const why = this.issues.filter((i) => /^hill-/.test(i.rule ?? ''));
+    lines.push(`Editor verdict: ${why.length ? why.map((i) => `${i.severity} [${i.rule}] ${i.message}`).join('; ') : 'no hill problems'}.`);
+    const entry = this.model.hillEdit(k);
+    if (entry) lines.push(`Section entry: ${JSON.stringify(entry)}`);
+    return lines.join('\n');
+  }
+
   /** The fit line of a world edit's report entry (null: the world's own everywhere). */
   _worldFitHtml(r) {
     const own = 'The world\'s own loop at every pump track (nothing edited).';
@@ -351,6 +422,7 @@ export class Panels {
   _existsSelection(sel) {
     if (!sel || !sel.id) return false;
     if (sel.kind === 'world') return !!WORLD_KINDS[sel.id];
+    if (sel.kind === 'hill') return this.realFeatures.some((f) => f.kind === 'hill' && f.data.k === sel.id);
     const doc = this.model.inZone();
     if (sel.kind === 'feature') return doc.features.some((f) => f.id === sel.id);
     if (sel.kind === 'curve') return (doc.curve ?? []).some((p) => p.id === sel.id);
@@ -636,8 +708,8 @@ export class Panels {
       ? realMajor
           .slice(0, 40)
           .map(
-            (f) => `<div class="feat-item" data-real-s="${f.s}"${f.kind === 'circuit' ? ` data-real-circuit="${f.data.k}" title="Select it to edit every pump circuit, and frame it"` : ''}>
-              <span class="feat-name muted">${escapeHtml(f.label)}${f.kind === 'circuit' ? `${f.data.edited ? ' · edited' : ''}<br><em style="color:#fde047">Click the loop to edit it</em>` : ''}</span>
+            (f) => `<div class="feat-item" data-real-s="${f.s}"${f.kind === 'circuit' ? ` data-real-circuit="${f.data.k}" title="Select it to edit every pump circuit, and frame it"` : ''}${f.kind === 'hill' ? ` data-real-hill="${f.data.k}" title="Select it to reshape this grand hill (height, steepness, length)"` : ''}>
+              <span class="feat-name muted">${escapeHtml(f.label)}${f.kind === 'circuit' ? `${f.data.edited ? ' · edited' : ''}<br><em style="color:#fde047">Click the loop to edit it</em>` : ''}${f.kind === 'hill' ? `${this.model.hillEdit(f.data.k) ? ' · reshaped' : ''}<br><em style="color:#fde047">Click to reshape it</em>` : ''}</span>
               <span class="feat-s">${f.s.toFixed(0)}</span>
             </div>`,
           )
@@ -706,6 +778,10 @@ export class Panels {
           this.viewport._worldK = Number(el.dataset.realCircuit);
           this.select({ kind: 'world', id: 'pumpCircuit' });
           this.viewport.focusCircuit(Number(el.dataset.realCircuit));
+        } else if (el.dataset.realHill) {
+          // a grand hill: select it (its own numbers) and frame its face from the side
+          this.select({ kind: 'hill', id: Number(el.dataset.realHill) });
+          this.viewport.frameSelection();
         } else this.viewport.focusS(Number(el.dataset.realS), 42);
       };
     });
@@ -866,6 +942,29 @@ export class Panels {
           <button id="btnFocusSel">Frame (F)</button>
           <button id="btnWorldReset" class="danger" ${edited ? '' : 'disabled'}>Reset to the world's own</button>
         </div>
+      `;
+    } else if (this.selected?.kind === 'hill') {
+      const k = this.selected.id;
+      const spec = WORLD_KINDS.grandHill;
+      const vals = this.model.hillParams(k);
+      const p = grandHillPreview(k, vals);
+      const edited = !!this.model.hillEdit(k);
+      const why = this.issues.filter((i) => /^hill-/.test(i.rule ?? ''));
+      const shared = (q) => (/^HILL_LIST/.test(HILL_PARAM_CODE[q]) ? '' : ' · both hills today');
+      title = `Grand hill at ${p ? Math.round(p.stats.lip) : '?'} (slot ${k})`;
+      selHtml = `
+        <div class="muted" style="margin:4px 0 8px">Reshape this hill with land.js's own numbers. A test ride lays it for real when the game loads; here the ground and the profile show a preview. The whole trail past the hill moves down (or up) with it.</div>
+        <div id="hillSummary">${this._hillSummaryHtml(p)}</div>
+        ${Object.entries(spec.params).map(([q, ps]) => `<div title="${escapeHtml(`${HILL_PARAM_CODE[q]}${shared(q)}`)}">${this._sliderRow(`hp_${q}`, `${ps.label}`, vals[q], ps.min, ps.max, ps.step, ps.unit ?? '')}<div class="muted" style="font-size:10px;margin:-2px 0 4px">${escapeHtml(HILL_PARAM_CODE[q].replace('[k]', `[k ${k}]`))}${shared(q)}</div></div>`).join('')}
+        ${why.map((i) => `<div class="val-item ${i.severity}"><strong>${i.severity.toUpperCase()}</strong> [${escapeHtml(i.rule)}] ${escapeHtml(i.message)}</div>`).join('')}
+        <div class="row" style="margin-top:8px">
+          <button id="btnFocusSel">Frame (F)</button>
+          <button id="btnHillReset" class="danger" ${edited ? '' : 'disabled'}>Reset to the world's own</button>
+        </div>
+        ${this.options.onTestRide ? `<div class="row"><button id="btnRideHill" class="test-ride" style="width:100%" ${gateOk ? '' : `disabled title="${escapeHtml(`Fix first: ${this.gate.message}`)}"`}>Ride this hill (from 80 m before its crest)</button></div>` : ''}
+        <div style="margin-top:10px"><strong>Copy values for Claude</strong></div>
+        <textarea id="hillCopy" readonly rows="9" style="width:100%;font:11px monospace;background:#0f1419;color:#d7dee6;border:1px solid #2a3340;border-radius:4px;padding:6px;box-sizing:border-box">${escapeHtml(this.hillCopyText(k))}</textarea>
+        <div class="row"><button id="btnHillCopy" style="width:100%">Copy values for Claude</button></div>
       `;
     } else if (this.selected?.kind === 'terrain') {
       const pt = (doc.terrain ?? []).find((p) => p.id === this.selected.id);
@@ -1043,6 +1142,54 @@ export class Panels {
       }
       const resetBtn = document.getElementById('btnWorldReset');
       if (resetBtn) resetBtn.onclick = () => this.model.resetWorld(kind);
+    } else if (this.selected?.kind === 'hill') {
+      const k = this.selected.id;
+      for (const q of Object.keys(WORLD_KINDS.grandHill.params)) {
+        const numEl = document.getElementById(`hp_${q}`);
+        const rngEl = document.getElementById(`hp_${q}_rng`);
+        if (!numEl || !rngEl) continue;
+        const commit = (val) => {
+          if (Number.isFinite(val)) this._commitHill(k, { [q]: val });
+        };
+        rngEl.oninput = () => {
+          numEl.value = rngEl.value;
+          this._previewHill(k, { [q]: Number(rngEl.value) });
+        };
+        rngEl.onchange = () => commit(Number(rngEl.value));
+        numEl.onchange = () => commit(Number(numEl.value));
+      }
+      const resetBtn = document.getElementById('btnHillReset');
+      if (resetBtn) resetBtn.onclick = () => this.model.resetHill(k);
+      const rideBtn = document.getElementById('btnRideHill');
+      if (rideBtn) {
+        rideBtn.onclick = () => {
+          const h = this.realFeatures.find((f) => f.kind === 'hill' && f.data.k === k);
+          const spawn = h ? Math.round(h.data.a - 80) : this.startZ;
+          this.setStartZ(spawn);
+          this.options.onTestRide(spawn);
+        };
+      }
+      const copyBtn = document.getElementById('btnHillCopy');
+      const copyEl = document.getElementById('hillCopy');
+      if (copyBtn && copyEl) {
+        copyBtn.onclick = async () => {
+          const text = this.hillCopyText(k);
+          copyEl.value = text;
+          let ok = false;
+          try {
+            await navigator.clipboard.writeText(text);
+            ok = true;
+          } catch {
+            try {
+              copyEl.select();
+              ok = document.execCommand('copy');
+            } catch {
+              ok = false;
+            }
+          }
+          this._updateStatusBar(ok ? 'Copied: paste it to Claude' : 'Could not copy: select the text above and copy it');
+        };
+      }
     } else if (this.selected?.kind === 'terrain') {
       const id = this.selected.id;
       document.getElementById('shpS').onchange = (ev) => {
@@ -1086,6 +1233,8 @@ export class Panels {
     }
     if (this.selected?.kind === 'world') {
       parts.push(`selected: every pump circuit (the whole trail)`);
+    } else if (this.selected?.kind === 'hill') {
+      parts.push(`selected: the grand hill at slot ${this.selected.id} (its own numbers; laid when a ride loads)`);
     } else if (this.selected) {
       parts.push(`selected: ${this.selected.id} (${this.selected.kind})`);
     } else if (this.realFeatures.some((f) => f.kind === 'circuit')) {
@@ -1128,7 +1277,7 @@ export class Panels {
       if (this.selected) {
         ev.preventDefault();
         const { kind, id } = this.selected;
-        if (kind === 'world') return; // (the world's own things are not deleted: Reset puts them back)
+        if (kind === 'world' || kind === 'hill') return; // (the world's own things are not deleted: Reset puts them back)
         if (kind === 'feature') this.model.remove(id);
         else if (kind === 'curve') this.model.removeCurvePoint(id);
         else if (kind === 'height') this.model.removeHeightPoint(id);

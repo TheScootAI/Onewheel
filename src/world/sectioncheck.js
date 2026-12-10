@@ -38,6 +38,10 @@ const WORLD_CACHE = new Map(); // dims -> reasons (the world under an edit never
 export function worldReasons(report) {
   const out = [];
   for (const w of report.world ?? []) {
+    if (w.kind === 'grandHill') {
+      for (const r of hillReasons(w)) out.push({ ...r, id: w.id });
+      continue;
+    }
     if (w.kind !== 'pumpCircuit' || w.same) continue;
     const key = JSON.stringify(w.dims);
     if (!WORLD_CACHE.has(key)) {
@@ -46,6 +50,25 @@ export function worldReasons(report) {
     }
     for (const r of WORLD_CACHE.get(key)) out.push({ ...r, id: w.id });
   }
+  return out;
+}
+/**
+ * The reasons a grand hill edit (setSection's report.world entry, kind 'grandHill') gives, from its own profile (land.js
+ * grandHillPreview: the section's measure above compares the laid world with the base, and an edited hill IS the base once laid):
+ * errors `hill-missing`, `hill-shape`, `hill-runout` (land.js), `hill-grade` (steeper than SECTION_GRADE_MAX over 4 m of trail),
+ * `hill-step` (over STEP_MAX in 0.25 m); warnings `hill-steep` (over SECTION_GRADE_WARN), `hill-air` (the lip throws a wheel off
+ * under 20 mph), `hill-ruts` (no grooves). The editor's Grand hill inspector shows these.
+ */
+export function hillReasons(w) {
+  if (w.same) return [];
+  if (!w.stats) return [{ severity: 'error', rule: 'hill-missing', s: null, message: w.why ?? `there is no grand hill at slot ${w.k}` }];
+  const st = w.stats;
+  const out = w.problems.map((r) => ({ ...r, s: st.lip, message: `the grand hill at ${Math.round(st.lip)}: ${r.message}` }));
+  const pct = (g) => `${Math.round(g * 100)}%`;
+  if (st.steepest > SECTION_GRADE_MAX) out.push({ severity: 'error', rule: 'hill-grade', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} is ${pct(st.steepest)} at its steepest: no section may be steeper than ${pct(SECTION_GRADE_MAX)}` });
+  else if (st.steepest > SECTION_GRADE_WARN) out.push({ severity: 'warn', rule: 'hill-steep', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} is ${pct(st.steepest)} at its steepest: a very steep face (an 18 m hill over a 30 m reach, ${pct(SECTION_GRADE_WARN)}, is the most that goes unsaid)` });
+  if (st.step > STEP_MAX) out.push({ severity: 'error', rule: 'hill-step', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} falls ${st.step.toFixed(2)} m in a quarter of a metre (the wheel climbs ${STEP_MAX} m): that is a ${pct(st.step * 4)} grade` });
+  if (st.airMph < 20) out.push({ severity: 'warn', rule: 'hill-air', s: st.lip, message: `the lip's ${st.params.lipR} m roll-over throws a wheel into the air from ${st.airMph.toFixed(0)} mph (the world's 25 m: 35 mph)` });
   return out;
 }
 function pumpReasons(w) {
