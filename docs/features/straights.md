@@ -70,8 +70,8 @@ level shore, inside its zone) that never made a bend tighter than 34 m where it 
 starts at 32 m, nor sign, 16.5 m) added under 20 degrees of turning: those approaches already turn 85 to 120 degrees
 as the bulge's exit bend and the returning wiggles meet, and the tightest it could go is still "straight" to the 30 m
 measure. Bending the shore ride itself means reshaping the lake's arc, which `tests/greatlake.test.mjs` pins as one arc
-turning one way (105 to 135 degrees, never under 40 m) and the shore, the dock and the cabin follow. That is the owner's
-call.
+turning one way (105 to 135 degrees, never under 40 m) and the shore, the dock and the cabin follow. So no straight is bent yet:
+that waits on the owner (bends that count, with the berms and sign they bring, or none).
 
 ## Must not break
 
