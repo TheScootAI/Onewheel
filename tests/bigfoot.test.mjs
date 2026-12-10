@@ -32,10 +32,13 @@ test('every other animal is where it was: Bigfoot is not in faunaBetween (skills
   // the whole spawn list for 31 km of z, hashed on main before Bigfoot came (373 animals)
   const list = faunaBetween(0, Z, 1);
   // (383 and its hash since the mushroom fields: a field's open meadow and the features left out of it change where the animals may be. Before: 373, da726a68cf5a7837)
-  assert.equal(list.length, 383);
+  // (382 and f0fff73031706e42 since the mountain legs, 2026-12-10: their S-bends and swells move the animals on the seven mountains
+  // (z 974 to 25937, all within 195 m of a crest) by centimetres to 19 m, and one of a group of deer at z 19624 has no room; every
+  // animal off the mountains as it was. Before: 383, acc7eff4d1160daa)
+  assert.equal(list.length, 382);
   // (acc7eff4d1160daa since hill 13 took the owner's numbers, 2026-12-10: its shorter face moves the meander's end, and the two
   // animals beside it at z 6836 and 6842 by 4 to 11 cm; every other one as it was. Before: 911c9a40c4d0983c)
-  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), 'acc7eff4d1160daa');
+  assert.equal(createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16), 'f0fff73031706e42');
   assert.ok(!list.some((a) => a.species === 'bigfoot'));
   assert.ok(!('bigfoot' in SPECIES), 'kept out of SPECIES: the tests that meet every species there would want him on every ride');
 });

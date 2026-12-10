@@ -172,7 +172,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 ## Features
 
 ### Mountains
-(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `mountain.test`.
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?"; of its legs: "one of those long boring sections is the ones around 1170M mark.  Those long straights down the hill.") `land.js` `mountain(k)`, "Mountain legs" (`straights.mjs --legs`), `structures.js` `buildLookout`; `mountain.test`, `mountainlegs.test`.
 Details: `mountains.md`.
 
 ### Sidewinder
@@ -185,7 +185,7 @@ Details: `sidewinder.md`.
 Details: `great-lakes.md`.
 
 ### Straights
-(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") The long straights are the great lakes' rides (`tools/straights.mjs`): each shore swells, has rollers, 2 to 4 rocks and roots. Not bent yet (bends made berms or a sign): ask the owner. `land.js` "Straights"; `straights.test`.
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") Lake shores: swells, rollers, rocks, roots; unbent. `land.js` "Straights"; `straights.test`.
 Details: `straights.md` (rules there).
 
 ### Warning signs and tutorial signs
