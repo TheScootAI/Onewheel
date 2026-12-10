@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { BoardSim, STEP_MAX, steerToward } from '../src/rider/physics.js';
+import { BoardSim, STEP_MAX, TAIL_MOMENTUM, TAIL_MOM_V, TAIL_TOUCH, TAIL_TRIM_BACK, TAIL_TRIM_FWD, steerToward } from '../src/rider/physics.js';
 import {
   TRAIL_HALF_WIDTH, baseDirtDistance, baseGroundHeight, baseNearestTrail, baseObstacleAt, baseSurfaceHeight, dirtDistance, groundHeight, nearestTrail, obstacleAt,
   sectionBlockers, signCollide, signDistance, surfaceHeight, trailHeight, trailLength, trailObstacles, trailX,
@@ -21,7 +21,7 @@ import {
 import { boulderCollide, boulderCollideAbove, rockDistance } from '../src/world/slowplan.js';
 import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
 import { blocked } from '../src/world/fauna.js';
-import { wrapAngle } from '../src/util.js';
+import { smoothstep, wrapAngle } from '../src/util.js';
 import { autopilotSteer, cruise, DT, MPH, ride } from './helpers.mjs';
 import { crew } from './pileup-crew.mjs';
 
@@ -45,7 +45,25 @@ function edgeColliders(z0 = 0, z1 = FAR) {
   return [mk('tree', all.filter((q) => q.kind === 'tree'), () => Infinity), mk('rock', all.filter((q) => q.kind === 'log'), (q) => groundHeight(q.log.x, q.log.z) + 1.75 * q.log.r)];
 }
 
-/** Ride side trail `info` along its line (dir -1: down from its top junction, 1: up from its bottom) holding `mph`, among what lines it. */
+/**
+ * How a rider who commits leans on a face, riding `dir` (as rideSide's; the tail-drag rule, physics.js "Tail drag"): at
+ * least as far forward as the tread's fall underfoot asks, and braking no harder than it allows, so the trailing end just
+ * clears the dirt (rideSide also leans at least the board's own `tailNeed`). With the tail down the stick turns nothing
+ * (TAIL_TURN_*), so on a side trail's steep stretches this is how the line is held: measured 2026-12-10, a margin of
+ * -0.06 to +0.03 rad on TAIL_TOUCH rides clean at 6 to 10 mph; leaning 0.1 rad further runs to 14 mph and off the 4 m
+ * bend 40 m along.
+ */
+function commitFloor(t, u, dir, v) {
+  const a = sidePoint(t, u + 1, {}).y;
+  const b = sidePoint(t, Math.max(0, u - 1), {}).y;
+  const x = Math.atan(Math.max(0, (-dir * (a - b)) / 2)) - TAIL_MOMENTUM * smoothstep(TAIL_MOM_V[0], TAIL_MOM_V[1], Math.abs(v)) - TAIL_TOUCH;
+  return Math.max(-1, Math.min(1, x >= 0 ? x / TAIL_TRIM_FWD : x / TAIL_TRIM_BACK));
+}
+
+/**
+ * Ride side trail `info` along its line (dir -1: down from its top junction, 1: up from its bottom) holding `mph`, among
+ * what lines it, committed on the faces (`commitFloor`).
+ */
 function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
   const t = info.trail;
   const sim = new BoardSim(cols, t.a);
@@ -65,10 +83,14 @@ function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
       break;
     }
     sidePoint(t, Math.max(0, Math.min(info.length, s.u + dir * (1.6 + Math.abs(sim.v) * 0.3))), aim);
-    // (the stick let go while the tail drags: it turns nothing then, and pushed on it throws the rider, physics.js
-    // TAIL_TURN_*; steering on through it, down at 6 and 8 mph the autopilot bails 132 m from the bottom)
+    // (committed: braking to hold `mph` on a face lifts the nose and drags the tail, and with it down the turn is locked:
+    // braked hard after the 65 % ledge 134 m along, at 6 mph the rider dragged into the bend below and left the tread,
+    // 0.63 m off. Leaning on as tools/tailride.mjs --commit does (tailNeed + 0.1 on any face past 20 %) never scrapes but
+    // runs to 13.6 mph and off the 4 m bend 40 m along. The stick is let go while it drags: pushed, it throws the rider.)
     const steer = sim.tailTurnLock > 0 ? 0 : steerToward(wrapAngle(Math.atan2(aim.x - sim.x, aim.z - sim.z) - sim.yaw));
-    sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), steer });
+    let thr = Math.max(Math.max(-1, Math.min(0.85, (mph / MPH - sim.v) * 0.7)), commitFloor(t, s.u, dir, sim.v));
+    if (sim.tailGrade > 0.2) thr = Math.max(thr, Math.min(1, sim.tailNeed)); // (and what the board itself says this face asks)
+    sim.step(DT, { thr, steer });
     r.off = Math.max(r.off, Math.abs(s.d));
     r.onTrail = Math.min(r.onTrail, sim.onTrail);
     r.top = Math.max(r.top, Math.abs(sim.v) * MPH);
@@ -296,7 +318,8 @@ test('ridden DOWN from the top fork to the bottom at a modest speed, on the trea
       const r = rideSide(t, -1, mph);
       assert.ok(!r.sim.crashed, `down at ${mph} mph: fell (${r.sim.crashCause}) ${r.u.toFixed(0)} m from the bottom`);
       assert.ok(r.done, `down at ${mph} mph: stopped ${r.u.toFixed(0)} m from the bottom`);
-      assert.ok(r.off < t.half + 0.15 && r.onTrail > 0.9, `down at ${mph} mph: ${r.off.toFixed(2)} m off the line at the most, grip ${r.onTrail.toFixed(2)}`);
+      assert.ok(r.off <= t.half && r.onTrail > 0.9, `down at ${mph} mph: ${r.off.toFixed(2)} m off the line at the most, grip ${r.onTrail.toFixed(2)}`);
+      assert.ok(r.top < 14, `down at ${mph} mph: committed on the faces, ${r.top.toFixed(1)} mph at the most`);
     }
     // ... and it is technical: carrying speed it cannot be held (off the tread, or a fall)
     const fast = rideSide(t, -1, 17);

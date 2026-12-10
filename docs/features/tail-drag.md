@@ -108,7 +108,10 @@ bail; `--letgo` lets go of the stick while it drags):
 - `--commit`: 0 scrapes, so nothing changes: the same 6 'rut' falls at the long steeps' bottoms.
 - The owner's side trail (z 872), ridden down by the tests' follower at 6 and 8 mph braking: steering on through its
   scrapes (up to 0.6 to 1.0 of steer) bails 132 m from the bottom; letting go while it drags rides it clean, 0.43 to
-  0.47 m off the line at most (its half width 0.45). `tests/sidetrail.test.mjs` lets go.
+  0.47 m off the line at most (its half width 0.45). Merged with the side trail's edges that was not enough (0.63 m off
+  at 6 mph, into the edge boulders): `tests/sidetrail.test.mjs` now commits on its faces (lean what the face asks,
+  brake no harder than it allows) and lets go if it drags anyway: 0.35 / 0.27 / 0.20 m off at 6 / 8 / 10 mph, no fall
+  (`side-trails.md` "How it rides").
 - Redwood full stick down hill 13 (capped at 25 mph, scrapes 0.57): letting go, clean; steering on, a turned fall.
 
 Not verified: the feel (how long the grace is in the hands, whether 0.35 / 0.6 suit a real stick or the touch

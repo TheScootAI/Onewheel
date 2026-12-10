@@ -235,12 +235,30 @@ the SIDE TRAIL face is one small canvas, its rocks and roots are instances of th
 
 | | result (asserted by `tests/sidetrail.test.mjs` on the built trail) |
 | --- | --- |
-| down at 6, 8, 10 mph (among the edges' trees and logs) | to the bottom fork, on the tread all the way, no fall |
+| down at 6, 8, 10 mph committed (among the edges' trees and logs) | to the bottom fork, no fall: at most 0.35 / 0.27 / 0.20 m off the line (the tread's half is 0.45), 11.9 / 11.4 / 12.0 mph at the most |
 | down at 13, 17 mph | the line is lost: a fall, cause `rock` (measured; 17 mph is asserted) |
 | up at 9 mph | climbs it |
 
 Measured once on an earlier build (five ledges, smaller rocks; not re-measured): down at 13 mph got down
 but left the tread in the bends; up at 5 mph stalled on the first ledge.
+
+**Going down, a rider must commit on the steep stretches; a clean line exists by committing.** The way down
+is steep in places (25 to 35 % for long stretches from 20 to 66 m along, ledges to 65 % over 2 m), past the
+tail's onset (`tail-drag.md`), and with the tail dragging the stick turns nothing ("Turning with the tail
+down"): a tread 0.9 m wide that winds every few metres cannot be held with the tail down. Committing is
+the existing way: lean at least as far forward as the face asks (`tailNeed`) and brake no harder than it
+allows, so the trailing end just clears the dirt; the turn stays free. The test's rider does exactly that
+(`commitFloor` in `tests/sidetrail.test.mjs`) and lets go of the stick if the tail drags anyway.
+Measured 2026-12-10 (after the turn lock was merged, nothing in the trail changed):
+- holding 6 to 10 mph by braking (the old follower): braked hard below the 65 % ledge 134 m along, the
+  tail dragged into the bend under it at 33 % and the lock held the turn: 0.63 m off at 6 mph (grip 0.78),
+  at 8 mph stopped short of the bottom 0.72 m off;
+- leaning as `tools/tailride.mjs --commit` does (`tailNeed` + 0.1 on any face past 20 %): never scrapes,
+  but runs to 13.6 mph and off the 4 m bend 40 m along (0.6 to 0.9 m off);
+- committed as above: clean (the table). The window is narrow by design: from 0.06 rad of lean short of
+  the touch point to 0.03 past it rides clean; 0.1 past runs to 14 mph and leaves the tread at that bend.
+  If by hand it proves too narrow, the smallest change is that stretch (ease the grade from 28 to 46 m
+  along, or open the 4 m bend at 40 m), not the lock.
 
 A follower rides the middle of the tread exactly; a hand will not. Expect it to be harder than the table.
 
