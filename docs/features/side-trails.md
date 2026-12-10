@@ -141,13 +141,14 @@ the SIDE TRAIL face is one small canvas, its rocks and roots are instances of th
 
 ## How it rides (the line follower in the test; the board with tail drag on, rocks and wobble on)
 
-| | result |
+| | result (asserted by `tests/sidetrail.test.mjs` on the built trail) |
 | --- | --- |
-| down at 5 to 11 mph | to the bottom fork, on the tread all the way (0.16 to 0.37 m off the line at the most), no fall; about 0.6 to 1.5 s of air off the ledges from 7 mph |
-| down at 13 mph | gets down, but 1.1 m off the line in the bends (off the tread) |
-| down at 16 to 17 mph | loses the line within 75 m |
-| up at 7, 9, 11 mph | climbs it |
-| up at 5 mph | stalls on the first ledge, 34 m up |
+| down at 6, 8, 10 mph | to the bottom fork, on the tread all the way, no fall |
+| down at 17 mph | the line is lost (a fall, a stop, or off the tread) |
+| up at 9 mph | climbs it |
+
+Measured once on an earlier build (five ledges, smaller rocks; not re-measured): down at 13 mph got down
+but left the tread in the bends; up at 5 mph stalled on the first ledge.
 
 A follower rides the middle of the tread exactly; a hand will not. Expect it to be harder than the table.
 
