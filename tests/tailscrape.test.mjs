@@ -212,6 +212,11 @@ test("hill 13, the owner's (76 % plunge, 54 % face): stopped it throws you withi
   const rws = ride(board(HILL13.s - 5, { v0: 5.4, redwood: true }), () => 1, { secs: 30, untilS: HILL13.end + 5 });
   assert.equal(rws.cause, 'tail', `Redwood full stick, steering on through the scrape: ${rws.cause}`);
   assert.equal(rws.turned, true);
+  // held back at 18 mph (it scraped 0.80 and held before the turn lock): the plunge's line asks for 0.58 of steer while it
+  // drags, so steering on is now a turned fall; letting go, the groove takes the board and it is a rut fall. Committing is the way down.
+  const h18 = ride(board(HILL13.s - 30, { v0: mph(18) }), hold(mph(18)), { secs: 30, untilS: HILL13.end });
+  assert.equal(h18.cause, 'tail', `held back at 18 mph, steering: ${h18.cause}`);
+  assert.equal(h18.turned, true);
 });
 
 test('a fall to the tail starts again above the face, not on it', () => {

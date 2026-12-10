@@ -5,7 +5,7 @@
 // them) and the face's grade. A fall starts again where the game would (respawn) and rides on.
 //   node tools/tailride.mjs [--from Z0] [--to Z1] [--speed 6.2] [--commit] [--letgo]
 // --commit: on a face the throttle is at least the lean the face asks for (sim.tailNeed) plus 0.1: a rider who commits.
-// Each scrape lists the autopilot's largest steer while it lasted and how long it was past TAIL_TURN_FREE and
+// Each scrape lists how many times the turn locked and the autopilot's largest steer while locked and how long it was past TAIL_TURN_FREE and
 // TAIL_TURN_BAIL (the turn lock: the stick turns nothing while the tail drags, and pushed hard it throws the rider);
 // a fall to that is listed 'tail, turned'. --letgo: the autopilot lets go of the stick while the tail drags.
 import { BoardSim, trailSpeed, TAIL_TURN_FREE, TAIL_TURN_BAIL } from '../src/rider/physics.js';
@@ -65,18 +65,25 @@ while (true) {
     sim.step(DT, { thr, steer, jump: false });
     if (sim.tailScrape > maxScrape) maxScrape = sim.tailScrape;
     // every scrape, whether or not it was on a face the voices count: where it began, how long, how deep, the most load
-    if (sim.tailScrape >= 0.15 && !ep) ep = { phase: 'scraping', s, v: sim.v, g: sim.tailGrade, t: 0, dig: 0, load: 0, lean: 1, steer: 0, free: 0, bail: 0 };
+    if (sim.tailScrape >= 0.15 && !ep) ep = { phase: 'scraping', s, v: sim.v, g: sim.tailGrade, t: 0, dig: 0, load: 0, lean: 1, steer: 0, free: 0, bail: 0, strain: 0, locks: 0, wasLock: false };
     if (ep) {
       ep.t += DT;
       ep.g = Math.max(ep.g, sim.tailGrade);
       ep.dig = Math.max(ep.dig, sim.tailScrape);
       ep.load = Math.max(ep.load, sim.tailLoad);
       ep.lean = Math.min(ep.lean, sim.thr * sim.travelSign);
-      ep.steer = Math.max(ep.steer, Math.abs(steer));
-      if (Math.abs(steer) > TAIL_TURN_FREE) ep.free += DT;
-      if (Math.abs(steer) > TAIL_TURN_BAIL) ep.bail += DT;
+      const locked = sim.tailTurnLock > 0;
+      if (locked && !ep.wasLock) ep.locks++;
+      ep.wasLock = locked;
+      if (locked) {
+        // (the stick while the turn is locked: physics.js TAIL_TURN_*)
+        ep.steer = Math.max(ep.steer, Math.abs(steer));
+        if (Math.abs(steer) > TAIL_TURN_FREE) ep.free += DT;
+        if (Math.abs(steer) > TAIL_TURN_BAIL) ep.bail += DT;
+        ep.strain = Math.max(ep.strain, sim.tailTurnStrain);
+      }
       if (sim.tailScrape < 0.05 || sim.crashed) {
-        ep.phase = `scraped ${ep.t.toFixed(1)} s, deepest ${ep.dig.toFixed(2)}, load ${ep.load.toFixed(2)}, lean ${ep.lean.toFixed(2)}, steer ${ep.steer.toFixed(2)} (${ep.free.toFixed(1)} / ${ep.bail.toFixed(1)} s past free / bail)`;
+        ep.phase = `scraped ${ep.t.toFixed(1)} s, deepest ${ep.dig.toFixed(2)}, load ${ep.load.toFixed(2)}, lean ${ep.lean.toFixed(2)}, locked ${ep.locks}x, steer ${ep.steer.toFixed(2)} (${ep.free.toFixed(1)} / ${ep.bail.toFixed(1)} s past free / bail), strain ${ep.strain.toFixed(2)}`;
         events.push(ep);
         ep = null;
       }

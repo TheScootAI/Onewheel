@@ -1479,7 +1479,7 @@ export class BoardSim {
       this.latAccel = this.yawRate * this.v; // (the wobble's own yaw is left out: it rocks the deck, not the rider's lean or the camera)
       this.yaw = wrapAngle(this.yaw + (this.yawRate + this._wobble(dt, input) + (this.tailDrag ? this._tailSway(dt) : 0)) * dt);
       this.moveYaw = this.yaw;
-      this.steer0 = steerEff;
+      this.steer0 = this.steer; // (the stick, even through the tail drag's turn lock: a held stick at a lip is the takeoff carve, never an air twist)
       if (this.crashed) return;
       // carving scrubs a little speed: the part of the turn the tyre makes, not the part the bank carries
       this.v -= dir * Math.min(Math.abs(this.latAccel), Math.abs(this.latAccel + tb)) * 0.035 * dt * Math.min(1, speed);

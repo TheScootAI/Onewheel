@@ -97,9 +97,14 @@ Measured (`tools/tailride.mjs --to 65000`, which now lists each scrape's largest
 bail; `--letgo` lets go of the stick while it drags):
 
 - At its own pace: 46 scrapes, 2 falls (was 45 and 2): the only falls are still hill 13's plunge held back at 12.5 mph,
-  now 'tail, turned' 0.9 s into the scrape (the autopilot steers 0.55 at it) instead of the load at 1.6 s. Its
-  steering through every other scrape stays under 0.3 (long steeps 0.13 to 0.25, steep drops under 0.3): no change.
-- `--letgo`: the same two falls, to the load, as before.
+  now 'tail, turned' 0.9 s into the scrape (the autopilot steers 0.55 at it) instead of the load at 1.6 s. Every lock
+  comes on once a scrape (no chatter). Locked, its steer stays under 0.3 everywhere but the long steep at s 27926, where
+  it reaches 0.61 and the strain 0.95 (a near bail: the lock moved its line, the scrape split in two, 2.8 + 5.4 s).
+- Hill 13 held back by braking (the owner's numbers, gamefeel's: 12 and 15 mph fall to the tail, 18 and 22 scrape 0.80
+  and 0.72 and hold): now steering on is a turned fall at all four (the plunge's line asks 0.55 to 0.58 of steer while
+  it drags); letting go, 12 falls to the load, 15 and 18 are thrown by the grooves ('rut': no steering out of them),
+  22 holds. Committed: clean, unchanged. Pinned: 18 mph held back, steering, is a turned fall.
+- `--letgo`: the same two falls, to the load, as before; one steep drop fewer counted ridden out (24, a voice event only).
 - `--commit`: 0 scrapes, so nothing changes: the same 6 'rut' falls at the long steeps' bottoms.
 - The owner's side trail (z 872), ridden down by the tests' follower at 6 and 8 mph braking: steering on through its
   scrapes (up to 0.6 to 1.0 of steer) bails 132 m from the bottom; letting go while it drags rides it clean, 0.43 to
