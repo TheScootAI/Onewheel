@@ -244,7 +244,7 @@ charred bare trees on black and ash-grey ground, with just a couple of bright fl
 signs of hope. Only a look; it rides like the trail around it. The first is about 2.6 km in.
 
 **Side trails.** Here and there a narrow, winding, technical line leaves the trail and joins it again
-further on: half the width, tight bends, ledges with a log on the lip, rocks on alternate edges and
+further on: half the width, tight bends, ledges with a log on the lip and a drop-off beside, rocks on alternate edges and
 roots across the tread. Both sides are lined tight with boulders, slim trees, chest-high bushes and
 fallen logs: there is no speed limit, but leave the tread at speed and you hit something (or plough into
 the bushes). A brown SIDE TRAIL sign stands before each fork; steer onto it or ride past.

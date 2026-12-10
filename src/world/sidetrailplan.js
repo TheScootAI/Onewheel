@@ -25,9 +25,10 @@ import { hash2i, makeRng, smoothstep } from '../util.js';
  * bends off the main trail at each end (dx/dz per metre of z). bulge: m the middle swings to +x.
  * drops, dropH: how many ledges, and their heights. rocks: how full the 3 m slots are; roots: the
  * share of them that are root mats. edge: how thick what lines its sides is (1; 0: nothing, the
- * open trail as first built: see "the edges" below).
+ * open trail as first built: see "the edges" below). bank: how deep the ground drops off beside each
+ * ledge (1: BANK; 0: none).
  */
-const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 7, dropH: [0.35, 0.55], rocks: 0.7, roots: 0.4, edge: 1 });
+const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 7, dropH: [0.35, 0.55], rocks: 0.7, roots: 0.4, edge: 1, bank: 1 });
 export const SIDE_TRAILS_DEFAULT = Object.freeze([
   // the owner's test: from the hairpin at the foot of the first mountain (z 872) straight up its face to the crest (z 1024)
   Object.freeze({ a: 872, b: 1024, seed: 7 }),
@@ -43,6 +44,10 @@ const END_CLEAR = 8; // m of path from each junction with no rock or root
 const DROP_END = 14; // ... and no ledge
 const DROP_FALL = 1.2; // m of path a ledge falls over
 const DROP_RUN = 9; // m of path above a ledge that the tread runs flatter over
+const BANK = 0.45; // m the ground beside a 0.45 m ledge drops off from the tread's edge (scaled by the ledge's height) ...
+const BANK_IN = [0.3, 1.6]; // ... falling between these m past the tread's edge ...
+const BANK_OUT = [2.3, 3.4]; // ... and coming back up between these (inside SIDE_BLEND: nothing beyond the bench changes)
+const BANK_ALONG = [2.2, 4.6]; // m of path either side of the ledge's fall: whole within the first, nothing past the second
 const VEG_CLEAR = 0.3; // m more than the main trail's rule that trunks, bushes and grass keep from the narrow tread's edge (a rider's body is as wide on it)
 export const CLEAN = 0.42; // m of clean tread beside every rock, at the least
 const REST_GRADE = 0.3; // the steepest tread a fall starts again on (under the tail drag's 37%)
@@ -224,7 +229,13 @@ function build(t) {
     T[i] = G[i] + (T[i] - G[i]) * k;
   }
   t.table = { n, U, X, T, L, xmin, xmax, slope, drops, obstacles: null, signs: null };
-  for (const d of drops) Object.assign(d, pointAt(t, d.u), { trail: t.i });
+  for (const d of drops) {
+    Object.assign(d, pointAt(t, d.u), { trail: t.i });
+    // the side the hillside falls away to beside it (+1: +x): there the ground drops off beside the lip (BANK)
+    const c = Math.cos(d.yaw);
+    const sn = Math.sin(d.yaw);
+    d.bank = baseGroundHeight(d.x + c * 3, d.z - sn * 3) <= baseGroundHeight(d.x - c * 3, d.z + sn * 3) ? 1 : -1;
+  }
   t.table.obstacles = makeObstacles(t, rng);
   return t.table;
 }
@@ -381,6 +392,15 @@ export function sideGround(x, z, h, o) {
   const w = (1 - sstep(half + 0.15, edge, ad)) * keep;
   const tread = treadAt(t.table, t, _n.s) - SIDE_DISH * (1 - sstep(0, half, ad));
   h += (tread - h) * w;
+  // beside a ledge, on the side the hillside falls to, the ground drops off from the tread's edge (BANK): off the side there is a fall
+  if (t.bank > 0 && ad > half + BANK_IN[0] && ad < half + BANK_OUT[1]) {
+    const u = pathAt(t.table, t, _n.s);
+    for (const d of t.table.drops) {
+      const along = 1 - sstep(BANK_ALONG[0], BANK_ALONG[1], Math.abs(u - (d.u - 0.5)));
+      if (along <= 0 || d.bank * _n.d < 0) continue;
+      h -= BANK * t.bank * (d.h / 0.45) * along * keep * sstep(half + BANK_IN[0], half + BANK_IN[1], ad) * (1 - sstep(half + BANK_OUT[0], half + BANK_OUT[1], ad));
+    }
+  }
   o.h = h;
   return h;
 }
@@ -638,11 +658,13 @@ const NONE = Object.freeze([]);
 /** The boulders lining any side trail near world z (slowplan.js's colliders add them to a garden's: solid, CRASH_ROCK); NONE away from all. */
 export function sideEdgeRocks(z) {
   if (away(z)) return NONE;
+  let found = NONE;
   for (const t of LIST) {
     if (z < t.a - 4 || z > t.b + 4) continue;
-    return edgesOf(t).byZ.get(Math.floor(z / BUCKET)) || NONE;
+    const list = edgesOf(t).byZ.get(Math.floor(z / BUCKET));
+    if (list) found = found === NONE ? list : found.concat(list); // (two side trails side by side at one z: both)
   }
-  return NONE;
+  return found;
 }
 /** Every edge boulder with z in [z0, z1) (groundcover.js draws them, as a garden's). */
 export function sideBoulders(z0, z1, out = []) {
@@ -688,15 +710,14 @@ export function sideBrushDepth(x, z) {
   for (const t of LIST) {
     if (z < t.a - 4 || z > t.b + 4) continue;
     const list = edgesOf(t).bushZ.get(Math.floor(z / BUCKET));
-    if (!list) return 0;
+    if (!list) continue;
     for (const q of list) {
       const ez = z - q.z;
       if (ez > q.reach || ez < -q.reach) continue;
       best = Math.max(best, q.reach - Math.hypot(x - q.x, ez));
     }
-    return best;
   }
-  return 0;
+  return best;
 }
 
 // --- signs ---------------------------------------------------------------------------------

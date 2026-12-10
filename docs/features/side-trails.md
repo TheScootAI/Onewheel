@@ -121,7 +121,8 @@ Every record is drawn from a hash of (seed, row, slot, side), never a cell's ran
 is checked against the TRUE nearest point of the line (`fromTread`: a bend's inside comes nearer than
 the offset it was laid at), the main trail (`EDGE_MAIN` 3.2 m from its centre line plus its radius;
 trees 0.6 m more), the sign posts, water, cabins, landmarks and the others (`EDGE_GAP` 0.2 m apart).
-`edge: 0` on a trail's record lines nothing (the trail as first built); `edge` thins it below 1.
+`edge: 0` on a trail's record lines nothing (the trail as first built); `edge` thins it below 1. Two
+side trails at one z are both read (`sideEdgeRocks`, `sideBrushDepth`).
 
 **As built** (the test trail, 188 m of path): 84 boulders (45 per 100 m), 82 trees (44), 70 bushes (37),
 10 logs (5); by the tread 43 boulders, 40 trees, 27 bushes. Never more than 10 m of path on either side
@@ -161,9 +162,25 @@ About what a thick forest stretch of the main trail costs (the chase camera at z
 through the existing instanced systems (forest LODs and impostors, groundcover's rock and log scans);
 no new mesh, material or download. Frame rate on the phone was not measured (no GPU here).
 
-**Not done**: a steeper bank or drop-off beside the ledges (the ground is the bench's, untouched; each
-ledge gets a pair of lip boulders instead). The downhill view across the valley from the top is now
-mostly behind trees and bushes.
+**A drop-off beside each ledge** (`BANK`, the trail's `bank` knob): on the side the hillside falls to,
+the ground beside the lip drops off from the tread's edge, up to 0.45 m for a 0.45 m ledge (scaled by
+its height), falling between 0.3 and 1.6 m past the edge and back up by 3.4 m (inside the bench's
+`SIDE_BLEND`: the far world is untouched), over 2.2 to 4.6 m of path either side of the fall. The tread,
+its height `T` and its clean line are untouched; the steepest the ground about the trail moves in 20 cm
+went from 0.21 to 0.25 m (the test's limit 0.28). Each lip also has a boulder either side, 0.3 m off the
+tread. Measured, not seen: on the 1 m terrain mesh the drop-off barely reads in the screenshots. The
+downhill view across the valley from the top is now mostly behind trees and bushes.
+
+**Controls** (with `edge: 0`, the same trail with nothing lining it): a board 1 m off the tread meets
+something within 4 m in 92% of places (87% something solid, bushes aside), against 0%; a board steered
+straight off the tread at 12 mph falls within 3 s in 81% of tries (every 9 m, both sides), against 0%.
+
+**In the game, outside the corridor**: the forest's and groundcover's cell solids over x -32 to 128,
+z 800 to 1088, less the planned ones, hash the same as the build before (241 trunks and 574 groundcover
+circles more than 12 m from the line); within 12 m, two forest trees are dropped (standing in an edge
+thing). The LOD caps are per prototype (High `cap0` 160, Low 80): the most near trees in any view was 33
+in all, nowhere near a cap. The edges are the same on every preset (Low's `treeDensity` thins the
+forest, not them), so the colliders are too.
 
 ## Who rides it
 
