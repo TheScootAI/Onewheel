@@ -170,8 +170,10 @@ function mountain(k) {
     };
     let up = 0;
     let down = 0;
-    for (let i = 0; i < mid; i++) up += rate(i);
-    for (let i = mid; i < n; i++) down += rate(i);
+    const plain = new Float64Array(n);
+    for (let i = 0; i < n; i++) plain[i] = rate(i);
+    for (let i = 0; i < mid; i++) up += plain[i];
+    for (let i = mid; i < n; i++) down += plain[i];
     // (grades G(1 + a) up and G(1 - a) down, with a chosen so the descent ends on the far foot)
     const a = (drop / MTN_GRADE - (up - down)) / (up + down);
     m.top = MTN_GRADE * (1 + a) * up; // crest above the near foot
@@ -188,6 +190,13 @@ function mountain(k) {
     const gd = (MTN_GRADE * (1 - a) * down) / down1;
     for (let i = 0; i < mid; i++) H[i + 1] = H[i] + gu * rate(i);
     for (let i = mid; i < n; i++) H[i + 1] = H[i] - gd * rate(i);
+    // (beyond the face, at the far foot, the plain zigzag's sum to the last bit: the world past the mountain is as it was)
+    let hp = 0;
+    for (let i = 0; i < mid; i++) hp = Math.fround(hp + MTN_GRADE * (1 + a) * plain[i]);
+    for (let i = mid; i < n; i++) {
+      hp = Math.fround(hp - MTN_GRADE * (1 - a) * plain[i]);
+      if (Math.abs(s0 - MTN_HALF + (i + 0.5) * MTN_STEP - s0) >= MTN_CORE) H[i + 1] = hp;
+    }
     mountains.set(k, m);
     if (mountains.size > 8) mountains.delete(mountains.keys().next().value);
   }

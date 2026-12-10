@@ -133,7 +133,11 @@ passes unchanged.
 **Pins moved:** `tests/mountain.test.mjs` (15% on the face under the swells, `mountainLegLift` taken off; 20% with
 them); `tests/speedscale.test.mjs` (the autopilot ride from 900 climbs the first mountain's legs: re-taken, 3 bonks
 for 0, no fall); `tests/passersby.test.mjs` (the 32 mph overtake from 1080 measured its gap with `trailLength`,
-whose 48 midpoints jitter 0.1 m on a weave: now summed every 0.25 m of z).
+whose 48 midpoints jitter 0.1 m on a weave: now summed every 0.25 m of z); `tests/bigfoot.test.mjs` (the animals
+on the seven mountains move, one deer at z 19624 has no room: 382, every animal off the mountains as it was);
+`tests/taunt.test.mjs` (the friendly ride from z 420 climbs the first mountain). Past each mountain's far foot the
+face's height is the plain zigzag's sum to the last bit (`mountain(k)`), so the world beyond a mountain, the pump
+circuits' ground hash in `tests/worldedit.test.mjs` among it, did not move.
 
 **Not verified:** how the swells and the weave feel at speed on a phone. In the headless frames looked at (a free
 camera over the first mountain's descent and low along three legs, the chase camera at z 1150 and 1170) the weave
