@@ -28,6 +28,7 @@
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Distances to the trail come
 // from nearestTrail (on a mountain another leg of the trail can pass at the same z).
 
+import { sideTrailAt } from './sidetrailplan.js';
 import { sectionSolid, nearestTrail, trailX, trailDX, groundHeight, waterAt, cabinDistance, treeDensity, relief, placeAt, PLACE_PERIOD, signDistance, landmarkDistance, landmarkOpen, dirtDistance, pumpCircuitAt, inLongSteep, inGrandHill, baseWorld, sectionCurved } from './land.js';
 import { skillTimber } from './skillplan.js'; // (no animal is spawned at a skills feature: skillplan.js keeps its features off them)
 import { inBrush } from './brushplan.js';
@@ -97,6 +98,7 @@ export function blocked(x, z) {
   if (landmarkDistance(x, z) < 5 || landmarkOpen(x, z) < 0.6) return true; // not in a landmark's yard, nor under a power line's cut
   // nor in or beside a pump track's circuit (its oval, its infield, its spur), nor on a berm's wall
   if (pumpCircuitAt(x, z, 8) || dirtDistance(x, z, nearestTrail(x, z, _blk)) < 0.05) return true;
+  if (sideTrailAt(x, z, 3)) return true; // nor on or beside a side trail (sidetrailplan.js)
   if (inLongSteep(_blk.s, _blk.d, 10)) return true; // nor in a long steep's gully (its run-up, face and run-out)
   if (inGrandHill(_blk.s, _blk.d, 14)) return true; // nor on a grand hill's line (the open hillside either side is theirs)
   if (inBrush(x, z, 4)) return true; // nor in a brush run's bushes (brushplan.js)
@@ -112,6 +114,7 @@ function noGo(x, z) {
   if (landmarkDistance(x, z) < 2.5) return true;
   if (skillTimber(x, z) < 1.5) return true; // nor onto a skills feature's timber
   if (pumpCircuitAt(x, z, 2)) return true; // people are lapping in there
+  if (sideTrailAt(x, z, 1.5)) return true; // nor onto a side trail's tread
   const p = placeNear(z);
   if (p && p.type === 'mountain' && Math.hypot(x - p.lx, z - p.lz) < 9) return true;
   return false;

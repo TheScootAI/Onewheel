@@ -33,6 +33,7 @@
 //
 // Conventions as in physics.js: heading = (sin yaw, 0, cos yaw). Heading +z, +x is on the LEFT.
 
+import { sideTrailAt } from './sidetrailplan.js';
 import { sectionSolid, trailGrandHills, cabinDistance, groundHeight, landmarkDistance, landmarkOpen, nearestTrail, pumpCircuitAt, steepAhead, trailLongSteeps, trailPumps, trailSteepDrops, placeAt, PLACE_PERIOD, signDistance, signPanelCollide, signsAbout, surfaceHeight, trailAhead, trailBridges, trailCurvature, trailDX, trailHeight, trailLength, trailX, waterAt, inFlow, baseWorld, sectionCurved } from './land.js';
 import { RIDER_SPACE } from '../rider/buddy.js';
 import { skillDistance, skillPanelCollide, skillTimber } from './skillplan.js';
@@ -327,6 +328,7 @@ function postSpotOk(s, d, clear = 0) {
   if (waterAt(x, z) < 6 + clear) return false;
   if (cabinDistance(x, z) < 20) return false;
   if (pumpCircuitAt(x, z, 6)) return false;
+  if (sideTrailAt(x, z, 3)) return false; // nor on a side trail (sidetrailplan.js): nobody stands or rides there
   if (landmarkDistance(x, z) < 8 + clear || landmarkOpen(x, z) < 0.6) return false;
   if (signDistance(x, z) < 2 + clear) return false;
   if (skillDistance(x, z) < 6 + clear) return false; // (skillplan.js keeps its features 24 m from a post: this is for a rule that changes)

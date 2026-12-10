@@ -10,6 +10,7 @@ import { brushHold, trailBrush, pickBrush } from './brushplan.js'; // (likewise:
 import { jumpGround, jumpDirtDistance, jumpHold, JUMP_REACH, trailBermJumps } from './bermjumps.js'; // (likewise: a boulder at the end of a berm, on its outside)
 import { lakePlan } from './lakeplan.js'; // (likewise: what stands at a great lake, for "Sections" only)
 import { vistaOpen } from './vistaplan.js'; // (likewise: a vista's open valley, for treeDensity only)
+import { sideHas, sideGround, sideDirt, sideObstacleAt, sideSignNear, sideSigns, sideTrailZones } from './sidetrailplan.js'; // (likewise: side trails, hooked in at the exported wrappers only: see fldGroundHeight)
 import { slowHold, slowCore, splitShape, fordOf, fordNear, slowZone, trailFords, trailBoulders, trailSplits, FORD_LOW, FORD_DEEP, FORD_BANK, FORD_WIDE, TREAD, SLOW_SIGN_LEAD, SLOW_LEAD, boulderTall, rockDistance } from './slowplan.js'; // (likewise: a boulder garden or a split, and a stream's ford)
 
 const SEED = 20261;
@@ -3987,6 +3988,7 @@ function postsNear(z) {
   const slow = slowSignNear(z);
   const bridge = bridgeSignNear(z);
   const flow = flowSignNear(z);
+  _posts[7] = sideSignNear(z); // (a side trail's SIDE TRAIL sign: sidetrailplan.js)
   _posts[0] = pump;
   _posts[1] = steep;
   _posts[2] = long;
@@ -4044,7 +4046,7 @@ function nearSigns(z, reach, skills) {
   _near.length = 0;
   const pz = pumpNear(z);
   const sk = skills && skillNearOwn(z);
-  for (const g of [pz && pumpSign(pz), steepSignNear(z), longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z), sk && sk.sign]) if (g && Math.abs(g.z - z) < reach) _near.push(g);
+  for (const g of [pz && pumpSign(pz), steepSignNear(z), longSignNear(z), hillSignNear(z), slowSignNear(z), bridgeSignNear(z), flowSignNear(z), sideSignNear(z), sk && sk.sign]) if (g && Math.abs(g.z - z) < reach) _near.push(g);
   if (z < tutorialReach) for (const g of tutorial) if (Math.abs(g.z - z) < reach) _near.push(g);
   const c0 = Math.max(0, Math.floor((z - reach) / SIGN_CHUNK));
   for (let c = c0; c * SIGN_CHUNK < z + reach + SIGN_BACK; c++) for (const g of signChunk(c).signs) if (Math.abs(g.z - z) < reach) _near.push(g);
@@ -5914,9 +5916,9 @@ function secOpenness(x, z) {
   return !SEC.hasCurve || z <= SEC.a || z >= SEC.b ? openness(x, z, SEC.W) : openness(secWarpX(x, z), z, SEC.W);
 }
 function secDirtDistance(x, z, nt) {
-  if (SEC === null) return dirtDistance(x, z, nt);
+  if (SEC === null) return sideHas(z) ? Math.min(dirtDistance(x, z, nt), sideDirt(x, z)) : dirtDistance(x, z, nt); // (a side trail's tread is dirt too: sidetrailplan.js)
   if (SEC.berms.length && Math.abs(nt.d) < BERM_REACH && secBermAt(nt.s, nt.d) > 0.03) return 0;
-  return dirtDistance(x, z, nt, SEC.W);
+  return Math.min(dirtDistance(x, z, nt, SEC.W), sideDirt(x, z));
 }
 /** (pumpCircuitAt, with a section's edited circuits) */
 function secPumpCircuitAt(x, z, margin = 3) {
@@ -6178,7 +6180,8 @@ function secThings(lo, hi) {
   for (const k of trailSkills(lo - 100, hi + 100)) add(`the ${k.kind} at ${at(k.s)}`, k.s - k.L / 2 - 24, k.s + k.L / 2 + 12, false, true);
   for (const j of trailBermJumps(lo - 200, hi + 200)) add(`the berm jump at ${at(j.lip)}`, Math.min(j.foot, j.back) - 8, Math.max(j.foot, j.back) + 8, false, true);
   const tutorialIn = (s0, s1) => tutorialSigns().filter((g) => g.s >= s0 && g.s < s1); // (a zone may begin before the last of them)
-  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns, tutorialIn];
+  const signs = [trailSigns, trailSteepSigns, trailLongSigns, trailHillSigns, trailSlowSigns, trailBridgeSigns, trailFlowSigns, pumpSigns, trailheadSigns, sideSigns, tutorialIn];
+  for (const t of sideTrailZones()) add(`the side trail at ${at(t.a)} (sidetrailplan.js)`, t.a - 12, t.b + 12);
   for (const list of signs) for (const g of list(lo - 20, hi + 20)) add(`the sign at ${at(g.s)}`, g.s - 6, g.s + 6);
   for (const b of trailBerms(lo - 80, hi + 80)) add(`the trail's own berm at ${at(b.apex)} (its bend would no longer be the one it was built on)`, b.w0, b.w1, true);
   for (const b of trailBends(lo - 120, hi + 120)) add(`the sharp bend at ${at(b.apex)}`, b.s0 - 5, b.s1 + 5, true);
@@ -6682,7 +6685,12 @@ function loopOff(x, z) {
 }
 const _fg = { h: 0, d: 0, t: 0, s: 0, q: 0, b: 0 };
 function fldGroundHeight(x, z, out) {
-  if (FIELD === null) return secGroundHeight(x, z, out);
+  if (FIELD === null) {
+    // a side trail's bench (sidetrailplan.js): cut into what the game sees, never into the base world the pickers read
+    if (!sideHas(z)) return secGroundHeight(x, z, out);
+    const o = out || _fg;
+    return sideGround(x, z, secGroundHeight(x, z, o), o);
+  }
   const w = fieldW(x, z);
   if (w === 1) return secGroundHeight(x, z, out);
   const o = out || _fg;
@@ -6698,7 +6706,13 @@ function fldGroundHeight(x, z, out) {
 }
 const _fs = { h: 0, s: 0, d: 0, t: 0, q: 0, b: 0, r: 0, g: 0, rh: 0, ra: 0, deck: null, under: 0 };
 function fldSurfaceHeight(x, z, out) {
-  if (FIELD === null) return secSurfaceHeight(x, z, out);
+  if (FIELD === null) {
+    if (!sideHas(z)) return secSurfaceHeight(x, z, out);
+    const o = out || _fs;
+    const h0 = secSurfaceHeight(x, z, o);
+    if (o.deck !== null) return h0; // (timber on the main tread: never a side trail's)
+    return (o.under = sideGround(x, z, h0, o));
+  }
   const w = fieldW(x, z);
   if (w === 1) return secSurfaceHeight(x, z, out);
   const o = out || _fs;
@@ -6736,7 +6750,7 @@ function fldOpenness(x, z) {
   return (1 - fldTreeDensity(x, z)) * (1 - 0.85 * granite(x, z)); // (openness's own rule, on the field's density)
 }
 function fldObstacleAt(x, z, out) {
-  let best = secObstacleAt(x, z, out);
+  let best = sideObstacleAt(x, z, secObstacleAt(x, z, out), out); // (and a side trail's rocks and roots: sidetrailplan.js)
   if (FIELD === null) return best;
   for (const o of FIELD.rocks) {
     if (o.z < z - 1.5 || o.z > z + 1.5) continue;

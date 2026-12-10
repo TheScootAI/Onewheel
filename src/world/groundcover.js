@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sideObstacles } from './sidetrailplan.js';
 import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
@@ -1123,7 +1124,7 @@ export class GroundCover {
       // Rocks and root mats ON the tread, exactly where land.js says the wheel meets them
       // (obstacleAt). A rock scan is stretched to the obstacle's footprint and sunk until its
       // top is the obstacle's height; a root is rootGeometry, fitted the same way. They are ridden over, so they are not in `solids`.
-      for (const o of trailObstacles(z0 - 2, z0 + CELL + 2)) {
+      for (const o of sideObstacles(z0 - 2, z0 + CELL + 2, trailObstacles(z0 - 2, z0 + CELL + 2))) { // (and a side trail's: world/sidetrailplan.js)
         if (o.x < x0 || o.x >= x0 + CELL || o.z < z0 || o.z >= z0 + CELL) continue;
         if (o.type !== 'rock') {
           // roots (rootGeometry): the top of the main one is o.h over the centre, and the bundle
