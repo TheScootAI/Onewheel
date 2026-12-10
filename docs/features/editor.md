@@ -454,8 +454,13 @@ over `STEP_MAX` in 0.25 m, about grade 1.2), `hill-air` (warn: the lip throws yo
 ridden through at 16.6 mph; 0.5 / 0.9 97.1 m, through; 0.8 / 1.1 / lipR 15 warns `hill-steep`, 139 m, through;
 face 230 81.5 m, through; 0.6 / 0.5 `hill-shape`; face 260 `hill-runout` (248 is the most for hill 13); 1.3 / 1.4
 `hill-step`. With the fixture the world is unchanged up to z 6700, x everywhere, and past z 7026 every height
-is one constant (the change of fall); hill 61 and every placement list are the same.
+is one constant (the change of fall); hill 61 and every placement list are the same. A new `face` (the foot moves) keeps
+the line and every list outside the zone too, and the land off the tread past it one constant lower; the tread
+itself is up to 10.5 cm off that constant (face 120; 1.9 cm at 248) for the first 400 m of the mountain after
+hill 13, which starts from the tread at its foot. Smooth, no step, and not in the editor's preview.
 
 Tests: `tests/hilledit.test.mjs` (harness `tests/hilledit-world.mjs`, fixture
-`tests/fixtures/section-grandhill.json`). Not verified: the feel of a reshaped hill on a GPU, and the editor's
-Test ride through a real browser's localStorage (the draft path is tested with a stand-in storage).
+`tests/fixtures/section-grandhill.json`). Checked end to end in headless Chromium: two sliders moved in the
+inspector, **Ride this hill** and **Test ride** each wrote the draft and opened `/?section=draft&z=6626`, which
+loaded with "grand hill 13 reshaped (76.9 m drop)" and no page errors; the copied text matched the sliders. Not
+verified: the feel of a reshaped hill, frame rate and the phone (no GPU).

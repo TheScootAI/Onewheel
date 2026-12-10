@@ -89,6 +89,36 @@ test('no edit, or one equal to the world\'s own: the world bit for bit; an edit:
   assert.deepEqual({ ...h61 }, { ...w61 });
 });
 
+test('a new face length (the foot moves) stays inside the hill\'s zone: the line, the lists and the land past it as before', () => {
+  const none = world();
+  for (const face of [120, 248]) {
+    const ed = world(file(`face${face}.json`, doc({ face })));
+    const fall = ed.hills.find((h) => h.k === 13).fall - none.hills.find((h) => h.k === 13).fall;
+    let tread = 0;
+    let treadEnd = null;
+    none.rows.forEach((r, i) => {
+      const e = ed.rows[i];
+      if (r[0] < 6706 || r[0] > 7026) assert.equal(e[1], r[1], `face ${face}: the line moved at ${r[0]}, outside the zone`);
+      if (r[0] < 7026) return;
+      // off the tread (9 m and more): one constant lower
+      for (let j = 4; j < r.length; j++) assert.ok(Math.abs(e[j] - r[j] - fall) < 2e-3, `face ${face}: the land ${r[0]} col ${j} is ${(e[j] - r[j] - fall).toFixed(3)} m off the constant`);
+      // the tread: the mountain after hill 13 starts from the tread at its foot, which the zone's last metres move a little; it eases
+      // back to the constant over its first 400 m (measured 10.5 cm at face 120, 1.9 cm at 248)
+      const off = Math.max(Math.abs(e[2] - r[2] - fall), Math.abs(e[3] - r[3] - fall));
+      tread = Math.max(tread, off);
+      if (off > 1e-3) treadEnd = r[0];
+    });
+    assert.ok(tread < 0.15, `face ${face}: past the zone the tread is ${tread.toFixed(3)} m off the constant at worst`);
+    assert.ok(treadEnd === null || treadEnd < 7500, `face ${face}: the tread is back to the constant by ${treadEnd}`);
+    assert.deepEqual(ed.lists, none.lists, `face ${face}: every list stands where it stood`);
+    // no step on the edited tread (rows are 1 m apart)
+    for (let i = 1; i < ed.rows.length; i++) {
+      const dz = ed.rows[i][0] - ed.rows[i - 1][0];
+      assert.ok(Math.abs(ed.rows[i][2] - ed.rows[i - 1][2]) < 1.2 * dz + 0.05, `face ${face}: a step at ${ed.rows[i][0]}`);
+    }
+  }
+});
+
 test("the editor's preview (grandHillDelta over the world as it is) is the laid world to the centimetre", () => {
   for (const [name, params] of [['fixture', null], ['face', { grade: 0.4, face: 230, plunge: 0.8, lipR: 18 }]]) {
     const f = params ? file(`${name}.json`, doc(params)) : FIXTURE;
