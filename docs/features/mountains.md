@@ -49,8 +49,8 @@ record has `s0, k, side, half, top` (metres climbed), `level` (crest height), `x
   `env.update(camera, dt, snap)`); not by more, because trees are only drawn out to
   `quality.treeRange` and haze is what hides where they stop. The sky draws three far ranges
   of hills beyond anything drawn: that is what there is to look at from the top.
-- No rollers, kickers or drops on a mountain (`ordinary(s)` is 0 there), and no rocks or roots but the legs'
-  own few (see "Legs" below: until 2026-12-10 none at all).
+- No rocks, roots, kickers or drops on a mountain (`ordinary(s)` is 0 there).
+  (Since 2026-12-10, but for the legs' own few rocks and roots: see "Legs" below.)
 - The lookout (`buildLookout(place, material)`): a log bench facing out, a log rail fence in
   an arc along the outside edge, a signpost and a stone cairn. 43 instances in two instanced
   meshes, drawn from `land.js lookoutPlan(p)`, whose `solids` are what a board and a leaning body run
@@ -119,8 +119,9 @@ one sign and no berm, as now.)
 
 **What else moved** (`where.mjs`, every kind, z 0 to 31200, before and after): only `obstacle` (380 to 470: the legs'
 90, the 380 unchanged), `landmark` (the TV towers on five mountains, placed off the trail as it now runs: on 1040 and 19760
-by centimetres, on 22880 6 m across, on 10400 from z 10376 to 10421 and on 26000 from z 26009 to 25976, each still
-17 to 19 m off the centre line) and `sidetrail` (the side
+by centimetres, on 22880 6 m across, on 10400 from z 10376 to 10421 and on 26000 from z 26009 to 26018, each still
+17 to 18 m off the centre line; `makeTvTower` now keeps 68 m from the lookout, not 55: the weave first put the one on
+26000 65 m off, and its pad reached the lookout, `tests/landmarks.test.mjs`. Every tower before stood 68 m and more off) and `sidetrail` (the side
 trail's figures read the main line and the face: main trail between its junctions 380.7 to 381.2 m, rise 34.39 to
 34.40 m, steepest 2 m 65 to 66%). Places, signs, bends, berms, drops, vistas, long views (crest heights the same)
 and every other kind: identical. Outside the seven mountain zones the trail's x, its tread and the ground either side
@@ -128,6 +129,11 @@ are bit for bit the same (sampled every metre of z). The trail is 0.3 to 0.7 m l
 `trailLength(0, 31200)`, a 48-point sum, reads 43,290 m now for 43,391 before: it samples the zigzags too coarsely
 to say). The side trail's junctions (z 872, a hairpin; z 1024, the crest) are on the plain line; `tests/sidetrail.test.mjs`
 passes unchanged.
+
+**Pins moved:** `tests/mountain.test.mjs` (15% on the face under the swells, `mountainLegLift` taken off; 20% with
+them); `tests/speedscale.test.mjs` (the autopilot ride from 900 climbs the first mountain's legs: re-taken, 3 bonks
+for 0, no fall); `tests/passersby.test.mjs` (the 32 mph overtake from 1080 measured its gap with `trailLength`,
+whose 48 midpoints jitter 0.1 m on a weave: now summed every 0.25 m of z).
 
 **Not verified:** how the swells and the weave feel at speed on a phone. In the headless frames looked at (a free
 camera over the first mountain's descent and low along three legs, the chase camera at z 1150 and 1170) the weave

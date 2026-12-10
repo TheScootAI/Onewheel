@@ -10,7 +10,7 @@ import { fordNear } from '../src/world/slowplan.js';
 import { bendLimit, FIRST_KINDS, KAREN_GAP, karenPostKept, KINDS, LINES, MAX_ALIVE, ONEWHEEL_SPEED, PASSER_GAP, PASSER_SPEAK_CHANCE, Passersby, postsBetween, SHOUTS, START } from '../src/world/passersby.js';
 import { PASSER_VOICE } from '../src/chatter.js';
 import { RIDER_SPACE } from '../src/rider/buddy.js';
-import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
+import { BRIDGE_HALF_WIDTH, cabinDistance, landmarkDistance, nearestTrail, pumpCircuitAt, trailPumps, trailSteepDrops, trailAhead, trailBridges, trailCurvature, trailDX, trailLength, trailPlaces, trailX, waterAt } from '../src/world/land.js';
 
 /** Watches a world (tests/passersby-harness.mjs) every frame (`r.each`) and writes what it sees into `r`. */
 function observer(w, r = { near: [], group: Infinity, other: Infinity, nan: false, wet: [], fast: [], passes: [], kinds: new Set(), modes: new Set(), alive: 0, spread: 0, kidsSeen: 0 }) {
@@ -337,6 +337,15 @@ test('the first of each kind in a ride always says something; the next follow th
   assert.equal(meet(v, 'hiker', 'oncoming', { speak: false }).length, 1, 'given back: the next hiker is first');
 });
 
+// metres of trail from a to b summed every 0.25 m of z (trailLength's at most 48 midpoints jitter by a tenth of a metre
+// over a gap of 120 m on a mountain leg's weave: "Mountain legs" in land.js, and this test reads 0.05)
+const fineLength = (a, b) => {
+  const n = Math.max(1, Math.ceil(Math.abs(b - a) / 0.25));
+  const h = (b - a) / n;
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += Math.hypot(1, trailDX(a + (i + 0.5) * h));
+  return sum * h;
+};
 test('the other onewheelers hold 32 mph through the bends and hairpins, and are no closer for it', () => {
   // the owner: "The NPCs that pass by on the onewheel need to maintain like 32mph even around corners so they take off.
   // I was able to keep up and even get ahead of him and since he looks bad, it is not great."
@@ -360,7 +369,7 @@ test('the other onewheelers hold 32 mph through the bends and hairpins, and are 
       closest = Math.min(closest, g);
       if (g > 8) vmin = Math.min(vmin, a.v); // (anyone just in its way may still brake it: a traffic rule)
       if (trailCurvature(a.s) > 1 / 15) tight += a.v / 60;
-      const gap = trailLength(nearestTrail(w.player.x, w.player.z, {}).s, a.s) * a.dir; // + : ahead of the player, its way
+      const gap = fineLength(nearestTrail(w.player.x, w.player.z, {}).s, a.s) * a.dir; // + : ahead of the player, its way
       if (mode === 'overtake' && gap > 2 && passed === null) passed = t;
       if (passed !== null && t > passed + 1) assert.ok(gap > lastGap - 0.05, `${mode} ${start}: the player caught up again (${gap.toFixed(1)} m after ${lastGap.toFixed(1)})`);
       if (passed !== null) lastGap = gap;

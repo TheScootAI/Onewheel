@@ -40,7 +40,10 @@ test("the owner's numbers are the board's own speed, not scaled", () => {
 // These numbers were taken from the code BEFORE the change; they move only if the board's own physics moves.
 const BEFORE = [
   [[0, 20, 60, 0], [-27.155414984657686, -2.2345569235672906, 408.37302940822565, 8.542486449157847, 0.25027033465062587, 457.66579647167407, null, null, 3, 8]],
-  [[900, 15, 45, 1.7], [4.7929458948241574, 32.37440390554198, 1004.4877749715605, 5.934063302775823, 1.2742063989472125, 263.00215043532035, null, null, 26, 0]],
+  // (re-taken 2026-12-10, "Mountain legs": this ride climbs the first mountain's two legs up, which now weave, swell and
+  // have rocks and roots: the board is the same, the ground under it moved; was 4.7929458948241574, 32.37440390554198,
+  // 1004.4877749715605, 5.934063302775823, 1.2742063989472125, 263.00215043532035, null, null, 26, 0)
+  [[900, 15, 45, 1.7], [5.509396793729779, 32.374471518473165, 1004.7230786928906, 5.935705279222377, 1.2743328607871849, 261.4149518955484, null, null, 26, 3]],
   [[4800, 40, 40, 0], [46.56487192821632, -87.01920299208619, 4895.0966948483965, 10.606992334627536, -0.45550153186866327, 110.11299064783854, 12.724999999999918, 'wobble', 1, 1]],
   // (the fourth rode from 2400 until the first mushroom field, 2360 to 2840, took that stretch's ledges and rocks: it rides
   // from 3600 now, numbers taken at 77ede29, the last commit before the fields, whose board still matched all four above)

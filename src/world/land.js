@@ -4884,7 +4884,7 @@ function makeTvTower(p, rng) {
     for (let x = p.xc - 111; x <= p.xc + 111; x += 3) {
       const z = p.s0 + dz;
       const d = Math.abs(nearestTrail(x, z, _lnt).d);
-      if (d < 17 || d > 19 || Math.hypot(x - p.lx, z - p.lz) < 55) continue;
+      if (d < 17 || d > 19 || Math.hypot(x - p.lx, z - p.lz) < 68) continue; // (55 until the legs' weave moved the one on the mountain at 26000 to 65 m: its pad reached the lookout. Every other tower stands 70 m and more off)
       const spread = groundSpread(x, z, 13);
       if (!best || spread < best.spread) best = { x, z, spread, s: _lnt.s, dist: d };
     }
