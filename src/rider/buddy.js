@@ -31,6 +31,7 @@ import { skillNear, skillSpec } from '../world/skillplan.js';
 import { brushZone, brushStrength } from '../world/brushplan.js';
 import { slowAhead, slowZone, fordNear, SKILLS_PICK } from '../world/slowplan.js';
 import { clamp, hash2i, makeRng, smoothstep, wrapAngle } from '../util.js';
+import { sideTrailAt } from '../world/sidetrailplan.js';
 import { BOARD_HALF, PILE_V, RIDER_R, segDist } from '../pileup.js';
 
 const DOWN_TIME = 3.6; // s on the ground after a fall
@@ -105,7 +106,52 @@ const WAIT_SIDE = 2.4; // m off the centre line a waiting friend stands
 // stands at rest as at any stop (want 0) and then rides off as ever. Friendly only: a taunt (race mode) ends the wait at once; a fall of the player
 // does too. Only a start (a new ride, a respawn): never a friend stopped mid-ride. Drawn from its own stream, `startRng`, by the ride's salt (place / restart).
 export const START_DELAY_MAX = 5; // s
-const TOO_FAR = 420; // m of trail from the player: put the buddy back where it belongs, out of sight
+const TOO_FAR = 420; // m of trail from the player: put the buddy back where it belongs, out of sight ...
+// ... which is BEHIND the player, never in front (the owner, 2026-12-10: "i was riding and the other riders suddenly appeared in
+// front of me all stopped and I crashed into them"): place() stood them on the centre line `lead` m ahead at a standstill. Now
+// a friend re-placed mid-ride (TOO_FAR, or picked while the player is moving) comes in REJOIN_BACK m of trail behind them, at
+// their speed, and chases to the front as one left behind does (V_FAR from FAR_BACK). Behind the chase camera: never seen arriving.
+export const REJOIN_BACK = 60;
+// The player on a side trail (world/sidetrailplan.js): nearestTrail reads whichever main leg is nearest, and on the test trail
+// (z 872 to 1024, a 188 m short cut across a 381 m loop) the gap a friend read jumped by about 300 m as the nearest leg changed:
+// two friends chasing 130 m behind read -430, TOO_FAR, and were both put on the tread in front, stopped. So a friend reads the
+// player there at the same share of the main trail between the two junctions as they are of the side trail (playerTrail).
+const SIDE_OFF = 3; // m off the main centre line before a side trail counts (the forks: within it, the main trail's own reading)
+const SIDE_EASE = 20; // m of side trail from either fork over which the share takes over from the main trail's own reading
+const _st = {};
+const _sideTab = new WeakMap();
+/** The main trail parameter `share` of the way from a side trail's bottom junction to its top one, in metres of main trail (a table per trail, 1 m of z a row: trailAhead is no inverse of trailLength over 380 m). */
+function shareOfMain(t, share) {
+  let tab = _sideTab.get(t);
+  if (!tab) {
+    tab = [0];
+    for (let z = t.a + 1; z < t.b; z++) tab.push(tab[tab.length - 1] + trailLength(z - 1, z));
+    tab.push(tab[tab.length - 1] + trailLength(t.a + tab.length - 1, t.b));
+    _sideTab.set(t, tab);
+  }
+  const want = clamp(share, 0, 1) * tab[tab.length - 1];
+  let lo = 0;
+  let hi = tab.length - 1;
+  while (hi - lo > 1) {
+    const m = (lo + hi) >> 1;
+    if (tab[m] < want) lo = m;
+    else hi = m;
+  }
+  const f = tab[hi] > tab[lo] ? (want - tab[lo]) / (tab[hi] - tab[lo]) : 0;
+  return Math.min(t.b, t.a + lo + f * (Math.min(t.b, t.a + hi) - (t.a + lo)));
+}
+/** nearestTrail for the player ({ s, d } in out), but on a side trail the main trail parameter at the share of it they have ridden. */
+export function playerTrail(x, z, out) {
+  nearestTrail(x, z, out);
+  if (Math.abs(out.d) <= SIDE_OFF) return out;
+  const st = sideTrailAt(x, z, 2, _st);
+  if (!st) return out;
+  const share = shareOfMain(st.trail, st.u / st.L);
+  // (eased in from the main trail's own reading over the first and last SIDE_EASE m of it, and from SIDE_OFF to 10 m off the main line: at a fork the two lines run side by side)
+  out.s += (share - out.s) * smoothstep(0, SIDE_EASE, Math.min(st.u, st.L - st.u)) * smoothstep(SIDE_OFF, SIDE_OFF + 7, Math.abs(out.d));
+  out.d = st.d;
+  return out;
+}
 // --- steep drops: stopping at the lip to think about it (the owner: "there should be some spots
 // where the other riders come to a stop at and contemplate going forward because the drop is so
 // steep. Always a fun time.")
@@ -587,6 +633,17 @@ export class Buddy {
     return this.startWait > 0;
   }
 
+  /** Reset the board at trail parameter s, at its own edge of the tread (PONDER_SIDE), facing up the trail. */
+  _edgeReset(s) {
+    const dx = trailDX(s);
+    const inv = 1 / Math.sqrt(1 + dx * dx);
+    const off = Math.sign(this.side) * PONDER_SIDE;
+    _fa.x = trailX(s) + inv * off;
+    _fa.z = s - dx * inv * off;
+    _fa.yaw = trailHeading(s);
+    this.sim.reset(_fa.z, _fa);
+  }
+
   /** Stand the buddy on the trail at its place ahead of the player (on the tutorial's field: beside them). */
   place(player, salt = 0) {
     // a new ride: its own stream of stop-or-send tosses (the stream was the same every ride, so the first drop always went the same way). The live
@@ -598,17 +655,14 @@ export class Buddy {
     }
     this._startDelay(salt); // (a re-place mid-ride, with no salt: no wait)
     if (this.field) return this._fieldPlace(player);
-    nearestTrail(player.x, player.z, _p);
+    playerTrail(player.x, player.z, _p);
     const at = trailAhead(_p.s, this.lead);
-    if (this.startWait > 0) {
-      // waiting to set off (START_DELAY_MAX): stood at the edge of the tread on its own side (PONDER_SIDE), so a player pulling away rides past, not into it
-      const dx = trailDX(at);
-      const inv = 1 / Math.sqrt(1 + dx * dx);
-      const off = Math.sign(this.side) * PONDER_SIDE;
-      _fa.x = trailX(at) + inv * off;
-      _fa.z = at - dx * inv * off;
-      _fa.yaw = trailHeading(at);
-      this.sim.reset(_fa.z, _fa);
+    const moving = !salt && Math.abs(player.v || 0) > 1; // (picked while the player is moving: the title screen's backdrop, or the pause menu mid-ride)
+    if (this.startWait > 0 || moving) {
+      // waiting to set off (START_DELAY_MAX), or picked mid-ride: at the edge of the tread on its own side (PONDER_SIDE), so a player pulling away rides past, not into it
+      this._edgeReset(at);
+      // (and moving, at the player's speed: never a standstill on the tread in front of someone riding, see REJOIN_BACK)
+      if (moving) this.sim.v = Math.min(Math.abs(player.v), V_MAX);
     } else this.sim.reset(at);
     this.state = 'lead';
     this.mustChase = false;
@@ -618,6 +672,34 @@ export class Buddy {
     this.oblivious = false;
     this.waiting = false;
     this.gap = this.lead;
+    this.ponder = null;
+    if (this.onUp) this.onUp();
+  }
+
+  /**
+   * Mid-ride, put back REJOIN_BACK m of trail behind the player (the way they are going), at their speed, chasing: out of
+   * the chase camera's view, and never on the tread in front of them at a standstill (TOO_FAR, a friend picked mid-ride).
+   */
+  _rejoin(player) {
+    playerTrail(player.x, player.z, _p);
+    const yaw = player.moveYaw ?? player.yaw ?? 0;
+    const dx = trailDX(_p.s);
+    const along = (Math.sin(yaw) * dx + Math.cos(yaw)) * (player.v || 0); // (the player's speed up the trail: < 0 riding it backwards)
+    const z = trailAhead(_p.s, along < -0.5 ? REJOIN_BACK : -REJOIN_BACK);
+    this.sim.reset(z);
+    if (along < -0.5) {
+      _fa.x = this.sim.x;
+      _fa.z = this.sim.z;
+      _fa.yaw = this.sim.yaw + Math.PI;
+      this.sim.reset(z, _fa);
+    }
+    this.sim.v = Math.min(Math.abs(player.v || 0), V_MAX);
+    this.state = 'chase';
+    this.left = true;
+    this.mustChase = false;
+    this.behindT = 0;
+    this.easing = this.oblivious = this.waiting = false;
+    this.gap = -REJOIN_BACK;
     this.ponder = null;
     if (this.onUp) this.onUp();
   }
@@ -647,6 +729,10 @@ export class Buddy {
       }
       if (this.down <= 0) {
         sim.respawn();
+        // (up again at its own edge of the tread (PONDER_SIDE), not stood on the centre line: a player arriving at speed
+        // found it there, stopped, 6 to 50 m ahead. Facing the way on, it rides off from there)
+        nearestTrail(sim.x, sim.z, _b);
+        if (!slowZone(_b.s, 2)) this._edgeReset(_b.s);
         this.state = 'chase';
         this.mustChase = true;
         if (this.onUp) this.onUp();
@@ -656,7 +742,7 @@ export class Buddy {
     if (this.field) return this._fieldStep(dt, player, body);
     this.age += dt;
     nearestTrail(sim.x, sim.z, _b);
-    nearestTrail(player.x, player.z, _p);
+    playerTrail(player.x, player.z, _p); // (on a side trail: their share of the main trail's loop, see SIDE_OFF)
     this.s = _b.s;
     const gap = (this.gap = trailLength(_p.s, _b.s));
     // Racing (the taunt, and the ambulance not holding the ride) goes on through the player's fall and their respawn (the owner,
@@ -669,7 +755,7 @@ export class Buddy {
       this.ponder = null;
       return;
     }
-    if (Math.abs(gap) > TOO_FAR) return this.place(player);
+    if (Math.abs(gap) > TOO_FAR) return this._rejoin(player); // (behind the player, moving: never put in front of them, stopped)
     const pv = Math.abs(player.v);
     this.close += (closeness(pv) - this.close) * Math.min(1, dt * CLOSE_RATE);
     // race mode eases in and out; it pauses only while the ambulance has the ride (the player down: it races on, `racing`)
@@ -702,7 +788,7 @@ export class Buddy {
       // (measured in metres on the ground: the trail parameter is z, which under-reads on a diagonal)
       // The fallen rider is rarely where the board stopped: go to the rider, and never over them.
       const far = Math.hypot(sim.x - body.x, sim.z - body.z);
-      const along = trailLength(nearestTrail(body.x, body.z, _p).s, _b.s);
+      const along = trailLength(playerTrail(body.x, body.z, _p).s, _b.s);
       const dir = along > 0 ? -1 : 1;
       aimS = trailAhead(_b.s, dir * 4);
       const stand = circuit ? 0.8 : this.stand;
@@ -853,7 +939,10 @@ export class Buddy {
       } else this.coolV = 0;
       // the start from a stop (START_DELAY_MAX): at rest until its own delay is up, counted from the player's pulling away; a taunt ends it at once
       if (this.startWait > 0) {
-        if (this.mode === 'race' || race > 0) this.startWait = 0;
+        // (a respawn's wait, friends.restart: a friend that came back to the fallen player stands where it pulled up, on the
+        // tread in front of them, often facing back. Held there up to 5 s it was ridden into: one not at its own edge
+        // (PONDER_SIDE, where place() stands a waiting friend) and not behind the player sets off at once)
+        if (this.mode === 'race' || race > 0 || (gap > -1 && Math.abs(_b.d) < PONDER_SIDE - 0.2)) this.startWait = 0;
         else {
           if (pv > 0.5) this.startGo = true;
           if (this.startGo) this.startWait = Math.max(0, this.startWait - dt);

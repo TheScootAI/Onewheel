@@ -246,11 +246,57 @@ landing, a split's boulder, water, landing; most beside the player) and 1 at 20;
 on plain trail, one of them the same spot each time (z 12473, chasing at 25 mph, far from the player). Still open: that
 landing, and a player who rams a friend in a boulder garden shoves it along the corridor (it slides; it does not fall).
 
+## Never stood in your way (2026-12-10)
+
+The owner, just after playing 115c3eb: "i was riding and the other riders suddenly appeared in front of me all stopped and I
+crashed into them". Then (relayed in the session): friendly mode, near the start of the trail, the owner had got out ahead of
+the friends, so they were behind and then in front, stopped.
+
+**How it was looked for.** `tests/friendstop-probe.mjs` rides the player (holding a speed, or scripted) and the friends as
+`main.js` `tick()` does (falls on, `restart(salt)` at every respawn as `respawn()` does, collide on or off) and logs every
+moment a friend is 0 to 60 m of trail in front of a player over 10 mph, on the tread (|d| under 1 m; the edge spots at 0.9 m
+are by design, so the tests count |d| under 0.6), going under 3 m/s: `appeared` if it was not within 60 m in front 2 s
+earlier, else `stopped`; and every friend moved more than 3 m in one step (a teleport). Run on 115c3eb and after: z 420 for
+900 s at 15 and 22 mph, friendly and race, with and without the player falling every 45 s; the start of the trail through the
+side trail at 15 to 25 mph main / 6 to 12 mph side, four salts, collide on and off (72 rides); the side trail ridden down.
+
+**Causes found** (all friendly; race mode had none):
+1. **`TOO_FAR` put a friend in front, standing.** A friend more than 420 m of trail from the player was `place()`d: `lead`
+   (5 / 8.5 m) in front, on the centre line, at 0 m/s. Both at once when the gap both read jumps, which a side trail did
+   (cause 2); on plain trail too (z 3810 on 115c3eb: a friend 420 m back after its fall, put 8.5 m in front of a player at
+   14.5 mph). Now `_rejoin`: `REJOIN_BACK` 60 m of trail behind the player (the way they are going), at their speed (V_MAX at
+   most), `chase` / `left`: behind the chase camera, coming up from behind at V_FAR as any friend left behind. A friend
+   picked while the player is moving (`Friends.set`: the pause menu, the title backdrop) still goes to its lead, but at its
+   own edge of the tread (`PONDER_SIDE`) and at the player's speed, never standing on the centre line.
+2. **A side trail made the gap jump** (`side-trails.md`). Riding the test trail down past friends waiting at the top, at
+   z 950 both read 420 m and were put in front, standing (reproduced on 115c3eb from a natural ride: start z 420, up the main
+   trail at 18 mph, down the side trail at 8 mph; up the side trail from the start, 72 rides, it never fired: the friends
+   catch up before the fork). `playerTrail` now reads the player there at their share of the main loop.
+3. **A friend got up on the centre line.** After its own fall `sim.respawn()` stood it on the centre line at 0 m/s, `chase`;
+   the player arriving found it 2.4 to 21 m in front at 14 mph (3 or 4 times in 900 s at 15 mph on 115c3eb). Now it gets up at
+   its own edge (`_edgeReset`, `PONDER_SIDE` 0.9 m; not in a slow area, which has its own lane), facing up the trail.
+4. **A respawn's start wait held friends in the player's way.** `restart(salt)` gave every friend up to 5 s of standing
+   wherever it was, and a friend that came back to the fallen player (`return`) stands on the tread just in front of them,
+   often facing back: the player pulling away met it 3 to 25 m on (5 to 7 times in 900 s with a fall every 45 s). Now a friend
+   in front of the player (gap over -1 m) and not at its own edge ends that wait at once and rides off; one at its edge (where
+   `place()` stands a waiting friend at a new ride) or behind keeps it. So after a respawn the staggered start is mostly the
+   friends behind the player.
+
+After (the same rides): none of the four; standing on the line within 30 m in front: 0 (115c3eb: 3 to 7 a ride).
+
+**Ruled out:** drawing late (friends are hidden only for an empty slot, `friends.js`; no level of detail, no distance
+culling); a ponder at a lip (stops at its edge, 0.9 m, by design: the player rides between); `wait` for a slow poke (2.4 m
+off the centre line); the mushroom trip and its herd (nothing in `buddy.js` reads them).
+**Not reproduced or left:** the owner's exact ride (speed and line unknown); the pump circuit's `pit` (friends wait on the
+trail by the spur: not met by the probe's player, who rides past the circuit); a friend easing off at 1.5 to 3 m/s on the
+tread well in front of a slow player (as designed). Unverified: how it looks and feels (no GPU, no hands).
+Pinned by `tests/friendstop.test.mjs`; `tests/taunt.test.mjs` "left far behind" now asserts `REJOIN_BACK` back.
+
 ## The start from a stop (2026-12-05)
 
 The owner: "When we start riding from a stop have the riders all have a different delay in starting up to 5 seconds when in friendly mode"
 
-- `buddy.js` `START_DELAY_MAX` 5. Each friend draws its own `startWait`, uniform 0 to 5 s, at every start: a new ride (`place(player, salt)`, the live game's random salt, as the steep-drop tosses) and a respawn after a fall (`friends.restart(salt)` from main.js `respawn()`). Its own stream, `startRng = makeRng((9173 + index * 59) ^ salt)` (first draw discarded), so no other draw moves (`rng`, `prng`, `pileRng`). No salt (tests, a mid-ride re-place of a friend `TOO_FAR` away): no wait, rides bit for bit as before.
+- `buddy.js` `START_DELAY_MAX` 5. Each friend draws its own `startWait`, uniform 0 to 5 s, at every start: a new ride (`place(player, salt)`, the live game's random salt, as the steep-drop tosses) and a respawn after a fall (`friends.restart(salt)` from main.js `respawn()`). Its own stream, `startRng = makeRng((9173 + index * 59) ^ salt)` (first draw discarded), so no other draw moves (`rng`, `prng`, `pileRng`). No salt (tests, a mid-ride re-place of a friend `TOO_FAR` away): no wait, rides bit for bit as before. (2026-12-10: a respawn's wait ends at once for a friend in front of the player and not at its edge: "Never stood in your way" above.)
 - The clock starts when the player pulls away (over 0.5 m/s), not at placement, so a player who sits on the title or the first seconds is not left ahead. While it runs the friend's target speed is 0: it stands at rest, stepped off as at any stop (friends.js `update`), and then rides off as ever (`chase` once the player is ahead).
 - A waiting friend is placed at the edge of the tread on its own side (`PONDER_SIDE`, 0.9 m), not on the centre line, so a player pulling away rides past it. On the centre line the autopilot ran into it 2 s in (a pile-up, with riders colliding on).
 - Friendly only: race mode (taunt, `mode === 'race'` or `race > 0`) sets `startWait` to 0 at once. The player falling does too, friendly (they come to them, `return`); racing, the respawn's wait is ended at once like any other. Friends stopped mid-ride (steep-drop ponder, waiting for a slow poke, left behind) never get one.

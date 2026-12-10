@@ -112,6 +112,13 @@ beside the hairpin sign at z 1022.
   cut off: they see a player far ahead (going up) or behind (going down) and catch up or wait as they
   already do. Nothing in `buddy.js` changes. Tested: the player up the side trail with two friends,
   nobody falls, the friends never leave the main trail.
+  **Superseded 2026-12-10** (the owner: "i was riding and the other riders suddenly appeared in front of me all
+  stopped and I crashed into them"): that jump was the bug. Riding the test trail down, at z 950 the nearest leg changed
+  and both friends read the player more than `TOO_FAR` (420 m) away, and were both put 5 and 8.5 m "in front" of them,
+  standing on the tread. Now `buddy.js` `playerTrail` reads a player on a side trail at the same share of the main trail
+  between the junctions as they have ridden of the side trail (a table per trail; eased in over `SIDE_EASE` 20 m from
+  each fork and from 3 to 10 m off the main line, where the two run side by side): at most 3.2 m of main trail per 0.5 m
+  of side trail, never backwards. `friends.md` "Never stood in your way"; `tests/friendstop.test.mjs`.
 - **Traffic and wildlife never on it**: passers-by ride the main line by `s`; animals are not placed
   within 3 m of it.
 - **Segments**: read the main trail's `s`, and the side trail cuts 193 m off "Mountain 1" (z 780 to
