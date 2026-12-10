@@ -15,6 +15,7 @@ const LAKES = trailGreatLakes(0, 80000);
 const NEAR = LAKES.slice(0, 2);
 const first = LAKES[0];
 const DEG = 180 / Math.PI;
+const ST_LIFT = 0.8 + 0.26 + 0.1; // land.js "Straights": the highest swell with a roller on it, over the level (and the level's own 0.1)
 const signedCurvature = (s) => {
   const dx = trailDX(s);
   return (trailDX(s + 0.1) - trailDX(s - 0.1)) / 0.2 / Math.pow(1 + dx * dx, 1.5);
@@ -127,14 +128,15 @@ test('the water is on the inside all the way round, 7 m and more from the tread,
       assert.ok(waterAt(...inside(l, s, 18)) < 0, `lake at ${l.s0}: no water inside the trail at ${(s - l.s0).toFixed(0)}`);
       assert.ok(waterAt(...inside(l, s, -12)) > 15, `lake at ${l.s0}: water outside the trail at ${(s - l.s0).toFixed(0)}`);
     }
-    // level along the shore, 0.8 m above the water; and no steeper than ordinary trail on the way in and out
+    // level along the shore, 0.8 m above the water (but for the straights' swells and rollers, which only rise from it:
+    // land.js "Straights"); and no steeper than ordinary trail on the way in and out
     let lo = Infinity;
     let hi = -Infinity;
     for (let s = a; s <= b; s += 1) {
       lo = Math.min(lo, trailHeight(s));
       hi = Math.max(hi, trailHeight(s));
     }
-    assert.ok(hi - lo < 0.1, `lake at ${l.s0}: the tread varies ${(hi - lo).toFixed(2)} m along the shore`);
+    assert.ok(hi - lo < ST_LIFT, `lake at ${l.s0}: the tread varies ${(hi - lo).toFixed(2)} m along the shore`);
     assert.ok(Math.abs(lo - l.water - 0.8) < 0.1, `lake at ${l.s0}: tread ${(lo - l.water).toFixed(2)} m above the water`);
     for (let s = l.s0 - 250; s < l.s0 + 215; s += 2) {
       const e = trailAhead(trailAhead(s, 8), 7);
@@ -204,7 +206,9 @@ test('it is a big lake in a basin, inside its slot, with an island', () => {
         if (sd < -30) assert.ok(h < l.water - 2, `lake at ${l.s0}: only ${(l.water - h).toFixed(2)} m deep ${(-sd).toFixed(0)} m out`);
       }
     }
-    assert.ok(step < 0.45, `lake at ${l.s0}: the ground steps ${step.toFixed(2)} m in 0.25 m`);
+    // (0.45 until the straights raised the shore's tread up to 0.8 m: one sampled line down the bank beside it at s0 - 85
+    // now drops 0.46 in 0.25 m. Square across the trail the bank beside the tread already dropped 0.73 there before)
+    assert.ok(step < 0.5, `lake at ${l.s0}: the ground steps ${step.toFixed(2)} m in 0.25 m`);
   }
 });
 

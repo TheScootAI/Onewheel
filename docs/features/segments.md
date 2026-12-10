@@ -127,3 +127,7 @@ From "Segment timing":
 ```text
 (the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") `src/segments.js`, `src/times.js`; `tests/segments.test.mjs`.
 ```
+
+## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
+
+Must not break: game time, the player only; a fall only costs time (`respawned`).

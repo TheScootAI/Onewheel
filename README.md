@@ -192,7 +192,9 @@ other side the same way. The trees thin as you climb and far ranges show beyond 
 
 **Great lakes.** About 3.6 km in (and every 6 km after): eight hectares of water across the route,
 with an island. The trail rides round the lake's end in one long arc past a dock and rowboat, reeds
-and lily pads, ducks and geese, a beach, a sailboat, somebody fishing and a cabin.
+and lily pads, ducks and geese, a beach, a sailboat, somebody fishing and a cabin. Those long shore rides
+were the trail's only long straights, so the shore now rolls in gentle swells, with a set of rollers or two
+and a couple of rocks and roots to bonk.
 
 **The Sierra Sidewinder** (a real downhill near South Lake Tahoe, rebuilt from its GPS track): 1.4 km
 falling the real 91 m through eleven bermed switchbacks, with its benches and 20% chutes, among tall

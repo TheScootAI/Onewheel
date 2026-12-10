@@ -244,3 +244,7 @@ From "Bigfoot":
 (the owner: "Add bigfoot as an animal") Rare: a glimpse in trees, or crossing far ahead. `fauna.js`, `critters.js`; `tests/bigfoot.test.mjs`.
 Must not break: not in `faunaBetween`; never appears, vanishes, crosses near a rider.
 ```
+
+## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
+
+Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.

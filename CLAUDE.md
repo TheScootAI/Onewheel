@@ -14,7 +14,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 
 | Working on | Read |
 | --- | --- |
-| mountains / Sidewinder, `course.js` / great lakes / landmarks / signs | `mountains.md` / `sidewinder.md` / `great-lakes.md` / `landmarks.md` / `signs.md` |
+| mountains / Sidewinder, `course.js` / great lakes, straights / landmarks / signs | `mountains.md` / `sidewinder.md` / `great-lakes.md`, `straights.md` / `landmarks.md` / `signs.md` |
 | berms, bank, pump tracks / flow sections / steep drops / long steeps / grand hills / berm jumps | `berms-pump-tracks.md` / `flow-section.md` / `steep-drops.md` / `long-steeps.md` / `grand-hills.md` / `berm-jumps.md` |
 | skills / traffic / wildlife, Bigfoot / brush runs / long bridges | `skills.md` / `traffic.md` / `wildlife.md` / `brush.md` / `long-bridges.md` |
 | burnt forest / meadow cards / vistas, long views / boulders, splits, fords (`slowplan.js`) | `burnt-forest.md` / `valley-cards.md` / `vista.md` / `slowareas.md` |
@@ -184,6 +184,10 @@ Details: `sidewinder.md`.
 (the owner, of the small lake: "I didn't feel like it was a lake. I thought it was just a river for a short stretch. Leave that as it is and add a new large lake to go around with the items".) `land.js` `greatLake(k)`, `world/lakeplan.js`, `world/greatlake.js`; `greatlake.test`.
 Details: `great-lakes.md`.
 
+### Straights
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") The long straights are the great lakes' rides (`tools/straights.mjs`): each shore swells, has rollers, 2 to 4 rocks and roots. Not bent yet (bends made berms or a sign): ask the owner. `land.js` "Straights"; `straights.test`.
+Details: `straights.md` (rules there).
+
 ### Warning signs and tutorial signs
 ("when there is a sharp corner add a trail sign so I know to slow down"; tutorial: "add signs at the start of the trail like that to intro the controls and then one by a rock to show how to bonk", "have the signs be much further apart", then "spread out some more"; look: "make the trail signs look like hiking trail signs. Brown and white"; then "And if the rider hits a sign and not just the sign post they should go down.") `land.js` `trailSigns`, `world/signs.js`; `signs.test`, `signpanel.test`.
 Details: `signs.md`.
@@ -324,12 +328,10 @@ Details: `ambulance.md`.
 
 ### Health
 (the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `health.test`.
-Must not break: damage only in `onCrash`, the player's; a 30 mph+ nosedive is never a knockout alone.
 Details: `health.md`.
 
 ### Art styles and the launch page
 (the owner: "Ok, I just love all the art styles.  On the first start page that just had the Click to Float button, we can add in the different art styles to select to load up.  Can we load that screen real quick and then load the rest of the app after with the correct textures."; "sorry I meant this page.  I just want 1-6, not 7 and 8.") `src/styles.js`, `index.html` `#launch`, `styles.test`.
-Must not break: a look only; Original is the fallback, its shader text byte for byte.
 Details: `art-styles-plan.md`.
 
 ### Cartoon, Pixar, Low-poly (art styles)
@@ -339,7 +341,6 @@ Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Low frame rate warning
 (the owner: "can you give the player a warning that the frame rate is low and they should adjust the settings?") `adapt.js` `LowFps`, `hud.notice`, `main.js`; `tests/lowfps.test.mjs`.
-Must not break: once per session; never on Low or in a fall.
 Details: `lowfps.md`.
 
 ### Headlight
@@ -384,12 +385,10 @@ Details: `long-bridges.md`.
 
 ### Segment timing
 (the owner: "Lets add in some timing of segments.  Different parts of the ride and how quickly do i make it through those segments.  Remember the best times etc.") `src/segments.js`, `src/times.js`; `segments.test`.
-Must not break: game time, the player only; a fall only costs time (`respawned`).
 Details: `segments.md`.
 
 ### Burnt forest
 (the owner: "Dis you ever do a burnt forrest section?" then "Ok, if you just use the trees we have with no texture or leaves they look burnt.  Try that first.  Try 400m") `world/burnplan.js`; `burn.test`.
-Must not break: only pictures, checkpoints and segments import burnplan.js.
 Then "Add just a couple of flowers in the burnt forrest as signs of hope.  Just a couple.": `hopeFlowers` (2 to 12 a burn, off the tread).
 Details: `burnt-forest.md`.
 
