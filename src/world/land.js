@@ -520,22 +520,95 @@ function glTrail(g, z) {
 // stays clear of berms and signs added under 20 degrees. Bending the shore is the owner's call.
 // Details: docs/features/straights.md.
 const ST_TRIP = 100; // m of z before s0: the most a lake's straights reach back on the way in where a mushroom trip ends before it (its e0 is 114 m before)
-const ST_SHORE = [120, 30]; // the shore's features are whole within [0] m of z of s0, gone over the next [1]
+const ST_SHORE = [130, 30]; // the shore's features are whole within [0] m of z of s0, gone over the next [1]
 const ST_BEACH = [30, 18]; // ... and none within [0] of s0 (the beach, at the apex), whole again [1] further on
 const ST_DOCK = [10, 10]; // ... nor within [0] m of the dock's foot, whole again [1] further on
+const ST_CABIN = [10, 10]; // ... nor of the lake's cabin, by the trail on the way out
 const ST_SWELL = [0.5, 0.8]; // m: how high a swell stands (seeded per lake) ...
-const ST_WAVE = [36, 50]; // ... over this many metres of z, crest to crest
-const ST_ROCKS = 2; // rocks on a great lake's shore, and as many roots, at least ST_ROCK_GAP m of z apart
+const ST_WAVE = [36, 50]; // ... over this many metres of trail, crest to crest
+const ST_ROLL_IN = [130, 190]; // m of trail before the apex where the way in's roller set may begin (its first foot, seeded) ...
+const ST_ROLL_OUT = [75, 130]; // ... and after it, the way out's (slid a metre either way at a time, to 120, until the whole set is on the whole shore)
+const ST_ROCKS = 2; // rocks on a great lake's shore, and as many roots, at least ST_ROCK_GAP m of trail apart
 const ST_ROCK_GAP = 15;
-/** A great lake's straights: its swells and rollers (its own rng: the lake's is untouched). */
+const ST_STEP = 0.5; // spacing of a lake's trail-length table (m of z)
+/** A great lake's straights: its swell (its own rng: the lake's is untouched). The rest is laid out when first asked (shoreTable). */
 function straightLake(g) {
   const rng = makeRng(hash2i(g.k, 6047, SEED));
   g.trip = isMushroomSlot(g.k - 2); // a mushroom trip ends on its way in (tripplan.js): nothing of this before s0 - ST_TRIP
   g.swell = { h: ST_SWELL[0] + rng() * (ST_SWELL[1] - ST_SWELL[0]), wave: ST_WAVE[0] + rng() * (ST_WAVE[1] - ST_WAVE[0]), phase: rng() };
-  // a set of three rollers on the way in (not after a trip: no room between its end and the dock), and one on the way out: m of z from s0 to its first foot
-  const rin = -(82 + rng() * 32);
-  const rout = 52 + rng() * 36;
-  g.rollers = g.trip ? [rout] : [rin, rout];
+  g.rollIn = ST_ROLL_IN[0] + rng() * (ST_ROLL_IN[1] - ST_ROLL_IN[0]);
+  g.rollOut = ST_ROLL_OUT[0] + rng() * (ST_ROLL_OUT[1] - ST_ROLL_OUT[0]);
+  g.st = null;
+}
+/**
+ * A lake's shore in metres of trail (a metre of z is up to two of trail on its legs): U[i], metres of trail from s0
+ * to s0 - ST_SHORE total + i * ST_STEP (negative before s0), and the roller sets ({ a, b } in those metres). Worked out
+ * the first time asked, once the lake is whole (greatLake cannot walk its own trail while it builds it).
+ */
+function shoreTable(g) {
+  if (g.st) return g.st;
+  const reach = ST_SHORE[0] + ST_SHORE[1];
+  const n = Math.round((2 * reach) / ST_STEP);
+  const U = new Float64Array(n + 1);
+  for (let i = 1; i <= n; i++) {
+    const dx = trailDX(g.s0 - reach + (i - 0.5) * ST_STEP);
+    U[i] = U[i - 1] + ST_STEP * Math.sqrt(1 + dx * dx);
+  }
+  const mid = U[n / 2];
+  for (let i = 0; i <= n; i++) U[i] -= mid;
+  const st = { U, n, reach, rollers: [] };
+  g.st = st;
+  const sAt = (u) => {
+    let lo = 0;
+    let hi = n;
+    while (hi - lo > 1) {
+      const m = (lo + hi) >> 1;
+      if (U[m] < u) lo = m;
+      else hi = m;
+    }
+    return g.s0 - reach + (lo + (u - U[lo]) / (U[hi] - U[lo])) * ST_STEP;
+  };
+  // a set of three: whole on the whole shore, foot to foot (the way in's is not laid after a trip: no room between its end and the dock)
+  const fits = (a) => {
+    for (let u = a - 2; u <= a + 3 * ROLLER_LENGTH + 2; u += 1) if (shoreStraight(sAt(u)) < 1) return false;
+    return true;
+  };
+  for (const [a0, dir] of [[-g.rollIn - 3 * ROLLER_LENGTH, -1], [g.rollOut, 1]]) {
+    if (g.trip && dir < 0) continue;
+    for (let t = 0; t < 240; t++) {
+      const a = a0 + (t % 2 ? -1 : 1) * Math.ceil(t / 2); // (the seeded spot, then a metre either side, then two ...)
+      if (fits(a)) {
+        st.rollers.push({ a, b: a + 3 * ROLLER_LENGTH });
+        break;
+      }
+    }
+  }
+  return st;
+}
+/** Each roller set on a great lake's shore whose first foot lies in [s0, s1): { k, s (its first foot), e (its last), length (m of trail) }. tools/straights.mjs, tests. */
+export function trailShoreRollers(s0, s1, out = []) {
+  for (const l of trailGreatLakes(s0 - 300, s1 + 300)) {
+    const g = greatLake(l.k);
+    const st = shoreTable(g);
+    for (const r of st.rollers) {
+      let a = g.s0 - st.reach;
+      let b = a;
+      for (let i = 0; i <= st.n; i++) {
+        const s = g.s0 - st.reach + i * ST_STEP;
+        if (st.U[i] <= r.a) a = s;
+        if (st.U[i] <= r.b) b = s;
+      }
+      if (a >= s0 && a < s1) out.push({ k: g.k, s: a, e: b, length: r.b - r.a });
+    }
+  }
+  return out;
+}
+/** Metres of trail from a great lake's s0 to s (in its shore's reach). */
+function shoreU(g, s) {
+  const st = shoreTable(g);
+  const f = clamp((s - g.s0 + st.reach) / ST_STEP, 0, st.n - 1e-9);
+  const i = Math.floor(f);
+  return st.U[i] + (st.U[i + 1] - st.U[i]) * (f - i);
 }
 /** 0..1: how much of a great lake's straights (swells, rollers, rocks, roots) the shore has at trail parameter s. */
 function shoreStraight(s) {
@@ -544,15 +617,16 @@ function shoreStraight(s) {
   const v = Math.abs(s - g.s0);
   const p = placeAt(g.k);
   const dk = p && p.dock ? Math.abs(s - p.dock.s) : Infinity;
+  const dc = p && p.cabin ? Math.abs(s - p.cabin.s0) : Infinity; // (the cabin's pad and fire ring come within 11 m of the tread: cabinDistance levels them)
   const [whole, fade] = g.trip && s < g.s0 ? [ST_TRIP - 10, 10] : ST_SHORE; // (after a trip, on the way in: whole to 90 m before s0, gone by 100)
-  return (1 - smoothstep(whole, whole + fade, v)) * smoothstep(ST_BEACH[0], ST_BEACH[0] + ST_BEACH[1], v) * smoothstep(ST_DOCK[0], ST_DOCK[0] + ST_DOCK[1], dk);
+  return (1 - smoothstep(whole, whole + fade, v)) * smoothstep(ST_BEACH[0], ST_BEACH[0] + ST_BEACH[1], v) * smoothstep(ST_DOCK[0], ST_DOCK[0] + ST_DOCK[1], dk) * smoothstep(ST_CABIN[0], ST_CABIN[0] + ST_CABIN[1], dc);
 }
-/** True within `pad` m of one of a great lake's roller sets. */
+/** True within `pad` m of trail of one of a great lake's roller sets. */
 function onShoreRollers(s, pad = 0) {
   const g = greatLakeAt(s);
   if (!g) return false;
-  const v = s - g.s0;
-  for (const r of g.rollers) if (v > r - pad && v < r + 3 * ROLLER_LENGTH + pad) return true;
+  const u = shoreU(g, s);
+  for (const r of shoreTable(g).rollers) if (u > r.a - pad && u < r.b + pad) return true;
   return false;
 }
 /**
@@ -568,29 +642,29 @@ function shoreRockSlots(g) {
     const s = (k + 0.15 + 0.7 * r()) * OB_SEG;
     r();
     const root = r() < 0.42;
-    if (shoreStraight(s) >= 1 && !onShoreRollers(s, 4)) cand.push({ k, s, root, o: rng() });
+    if (shoreStraight(s) >= 1 && !onShoreRollers(s, 4)) cand.push({ k, u: shoreU(g, s), root, o: rng() });
   }
   cand.sort((a, b) => a.o - b.o);
   // a root, a rock, a root, a rock: each the first in the seeded order clear of those already taken
   const took = [];
   for (let i = 0; i < 2 * ST_ROCKS; i++) {
-    const c = cand.find((c) => c.root === (i % 2 === 0) && !took.some((t) => Math.abs(t.s - c.s) < ST_ROCK_GAP));
+    const c = cand.find((c) => c.root === (i % 2 === 0) && !took.some((t) => Math.abs(t.u - c.u) < ST_ROCK_GAP));
     if (c) took.push(c);
   }
   g.rockSlots = new Set(took.map((c) => c.k));
   return g.rockSlots;
 }
-/** What a great lake's straights add to the tread at s (m: never below 0). */
+/** What a great lake's straights add to the tread at s (m: never below 0). Laid out in metres of trail. */
 function shoreLift(s) {
   const e = shoreStraight(s);
   if (e <= 0) return 0;
   const g = greatLakeAt(s);
-  const v = s - g.s0;
+  const u = shoreU(g, s);
   const sw = g.swell;
-  let h = sw.h * (0.5 - 0.5 * Math.cos((2 * Math.PI * (v / sw.wave + sw.phase))));
-  for (const r of g.rollers) {
-    const u = v - r;
-    if (u > 0 && u < 3 * ROLLER_LENGTH) h += 0.26 * (0.5 - 0.5 * Math.cos((u * Math.PI * 2) / ROLLER_LENGTH)); // (rawProfile's rollers)
+  let h = sw.h * (0.5 - 0.5 * Math.cos(2 * Math.PI * (u / sw.wave + sw.phase)));
+  for (const r of shoreTable(g).rollers) {
+    const q = u - r.a;
+    if (q > 0 && q < 3 * ROLLER_LENGTH) h += 0.26 * (0.5 - 0.5 * Math.cos((q * Math.PI * 2) / ROLLER_LENGTH)); // (rawProfile's rollers)
   }
   return e * h;
 }

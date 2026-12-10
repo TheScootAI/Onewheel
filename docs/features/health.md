@@ -149,3 +149,7 @@ From "Health":
 ```text
 (the owner: "And i think we have a "health" meter. The more you fall the more damage you take. Falls at different speeds take more damage. And then the ambulance carts you off when you run out.") `src/health.js`, `hud.js` meter, `main.js` `onCrash`; `tests/health.test.mjs`.
 ```
+
+## Must not break (moved from CLAUDE.md, 2026-12-10, verbatim)
+
+Must not break: damage only in `onCrash`, the player's; a 30 mph+ nosedive is never a knockout alone.
