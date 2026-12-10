@@ -93,6 +93,16 @@ everything else in the world are as they were; what changed (numbers below this 
   steep." / "Uh... after you?"), and follows 0.9 s (the second 2.3 s) after the player rolls in (`PONDER_AFTER`); if the player stops
   too, the first rolls in alone after 6 to 10 s (`PONDER_TIME`). Kept as it is.
 
+## Reshaping one in the editor (2026-12-10)
+
+Each hill's numbers can be changed from the trail editor and test ridden (the owner: "I want to be able to make
+the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is
+for"): `grade` (`HILL_LIST[k].grade`), `face` (`HILL_LIST[k].face`), `plunge` (`HILL_PLUNGE`), `plungeHold`
+(`HILL_PLUNGE_HOLD`), `lipR` / `midR` / `outR` (`HILL_LIP_R` / `HILL_MID_R` / `HILL_OUT_R`). The constants are
+still the world's; `hillParams(def)` reads them unless `setGrandHillEdits` laid an edit before the world was
+sampled. The editor's "Copy values for Claude" names each change in those names: to adopt it, change the constant
+(a shared one moves both hills). `docs/features/editor.md` "Reshaping a grand hill".
+
 ## Where, and why only those two
 
 - **Measured** (z 0 to 65000): two. The first at meadow 13: crest from z 6706, lip 6728 (8.3 km of

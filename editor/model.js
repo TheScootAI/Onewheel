@@ -4,6 +4,7 @@
 
 import { KINDS, defaults, emptyDocument, freshId } from './schema.js';
 import { WORLD_KINDS, worldDefaults } from '../src/world/sections.js';
+import { grandHillDefaults } from '../src/world/land.js';
 
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
@@ -522,6 +523,59 @@ export class Model {
   resetWorld(kind) {
     if (!this.worldEdit(kind)) return;
     const list = (this.doc.world ?? []).filter((w) => w.kind !== kind);
+    this._exec(new SetWorldCommand(this.doc.world, list.length ? list : undefined, 'resetWorld'));
+  }
+
+  // --- a grand hill reshaped (doc.world: { kind: 'grandHill', scope: 'one', k, params }; one entry per hill, not tied to the zone) ---
+
+  /** The edit of the grand hill at slot k (13 or 61), or null when the world's own is kept. */
+  hillEdit(k) {
+    return (this.doc.world ?? []).find((w) => w.kind === 'grandHill' && w.k === k) ?? null;
+  }
+
+  /** Every number of grand hill k as the game would lay it: the edit's, else the world's own (land.js grandHillDefaults). */
+  hillParams(k) {
+    return { ...grandHillDefaults(k), ...(this.hillEdit(k)?.params ?? {}) };
+  }
+
+  /**
+   * Change numbers of grand hill k (patch { name: value }), clamped to WORLD_KINDS.grandHill's ranges and steps. Numbers equal to
+   * the world's own are left out; an edit left with none is removed. Returns whether the document changed.
+   */
+  setHillParams(k, patch) {
+    const own = grandHillDefaults(k);
+    if (!own) throw new Error(`setHillParams: there is no grand hill at slot ${k}`);
+    const spec = WORLD_KINDS.grandHill;
+    const next = this.hillParams(k);
+    for (const [q, v] of Object.entries(patch)) {
+      const ps = spec.params[q];
+      if (!ps) throw new Error(`setHillParams: ${q} is not a number of a grand hill`);
+      if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`setHillParams: ${q} must be a finite number`);
+      const c = Math.round(Math.min(ps.max, Math.max(ps.min, v)) / ps.step) * ps.step;
+      next[q] = Number(c.toFixed(4));
+    }
+    const params = {};
+    for (const q of Object.keys(spec.params)) if (next[q] !== own[q]) params[q] = next[q];
+    const list = clone(this.doc.world ?? []);
+    const i = list.findIndex((w) => w.kind === 'grandHill' && w.k === k);
+    if (!Object.keys(params).length) {
+      if (i !== -1) list.splice(i, 1);
+    } else if (i !== -1) {
+      list[i].params = params;
+    } else {
+      const ids = new Set(list.map((w) => w.id));
+      list.push({ id: freshId(ids, 'w'), kind: 'grandHill', op: 'edit', scope: 'one', k, params });
+    }
+    const after = list.length ? list : undefined;
+    if (JSON.stringify(after) === JSON.stringify(this.doc.world)) return false;
+    this._exec(new SetWorldCommand(this.doc.world, after, 'setWorld'));
+    return true;
+  }
+
+  /** Put grand hill k back to the world's own (its edit removed). */
+  resetHill(k) {
+    if (!this.hillEdit(k)) return;
+    const list = (this.doc.world ?? []).filter((w) => !(w.kind === 'grandHill' && w.k === k));
     this._exec(new SetWorldCommand(this.doc.world, list.length ? list : undefined, 'resetWorld'));
   }
 

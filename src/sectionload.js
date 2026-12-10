@@ -5,9 +5,9 @@
 // the same verdict the editor shows comes with it) and says what happened. It never throws: a missing
 // or broken document is { error }, and the game goes on as the normal ride. No three.js, no DOM: the
 // storage and the fetch are handed in (tests/sections.test.mjs).
-import { SECTION_DRAFT_KEY } from './world/sections.js';
+import { SECTION_DRAFT_KEY, parseSection, hillEditsOf } from './world/sections.js';
 import { sectionRidable } from './world/sectioncheck.js';
-import { trailAhead } from './world/land.js';
+import { trailAhead, setGrandHillEdits } from './world/land.js';
 import { LEAD, clearBefore } from './checkpoints.js';
 
 /** The text of the document `param` names, or throws an Error that says what was not there. */
@@ -48,6 +48,12 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
   }
   let check;
   try {
+    // a grand hill edit is laid first, before anything samples the world (land.js setGrandHillEdits: its fall is the datum)
+    setGrandHillEdits(hillEditsOf(parseSection(text)));
+  } catch (e) {
+    return { error: `Section not loaded: ${e.message.replace(/\n/g, ' ')}. Riding the normal trail.` };
+  }
+  try {
     check = sectionRidable(text, { keep: true });
   } catch (e) {
     return { error: `Section not loaded: ${e.message}. Riding the normal trail.` };
@@ -63,7 +69,7 @@ export async function loadSection(param, { storage = globalThis.localStorage, fe
     report,
     ok: check.ok,
     reasons: check.reasons,
-    summary: `section "${report.name}" · ${n} laid${report.dropped.length ? `, ${report.dropped.length} left out` : ''}${(report.world ?? []).filter((w) => !w.same).map((w) => ` · pump circuits ${w.fit}/${w.of} edited`).join('')}${check.ok ? '' : ' · may not be ridable'}`,
+    summary: `section "${report.name}" · ${n} laid${report.dropped.length ? `, ${report.dropped.length} left out` : ''}${(report.world ?? []).filter((w) => !w.same).map((w) => (w.kind === 'grandHill' ? ` · grand hill ${w.k} reshaped (${w.stats ? `${w.stats.h.toFixed(1)} m drop` : 'not found'})` : ` · pump circuits ${w.fit}/${w.of} edited`)).join('')}${check.ok ? '' : ' · may not be ridable'}`,
     warnings,
   };
 }

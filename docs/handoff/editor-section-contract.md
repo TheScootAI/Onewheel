@@ -39,6 +39,9 @@ the trail after it changes) or a blank course to author on is an open decision, 
 - The ride starts `LEAD` (80 m of trail, `src/checkpoints.js`) before `zone.a`, slid further back off a skills feature, ford or the like (`clearBefore`). `&z=<trail parameter>` starts
   somewhere else; `&start=ruts:2` (a checkpoint) also wins over the section's start.
 - Useful with it: `&controls=redwood` (capped at 25 mph), `&nosw` (no service worker while iterating).
+- A grand hill edit (`world`, kind `grandHill`) is laid with `setGrandHillEdits(hillEditsOf(doc))` BEFORE
+  `sectionRidable` / `setSection`, since it changes `datum` and the line; it throws once the world is sampled, so
+  the editor previews it (`grandHillPreview`, `grandHillDelta`) and never lays it.
 - The section is laid before anything samples the world, so a change needs a page load. The editor's
   "Test ride" should write the draft, then open `/?section=draft` (a new tab is fine).
 - The title screen's build line shows `section "<name>" · N laid, M left out`; a line at the top of the
@@ -56,7 +59,9 @@ the trail after it changes) or a blank course to author on is an open decision, 
 array of `{ id, kind, s, ... }` with a known `kind`, optional `curve` / `height` / `terrain` arrays, and an
 optional `world` array of edits to the world's own things (2026-12-05: `{ id, kind: 'pumpCircuit', op: 'edit',
 scope: 'all', params }`, one per kind, params in `WORLD_KINDS` ranges; not tied to the zone: it changes every pump
-circuit on the trail, `docs/features/editor.md` "Editing every pump circuit"). Every problem is one line of the
+circuit on the trail, `docs/features/editor.md` "Editing every pump circuit"; 2026-12-10: `{ id, kind:
+'grandHill', op: 'edit', scope: 'one', k, params }`, `k` the hill's place slot, one per hill, `docs/features/editor.md`
+"Reshaping a grand hill"). Every problem is one line of the
 thrown message.
 
 `setSection(doc)` (land.js) then **refuses the whole section** (throws, normal game) only when:

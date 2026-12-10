@@ -81,6 +81,25 @@ export const WORLD_KINDS = {
       berm: { label: 'Wall height (turns)', min: 0.6, max: 1.4, def: 1.3, step: 0.05, unit: 'm' },
     },
   },
+  // One grand hill reshaped (the owner: "I want to be able to make the adjustments in the editor, test ride it and then give you
+  // the new values though.  That is what the editor is for"): `scope: 'one'` and `k`, the hill's slot (13 or 61). Each param is
+  // land.js's own number of that name (`code`); `def` is null because the world's own differs by hill (land.js grandHillDefaults(k)).
+  // Laid when a ride loads, not over a sampled world (land.js setGrandHillEdits); everything beyond the hill lies as much lower as
+  // the hill falls further. docs/features/editor.md "Reshaping a grand hill".
+  grandHill: {
+    label: 'Grand hill',
+    scopes: ['one'],
+    target: 'k',
+    params: {
+      grade: { label: 'Face grade', code: 'HILL_LIST[k].grade', min: 0.1, max: 1.5, def: null, step: 0.01 },
+      face: { label: 'Face length (lip to foot, m of z)', code: 'HILL_LIST[k].face', min: 100, max: 260, def: null, step: 1, unit: 'm' },
+      plunge: { label: 'Plunge grade', code: 'HILL_PLUNGE', min: 0.2, max: 1.5, def: null, step: 0.01 },
+      plungeHold: { label: 'Plunge held for', code: 'HILL_PLUNGE_HOLD', min: 0, max: 80, def: null, step: 1, unit: 'm' },
+      lipR: { label: 'Lip radius (roll-over)', code: 'HILL_LIP_R', min: 5, max: 80, def: null, step: 1, unit: 'm' },
+      midR: { label: 'Plunge-to-face radius', code: 'HILL_MID_R', min: 5, max: 150, def: null, step: 1, unit: 'm' },
+      outR: { label: 'Foot radius', code: 'HILL_OUT_R', min: 10, max: 200, def: null, step: 1, unit: 'm' },
+    },
+  },
 };
 export const WORLD_KIND_KEYS = Object.keys(WORLD_KINDS);
 /** The world's own params of a kind ({ radius: 7, ... }). */
@@ -115,8 +134,10 @@ function normalizeWorld(w) {
   const spec = WORLD_KINDS[w.kind];
   const params = {};
   if (spec && w.params) for (const k of Object.keys(spec.params)) if (k in w.params) params[k] = w.params[k];
-  return { id: w.id, kind: w.kind, op: w.op, scope: w.scope, params };
+  return spec?.target ? { id: w.id, kind: w.kind, op: w.op, scope: w.scope, [spec.target]: w[spec.target], params } : { id: w.id, kind: w.kind, op: w.op, scope: w.scope, params };
 }
+/** A document's grand hill edits as land.js setGrandHillEdits takes them: [{ k, params }]. */
+export const hillEditsOf = (doc) => (doc?.world ?? []).filter((w) => w.kind === 'grandHill').map((w) => ({ k: w.k, params: { ...w.params } }));
 function checkWorld(arr, errors) {
   if (!Array.isArray(arr)) {
     errors.push('world must be an array');
@@ -140,8 +161,9 @@ function checkWorld(arr, errors) {
     }
     if (w.op !== 'edit') errors.push(`${at}.op must be "edit" (got ${JSON.stringify(w.op)})`);
     if (!spec.scopes.includes(w.scope)) errors.push(`${at}.scope must be ${spec.scopes.map((q) => JSON.stringify(q)).join(' or ')} (got ${JSON.stringify(w.scope)})`);
-    const target = `${w.kind}/${w.scope}`;
-    if (targets.has(target)) errors.push(`${at}: a second edit of every ${spec.label.toLowerCase()} (one entry each)`);
+    if (spec.target && !Number.isInteger(w[spec.target])) errors.push(`${at}.${spec.target} must be a whole number (which ${spec.label.toLowerCase()}: its slot)`);
+    const target = spec.target ? `${w.kind}/${w.scope}/${w[spec.target]}` : `${w.kind}/${w.scope}`;
+    if (targets.has(target)) errors.push(spec.target ? `${at}: a second edit of the ${spec.label.toLowerCase()} at ${spec.target} ${w[spec.target]} (one entry each)` : `${at}: a second edit of every ${spec.label.toLowerCase()} (one entry each)`);
     targets.add(target);
     if (!isPlainObject(w.params)) {
       errors.push(`${at}.params must be an object`);

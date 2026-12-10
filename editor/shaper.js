@@ -10,6 +10,7 @@ import {
   trailHeight,
   trailLength,
   trailX,
+  grandHillDelta,
 } from './world.js';
 
 // The bells, the zone's fade and the sideways / height falloffs are the game's own (src/world/sections.js):
@@ -43,6 +44,12 @@ export function createShaper(doc) {
   if (hasCurve) for (let z = zone.a; z <= zone.b; z += 0.5) cmax = Math.max(cmax, Math.abs(evalLocalBells(zone.a, zone.b, curvePts, z, DEFAULT_CURVE_SPAN).v));
   const shiftOutM = shiftOut(cmax);
   const hasHeight = heightPts.length > 0 && zone.b > zone.a;
+  // a grand hill reshaped (doc.world, kind 'grandHill'): the game lays it when a ride loads (its fall is the datum, land.js
+  // setGrandHillEdits); here it is previewed as land.js grandHillDelta: how much the land at z rises or falls, ground and tread alike
+  const hillEdits = (doc?.world ?? []).filter((w) => w.kind === 'grandHill').map((w) => ({ k: w.k, params: w.params }));
+  const hillDy = hillEdits.length ? grandHillDelta(hillEdits) : null;
+  const hasHill = hillDy !== null;
+  const hillAt = hasHill ? hillDy : () => 0;
 
   const curveAt = (s) => (hasCurve ? evalLocalBells(zone.a, zone.b, curvePts, s, DEFAULT_CURVE_SPAN) : { v: 0, dv: 0, ddv: 0 });
   const heightOffAt = (s) => (hasHeight ? evalLocalBells(zone.a, zone.b, heightPts, s, DEFAULT_HEIGHT_SPAN) : { v: 0, dv: 0, ddv: 0 });
@@ -92,7 +99,7 @@ export function createShaper(doc) {
 
   /** Trail height at parameter `s` including local trail height bells and any terrain mound reaching the tread. */
   const heightAt = (s) => {
-    const base = trailHeight(s);
+    const base = trailHeight(s) + hillAt(s);
     const dy = heightOffAt(s).v;
     if (!hasMounds) return base + dy;
     return base + dy + moundOffsetAt(xAt(s), s);
@@ -112,7 +119,7 @@ export function createShaper(doc) {
    */
   const groundAt = (x, z, out) => {
     if (!hasCurve && !hasHeight && !hasMounds) {
-      return groundHeight(x, z, out);
+      return groundHeight(x, z, out) + hillAt(z);
     }
     const cOff = curveAt(z).v;
     const hOff = heightOffAt(z).v;
@@ -135,13 +142,13 @@ export function createShaper(doc) {
     if (hasMounds) {
       y += moundOffsetAt(x, z);
     }
-    return y;
+    return y + hillAt(z);
   };
 
   /** Surface height (uses groundAt when shaped, or real surfaceHeight when unshaped). */
   const surfaceAt = (x, z, out) => {
     if (!hasCurve && !hasHeight && !hasMounds) {
-      return surfaceHeight(x, z, out);
+      return surfaceHeight(x, z, out) + hillAt(z);
     }
     const baseSurf = surfaceHeight(x, z);
     const baseGnd = groundHeight(x, z);
@@ -211,6 +218,8 @@ export function createShaper(doc) {
     hasCurve,
     hasHeight,
     hasMounds,
+    hasHill,
+    hillAt,
     mounds,
     xAt,
     dxAt,

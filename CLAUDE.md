@@ -145,6 +145,7 @@ src/
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
 tests/
   steersens.test.mjs  board sensitivity
+  hilledit.test.mjs hilledit-world.mjs  a grand hill reshaped from the editor
   trip.test.mjs tripfauna.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
@@ -254,7 +255,6 @@ Details: `friends.md`.
 
 ### Menu music
 (the owner: "Add some menu music"; "Forget we ever used suno.  Eleven labs is all we should be using from now on": all audio is ElevenLabs only; then "Music should start on the art style select screen": its first tap, `index.html`; `Sound.music` adopts it.) `menumusic.js`, `audio.js`, `music/menu.mp3`; `menumusic.test`.
-Must not break: title screen and Workshop only, never riding / paused / over / tutorial; no on / off control.
 Details: `menu-music.md`.
 
 ### Taunt
@@ -291,13 +291,11 @@ Details: `voices.md`; recording log `docs/voices.md`.
 
 ### Pile-ups
 (the owner: "Build it on the main game and it is if anyone falls and anyone else hits that player or board, they go down too. Anyone could hit anyone...it can be funny actually. Should have dialogs for it as well.") `src/pileup.js`, `buddy.js` `_avoid`, `chatter.js`; `pileup.test`.
-Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
 Then "Then have a setting to make it so riders can collide with other riders to make passing harder.": "Riders collide setting option should be on the Friends tab.  When selecting friends can decide if they can collide or not"; "and when I ride into another rider, they should go down too": a Friends step switch (`ridersCollide`, off; `?collide=1`). Then "i am running into others and no one is going down now.  maybe tweek it a bit.": from 3.5 mph closing both go down. Then "The rider collisions need a bit of forgiveness.  A bit." then "I think hitting arms should not count as collision with riders.  That alone would help a lots." then "And then anything under 10mph should not count": boards touching only (`BUMP_GAP` 0.46), under 10 mph closing nothing, from it both down, friends the same (`CRASH_V`).
 Details: `pileups.md`.
 
 ### Wildlife, Bigfoot
 (the owner: "Add some animals. Deer, a bear, squirrels, etc."; "Add bigfoot as an animal": rare, a glimpse in the trees or crossing far ahead) `world/fauna.js` (logic), `critters.js`, `wildlife.js`; `fauna.test`, `bigfoot.test`.
-Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.
 Details: `wildlife.md`.
 
 ### Pop-in
@@ -361,7 +359,6 @@ Details: `headlight.md`.
 
 ### Step off at a stop, quick stop
 (the owner: "Is it possible that when a rider stops he steps off the board and the board drops to it's resting position. They can keep their rear foot on and take the other foot off and put their hands on their hips? Or maybe there is a button to do it, which would allow us to try to perform a quick stop. and then when I press forward he puts his front foot back on and goes.") `rider/stepoff.js`, `physics.js` `QS_*`, `rider.js`; `stepoff.test`.
-Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
 Then: "The foot off at a stop is great, but the rider steps off backwards and face forward, not foot forward.  Although if you want to leave that animation for Trooper and the Robot, it might be their signature moves?   Also, the stop button is good, but if I press that, it should be a hard slam of the back down to the ground and it will scrape like the downhill adjustments you are doing and it will stop faster because it has the motor and the drag stopping you.  Then the foot comes off right before it stops and you are so cool." Then "i meant left!   It is at the right distance though.  Just wrong side of the board.  And they should start in this position when the game starts.". Then "When riding switch and i hit stop the back foot needs to be the one to stop.  Right now it is making the front food slam down.": the trailing end and foot (`StepOff.end`).
 Details: `step-off.md`.
 
@@ -422,6 +419,7 @@ Must not break: the game never imports `editor/`; no section = the base world; n
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07.
 Trees (the owner: "Can I place trees as well?"). Test ride off while anything is dropped (the owner: "I should not be able to do a test run").
 Pump circuits (the owner: "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor."; "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.  I wanted to make it bigger and maybe even change the shape some."): `world` edits all; `worldedit.test`.
+Grand hills (the owner: "I want to be able to make the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is for"): `grandHill` edits, laid before sampling (`setGrandHillEdits`); "Copy values for Claude"; `hilledit.test`.
 Details: `editor.md`.
 
 ### Learn to ride (tutorial)

@@ -214,6 +214,7 @@ tests. It does not work for what is IN the ground or the line (mountains, the Si
 bridges, pump tracks, flow sections, grand hills, steep drops and long steeps, the trail's own berms and bends):
 those are `groundHeight` and `trailX` themselves, and hiding them means a second world function. The other
 route is a blank course (`?course=`) to author on, which costs nothing in the main game.
+(2026-12-10: a grand hill can now be RESHAPED, not cleared: "Reshaping a grand hill" below.)
 
 ## Trees (2026-12-03)
 
@@ -399,3 +400,67 @@ From "Trail editor sections":
 Trees (the owner: "Can I place trees as well?"). Test ride off while anything is dropped (the owner: "I should not be able to do a test run").
 Pump circuits (the owner: "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor."; "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.  I wanted to make it bigger and maybe even change the shape some."): `world` edits all; `tests/worldedit.test.mjs`.
 ```
+
+## Reshaping a grand hill (2026-12-10)
+
+The owner: "I want to be able to make the adjustments in the editor, test ride it and then give you the new
+values though.  That is what the editor is for". Before this, every sculpt near a grand hill was refused ("its
+30 m either way would lift the grand hill at 6706") and the hill itself could not be touched.
+
+**In the editor.** Real trail lists "Grand hill (52 m drop, 26% face)"; click it. The inspector ("Grand hill at
+6706 (slot 13)") has a slider per number, each captioned with its land.js name, a summary (drop, length, steepest
+over 4 m, the plunge, air from what speed, run-out, grooves, each "was" the world's own), the verdict, **Frame**
+(a low side view), **Reset to the world's own**, **Ride this hill** (from 80 m before the crest; off while the
+verdict has an error) and **Copy values for Claude**: a text block with the hill's slot and z, every changed
+number as `land.js name: old -> new` (the shared ones marked "shared by both hills today"), what it comes to, the
+verdict, and the section entry as JSON. Sliders preview live in 3D and in the profile (the world's own line
+dashed, the hill's zone shaded, dashed lip and foot). A refused sculpt over a hill says where to go instead.
+
+**The numbers** (`WORLD_KINDS.grandHill`, scope `one`, target `k` = the place slot; each param's `code` is its
+land.js name; defaults are the world's own, read by `grandHillDefaults(k)`):
+
+| param | land.js | default | range |
+| --- | --- | --- | --- |
+| `grade` face grade | `HILL_LIST[k].grade` | 0.26 (both) | 0.1 to 1.5 |
+| `face` lip to foot, m of z | `HILL_LIST[k].face` | 196 (k 13), 188 (k 61) | 100 to 260 |
+| `plunge` grade at the top | `HILL_PLUNGE` | 0.48 | 0.2 to 1.5 |
+| `plungeHold` m the plunge is held | `HILL_PLUNGE_HOLD` | 10 | 0 to 80 |
+| `lipR` roll-over radius | `HILL_LIP_R` | 25 | 5 to 80 |
+| `midR` plunge-to-face radius | `HILL_MID_R` | 40 | 5 to 150 |
+| `outR` foot radius | `HILL_OUT_R` | 60 | 10 to 200 |
+
+Read only, from them: the drop `h`, the length, the plunge's fall, the fall beyond. The world's own hill 13:
+52.1 m over 197 m of trail, steepest 48%, plunge 30.8 m falling 11.0 m, air from 35 mph, run-out 102 m, 7 grooves.
+
+**How (why not an overlay).** A grand hill's fall is in `datum(z)`, so everything past it lies lower, and its
+`face` moves the meander's end and so the line: not something a wrapper over `base*` can add. So the edit is
+laid like `setCourse` / `setGrandHills`, before anything samples the world: `setGrandHillEdits(list)` (land.js)
+swaps the numbers `hillParams(def)` reads, and throws once a cache is filled. The game's `?section=` load
+(`sectionload.js`) and `tools/section_check.mjs` call it with `hillEditsOf(doc)` before `sectionRidable`. The
+editor, which has sampled its world, never lays it: it previews with the pure, uncached `grandHillPreview(k,
+params)` and `grandHillDelta(list)` (the D table's difference in the zone and the change of fall past it, added
+in `editor/shaper.js`); against the laid world it is 5 mm off at worst, 2 cm on the tread with a face change.
+`buildGrandHill` / `makeHillLine` are the old bodies with the numbers passed in, so no edit is bit for bit the
+world. Pickers read places and counts, which do not change, so the phantoms and every list stay where they are.
+
+**The verdict** comes from the hill's own profile (`sectioncheck.js` `hillReasons`), since once laid the base
+IS the edited hill: `hill-shape` (error: plunge under the face grade, or the parts do not fit the face),
+`hill-runout` (error: under `HILL_RUNOUT_MIN` 50 m of flat past the foot before the next place), `hill-grade`
+(error over `SECTION_GRADE_MAX` 1.5) or `hill-steep` (warn over `SECTION_GRADE_WARN` 1.07), `hill-step` (error:
+over `STEP_MAX` in 0.25 m, about grade 1.2), `hill-air` (warn: the lip throws you under 20 mph), `hill-ruts`
+(warn: no grooves). One edit per hill; a hill edit is not tied to the zone.
+
+**Measured** (`section_check --ride`): the fixture (grade 0.34, plunge 0.7, hold 14) 71.4 m drop, steepest 70%,
+ridden through at 16.6 mph; 0.5 / 0.9 97.1 m, through; 0.8 / 1.1 / lipR 15 warns `hill-steep`, 139 m, through;
+face 230 81.5 m, through; 0.6 / 0.5 `hill-shape`; face 260 `hill-runout` (248 is the most for hill 13); 1.3 / 1.4
+`hill-step`. With the fixture the world is unchanged up to z 6700, x everywhere, and past z 7026 every height
+is one constant (the change of fall); hill 61 and every placement list are the same. A new `face` (the foot moves) keeps
+the line and every list outside the zone too, and the land off the tread past it one constant lower; the tread
+itself is up to 10.5 cm off that constant (face 120; 1.9 cm at 248) for the first 400 m of the mountain after
+hill 13, which starts from the tread at its foot. Smooth, no step, and not in the editor's preview.
+
+Tests: `tests/hilledit.test.mjs` (harness `tests/hilledit-world.mjs`, fixture
+`tests/fixtures/section-grandhill.json`). Checked end to end in headless Chromium: two sliders moved in the
+inspector, **Ride this hill** and **Test ride** each wrote the draft and opened `/?section=draft&z=6626`, which
+loaded with "grand hill 13 reshaped (76.9 m drop)" and no page errors; the copied text matched the sliders. Not
+verified: the feel of a reshaped hill, frame rate and the phone (no GPU).

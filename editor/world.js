@@ -44,6 +44,10 @@ import {
   SECTION_UNBUILT,
   setSection,
   getSection,
+  grandHillPreview,
+  grandHillDelta,
+  grandHillDefaults,
+  HILL_PARAM_CODE,
 } from '../src/world/land.js';
 import { SECTION_FORMAT, SECTION_VERSION, SECTION_START } from '../src/world/sections.js';
 import { trailSkills, trailBeams } from '../src/world/skillplan.js';
@@ -74,6 +78,10 @@ export {
   SECTION_UNBUILT,
   CIRCUIT_LAP,
   CIRCUIT_SHAPE,
+  grandHillPreview,
+  grandHillDelta,
+  grandHillDefaults,
+  HILL_PARAM_CODE,
 };
 
 /**
@@ -269,7 +277,7 @@ const REAL_SOURCES = [
   {
     kind: 'hill',
     fn: trailGrandHills,
-    map: (d) => ({ s: d.s, s0: d.a ?? d.s, s1: d.e ?? d.b ?? d.s + 60, label: `Grand hill` }),
+    map: (d) => ({ s: d.s, s0: d.a, s1: d.b, label: `Grand hill (${d.h.toFixed(0)} m drop, ${Math.round(d.grade * 100)}% face)` }),
   },
   {
     kind: 'ruts',

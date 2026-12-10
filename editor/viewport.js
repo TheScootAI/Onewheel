@@ -341,6 +341,7 @@ export class Viewport {
       curve: doc?.curve ?? [],
       height: doc?.height ?? [],
       terrain: doc?.terrain ?? [],
+      hills: (doc?.world ?? []).filter((w) => w.kind === 'grandHill'), // (a reshaped grand hill moves the ground: shaper.js hillAt)
     });
     if (sig !== this._shapeSig || !this._terrainMesh) {
       this._shapeSig = sig;
@@ -524,8 +525,22 @@ export class Viewport {
     } else if (kind === 'world') {
       const c = this._worldCircuit();
       if (c) return this.focusCircuit(c);
+    } else if (kind === 'hill') {
+      const h = this.real.find((f) => f.kind === 'hill' && f.data.k === id);
+      if (h) return this.focusHill(h);
     }
     this.frameRange();
+  }
+
+  /** Frame a grand hill (its Real trail entry): from the side, the whole face from the crest to the foot. */
+  focusHill(h) {
+    const s = (h.data.s + h.data.end) / 2;
+    const p = this.shaper.pointAt(s, 0);
+    const dist = Math.max(120, (h.data.end - h.data.s) * 0.95);
+    this.controls.target.set(p.x, p.y, p.z);
+    if (this.isTopDown) this.camera.position.set(p.x, p.y + dist * 1.4, p.z - 0.1);
+    else this.camera.position.set(p.x + dist * 0.95, p.y + dist * 0.12, p.z - dist * 0.08); // (low, from the side: the fall shows)
+    this.controls.update();
   }
 
   frameRange() {
@@ -1758,6 +1773,30 @@ export class Viewport {
       }
     }
 
+    // The selected grand hill: its zone, and the lip and the foot of its face as the edit makes them.
+    if (this.selected?.kind === 'hill') {
+      const h = this.real.find((f) => f.kind === 'hill' && f.data.k === this.selected.id);
+      if (h) {
+        const a = Math.max(this.z0, h.data.a);
+        const b = Math.min(this.z1, h.data.b);
+        if (b > a) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.10)';
+          ctx.fillRect(toX(a), padT, toX(b) - toX(a), plotH);
+        }
+        const foot = this.hillFoot ?? h.data.end;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.7)';
+        ctx.setLineDash([2, 3]);
+        for (const z of [h.data.s, foot]) {
+          if (z < this.z0 || z > this.z1) continue;
+          ctx.beginPath();
+          ctx.moveTo(toX(z), padT);
+          ctx.lineTo(toX(z), padT + plotH);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    }
+
     // Horizontal elevation gridlines.
     ctx.strokeStyle = '#242c35';
     ctx.lineWidth = 1;
@@ -1774,7 +1813,7 @@ export class Viewport {
     }
 
     // Dashed original baseline elevation when trail height or mounds modify the tread.
-    if (this.shaper.hasHeight || this.shaper.hasMounds) {
+    if (this.shaper.hasHeight || this.shaper.hasMounds || this.shaper.hasHill) {
       ctx.save();
       ctx.strokeStyle = 'rgba(200, 180, 140, 0.4)';
       ctx.lineWidth = 1.2;
