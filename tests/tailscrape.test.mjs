@@ -14,7 +14,10 @@ import { STEEP_LINES } from '../tools/voices.mjs';
 import { wrapAngle } from '../src/util.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT, MPH } from './helpers.mjs';
 
-const HILL = trailGrandHills(0, 31200)[0]; // s 6728
+// The mechanic's own checks ride hill 61 (s 31708: the 48 % plunge and 26 % face it was tuned on); hill 13 (s 6728) is the owner's
+// steep, short one from the trail editor (76 % plunge, 54 % face: "Here are the settings i just tested"), checked on its own below.
+const HILL = trailGrandHills(0, 40000)[1]; // s 31708
+const HILL13 = trailGrandHills(0, 31200)[0]; // s 6728
 const LONG = trailLongSteeps(0, 31200)[1]; // s 13163
 const mph = (m) => m / MPH;
 
@@ -55,7 +58,8 @@ const commit = (extra = 0.15) => (sim) => Math.min(1, sim.tailNeed + extra);
 test('the numbers hang together: the tail touches at 20.5 degrees, a not-braking rider from 37%, a hard braker from 26%', () => {
   assert.ok(Math.abs(TAIL_TOUCH - 0.357) < 1e-9, 'measured from the board model (tools: see tail-drag.md)');
   assert.ok(Math.tan(TAIL_TOUCH) > 0.37 && Math.tan(TAIL_TOUCH) < 0.38);
-  assert.ok(HILL && LONG, 'a grand hill and a long steep in the first 31 km');
+  assert.ok(HILL && HILL13 && LONG, 'both grand hills and a long steep');
+  assert.deepEqual([HILL13.s, HILL.s], [6728, 31708]);
 });
 
 test('ordinary trail and a mountain never scrape, riding at pace or braking hard down every descent', () => {
@@ -174,6 +178,25 @@ test('Redwood: the same sticks, capped at 25 mph: full stick down the grand hill
   assert.ok(r.maxV < REDWOOD_MAX + 0.5, `${(r.maxV * MPH).toFixed(1)} mph`);
   const stop = board(HILL.s + 12, { redwood: true });
   assert.equal(ride(stop, hold(0), { secs: 8 }).cause, 'tail');
+});
+
+test("hill 13, the owner's (76 % plunge, 54 % face): stopped it throws you within a second; committing gets down clean; holding it back at 12 mph does not", () => {
+  // (measured 2026-12-10: stopped, down in 0.93 s; a commit within 0.7 s recovers, at 0.9 s it is too late; committed from 12 mph
+  // it never scrapes and peaks at 26 mph, under the 30 mph nosedive; holding 12 or 15 mph falls to the tail, 18 scrapes but holds;
+  // Redwood's full stick, capped at 25 mph, scrapes (0.57) but never falls)
+  const stuck = ride(board(HILL13.s + 12), hold(0), { secs: 8 });
+  assert.equal(stuck.cause, 'tail');
+  assert.ok(stuck.t > 0.5 && stuck.t < 2, `${stuck.t.toFixed(2)} s`);
+  const rec = ride(board(HILL13.s + 12), (s, t) => (t < 0.5 ? hold(0)(s) : commit(0.2)(s)), { untilS: HILL13.s + 70 });
+  assert.equal(rec.cause, null, `a commit after 0.5 s: ${rec.cause}`);
+  const c = ride(board(HILL13.s - 5, { v0: 5.4 }), commit(0.15), { secs: 30, untilS: HILL13.end + 5 });
+  assert.equal(c.cause, null, `committed: ${c.cause}`);
+  assert.ok(c.maxScrape < 0.15, `committed: scrape ${c.maxScrape.toFixed(2)}`);
+  assert.ok(c.maxV > mph(20) && c.maxV < mph(29), `committed: ${(c.maxV * MPH).toFixed(1)} mph at most`);
+  assert.equal(ride(board(HILL13.s - 30, { v0: mph(12) }), hold(mph(12)), { secs: 30, untilS: HILL13.end }).cause, 'tail', 'held back at 12 mph');
+  const rw = ride(board(HILL13.s - 5, { v0: 5.4, redwood: true }), () => 1, { secs: 30, untilS: HILL13.end + 5 });
+  assert.equal(rw.cause, null, `Redwood full stick: ${rw.cause}`);
+  assert.ok(rw.maxV < REDWOOD_MAX + 0.5);
 });
 
 test('a fall to the tail starts again above the face, not on it', () => {

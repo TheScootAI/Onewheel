@@ -1,7 +1,7 @@
 {
   "format": "trailfloat-section",
   "version": 0,
-  "name": "Steeper grand hill",
+  "name": "Gentler grand hill",
   "author": "tests",
   "zone": { "a": 6640, "b": 7020 },
   "features": [],

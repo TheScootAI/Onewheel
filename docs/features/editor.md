@@ -421,16 +421,20 @@ land.js name; defaults are the world's own, read by `grandHillDefaults(k)`):
 
 | param | land.js | default | range |
 | --- | --- | --- | --- |
-| `grade` face grade | `HILL_LIST[k].grade` | 0.26 (both) | 0.1 to 1.5 |
-| `face` lip to foot, m of z | `HILL_LIST[k].face` | 196 (k 13), 188 (k 61) | 100 to 260 |
-| `plunge` grade at the top | `HILL_PLUNGE` | 0.48 | 0.2 to 1.5 |
-| `plungeHold` m the plunge is held | `HILL_PLUNGE_HOLD` | 10 | 0 to 80 |
-| `lipR` roll-over radius | `HILL_LIP_R` | 25 | 5 to 80 |
-| `midR` plunge-to-face radius | `HILL_MID_R` | 40 | 5 to 150 |
-| `outR` foot radius | `HILL_OUT_R` | 60 | 10 to 200 |
+| `grade` face grade | `HILL_LIST[k].grade` | 0.54 (k 13), 0.26 (k 61) | 0.1 to 1.5 |
+| `face` lip to foot, m of z | `HILL_LIST[k].face` | 141 (k 13), 188 (k 61) | 100 to 260 |
+| `plunge` grade at the top | `HILL_LIST[13].shape.plunge` / `HILL_PLUNGE` | 0.76 (k 13), 0.48 (k 61) | 0.2 to 1.5 |
+| `plungeHold` m the plunge is held | `HILL_PLUNGE_HOLD` | 10 (both) | 0 to 80 |
+| `lipR` roll-over radius | `HILL_LIST[13].shape.lipR` / `HILL_LIP_R` | 16 (k 13), 25 (k 61) | 5 to 80 |
+| `midR` plunge-to-face radius | `HILL_LIST[13].shape.midR` / `HILL_MID_R` | 48 (k 13), 40 (k 61) | 5 to 150 |
+| `outR` foot radius | `HILL_LIST[13].shape.outR` / `HILL_OUT_R` | 49 (k 13), 60 (k 61) | 10 to 200 |
 
-Read only, from them: the drop `h`, the length, the plunge's fall, the fall beyond. The world's own hill 13:
-52.1 m over 197 m of trail, steepest 48%, plunge 30.8 m falling 11.0 m, air from 35 mph, run-out 102 m, 7 grooves.
+A row's `shape` overrides the shared constants for that hill (`hillParamCode(k, q)` names where each lives; the
+inspector's captions and the copied text use it). Hill 13's are the owner's, tested here and baked in on 2026-12-10
+("Here are the settings i just tested"; `tests/fixtures/section-grandhill-owner.json`, now an edit equal to the
+world's own: `docs/features/grand-hills.md`). Read only, from them: the drop `h`, the length, the plunge's fall, the
+fall beyond. The world's own hill 13: 71.0 m over 142 m of trail, steepest 76%, plunge 32.7 m falling 19.2 m, air
+from 28 mph, run-out 157 m, 6 grooves (until 2026-12-10: 52.1 m over 197 m, 48%, 30.8 m falling 11.0, 35 mph, 102 m, 7).
 
 **How (why not an overlay).** A grand hill's fall is in `datum(z)`, so everything past it lies lower, and its
 `face` moves the meander's end and so the line: not something a wrapper over `base*` can add. So the edit is
@@ -450,14 +454,17 @@ IS the edited hill: `hill-shape` (error: plunge under the face grade, or the par
 over `STEP_MAX` in 0.25 m, about grade 1.2), `hill-air` (warn: the lip throws you under 20 mph), `hill-ruts`
 (warn: no grooves). One edit per hill; a hill edit is not tied to the zone.
 
-**Measured** (`section_check --ride`): the fixture (grade 0.34, plunge 0.7, hold 14) 71.4 m drop, steepest 70%,
-ridden through at 16.6 mph; 0.5 / 0.9 97.1 m, through; 0.8 / 1.1 / lipR 15 warns `hill-steep`, 139 m, through;
+**Measured** (`section_check --ride`), against hill 13 as it was until 2026-12-10 (0.26 / 196 / 0.48): the fixture (grade 0.34, plunge 0.7, hold 14) 71.4 m drop, steepest 70%,
+ridden through at 16.6 mph (against the owner's hill 13 since, the same fixture is gentler: 53.7 m, through at 16.6 mph; the owner's
+own file: 71.0 m, through at 17.6 mph, no warnings); 0.5 / 0.9 97.1 m, through; 0.8 / 1.1 / lipR 15 warns `hill-steep`, 139 m, through;
 face 230 81.5 m, through; 0.6 / 0.5 `hill-shape`; face 260 `hill-runout` (248 is the most for hill 13); 1.3 / 1.4
 `hill-step`. With the fixture the world is unchanged up to z 6700, x everywhere, and past z 7026 every height
 is one constant (the change of fall); hill 61 and every placement list are the same. A new `face` (the foot moves) keeps
 the line and every list outside the zone too, and the land off the tread past it one constant lower; the tread
 itself is up to 10.5 cm off that constant (face 120; 1.9 cm at 248) for the first 400 m of the mountain after
-hill 13, which starts from the tread at its foot. Smooth, no step, and not in the editor's preview.
+hill 13, which starts from the tread at its foot. Smooth, no step, and not in the editor's preview. (From the owner's
+hill 13, face 141: 2.2 cm at face 120, 6.6 at 248, 10.7 at 230; the preview is off the laid tread by up to 11.2 cm at
+z 7024, the zone's last metres, for face 230, 5.9 cm for 175.)
 
 Tests: `tests/hilledit.test.mjs` (harness `tests/hilledit-world.mjs`, fixture
 `tests/fixtures/section-grandhill.json`). Checked end to end in headless Chromium: two sliders moved in the

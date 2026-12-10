@@ -2814,8 +2814,8 @@ function rutAhead(s, ahead = 40) {
 // The owner, of the long steeps: "And you still are not getting what i mean my a long steep hill.
 // Leave what you have, add two more spots though that are like THIS." (two photos: a bare grassy
 // hillside with one long straight dirt line and its ruts running straight down the face). A grand
-// hill is a whole hillside: a crest, a straight face of 250 m and more of trail at one steady grade
-// (0.25 and 0.26), a transition and a run-out at the foot, the grass open and treeless across it.
+// hill is a whole hillside: a crest, a straight face at one steady grade (hill 61: 0.26 over about 190 m of trail; hill 13, the owner's
+// from the trail editor: 0.54 over 142 m), a transition and a run-out at the foot, the grass open and treeless across it.
 // See docs/features/grand-hills.md before changing anything here.
 //   * Two of them, no more (the owner asked for two spots), each in the one window of its stretch
 //     that nothing else uses: meadows 13 and 61, from just past the brush run / steep drop before
@@ -2839,7 +2839,10 @@ const HILL_LIST = [
   // `skill`, `slow`: the skills feature and the boulder garden that stood here before (skillplan.js and slowplan.js count them, unplaced,
   // so every later one stays as it was)
   // `face`: m of z from the lip to the foot of the face (about 190 m of trail); `meander`: [amplitude m, wavelength m of z] of the line's swing down the face
-  { k: 13, a: 6706, grade: 0.26, face: 196, meander: [1.0, 76], weave: [0.7, 56, 0.6], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'seesaw', s: 6863 } }, // (the brush run before it ends at 6664; no garden since gardens are 80 m at least: the one that stood here, 6868..6930, was 41 m, and the skills feature was a drop at 6851 beside it)
+  // `shape`: this hill's own profile numbers where they are not the shared ones (HILL_PLUNGE, HILL_PLUNGE_HOLD, HILL_LIP_R, HILL_MID_R,
+  // HILL_OUT_R), by the editor's names. Hill 13's are the owner's, tested in the trail editor and handed over (2026-12-10: "Here are the
+  // settings i just tested"): grade 0.54, face 141, plunge 0.76, lipR 16, midR 48, outR 49 (until then 0.26, 196 and the shared ones).
+  { k: 13, a: 6706, grade: 0.54, face: 141, shape: { plunge: 0.76, lipR: 16, midR: 48, outR: 49 }, meander: [1.0, 76], weave: [0.7, 56, 0.6], side: 1, line: [12.45, 0.028, 0], ramps: [40, 60], skill: { kind: 'seesaw', s: 6863 } }, // (the brush run before it ends at 6664; no garden since gardens are 80 m at least: the one that stood here, 6868..6930, was 41 m, and the skills feature was a drop at 6851 beside it)
   { k: 61, a: 31686, grade: 0.26, face: 188, meander: [0.9, 72], weave: [0.7, 52, 2.1], side: -1, line: [58.97, -0.147, -0.0025], ramps: [40, 45], skill: { kind: 'wave', s: 31928 } }, // (the steep drop before it: its footprint ends at 31644)
 ];
 let HILL_DEFS = HILL_LIST; // (setGrandHills(false) empties it: tests/grandhill.test.mjs checks the snapshots above against the world without them)
@@ -2857,7 +2860,8 @@ const HILL_CREST = 22; // m of z from the start of the zone to the lip
 // The drop into it (the owner: "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop
 // into it I think."): the lip rolls over on HILL_LIP_R into a plunge at HILL_PLUNGE, held HILL_PLUNGE_HOLD m, then eases on HILL_MID_R
 // to the face's own grade; the foot's transition is on HILL_OUT_R. The slope is piecewise linear in metres of trail: no step, no kink.
-const HILL_LIP_R = 25; // m: the radius the lip rolls over on (no air below about 15 m/s)
+// (shared: a HILL_LIST row's `shape` gives a hill its own; hill 13 has plunge 0.76, lipR 16, midR 48, outR 49)
+const HILL_LIP_R = 25; // m: the radius the lip rolls over on (no air below about 15 m/s; hill 13's 16 m: about 12.5 m/s)
 const HILL_PLUNGE = 0.48; // the plunge's grade
 const HILL_PLUNGE_HOLD = 10; // m of trail held at it
 const HILL_MID_R = 40; // m: the radius the plunge eases onto the face on
@@ -2882,23 +2886,30 @@ export const HILL_SIGN_LEAD = 45; // m of trail from the GRAND HILL sign to the 
 // docs/features/editor.md "Reshaping a grand hill"). The owner: "I want to be able to make the adjustments in the editor, test
 // ride it and then give you the new values though.  That is what the editor is for". The params are this file's own numbers by
 // their names: `grade` and `face` from the hill's HILL_LIST row, and the profile's HILL_PLUNGE, HILL_PLUNGE_HOLD, HILL_LIP_R,
-// HILL_MID_R, HILL_OUT_R (shared by both hills today: an edit gives one hill its own). A hill's fall is in the datum (everything
+// HILL_MID_R, HILL_OUT_R (shared, under a row's own `shape`: hill 13's; an edit gives one hill its own). A hill's fall is in the datum (everything
 // beyond it lies lower) and its face's length moves the line's meander, so an edit is not an overlay: it is laid like setGrandHills,
 // before anything samples the world (setGrandHillEdits: the game's ?section= load, a section_check child). In a world already
 // sampled (the editor) it is never laid; the editor previews it with grandHillPreview / grandHillDelta (the same maths, kept nowhere).
-/** The profile's numbers a grand hill edit may change, by its params' names (the world's own: both hills). */
+/** The profile's shared numbers a grand hill edit may change, by its params' names (a HILL_LIST row's `shape` overrides them: hill 13's). */
 export const HILL_SHAPE = Object.freeze({ plunge: HILL_PLUNGE, plungeHold: HILL_PLUNGE_HOLD, lipR: HILL_LIP_R, midR: HILL_MID_R, outR: HILL_OUT_R });
 /** Each param's name in this file (for the editor's "Copy values for Claude"). */
 export const HILL_PARAM_CODE = Object.freeze({ grade: 'HILL_LIST[k].grade', face: 'HILL_LIST[k].face', plunge: 'HILL_PLUNGE', plungeHold: 'HILL_PLUNGE_HOLD', lipR: 'HILL_LIP_R', midR: 'HILL_MID_R', outR: 'HILL_OUT_R' });
+/** Where hill k's number `q` lives in this file: its HILL_LIST row's own (`HILL_LIST[k].shape.plunge`) or the shared constant. */
+export function hillParamCode(k, q) {
+  const def = HILL_LIST.find((d) => d.k === k);
+  return def?.shape && q in def.shape ? `HILL_LIST[k].shape.${q}` : HILL_PARAM_CODE[q];
+}
 const hillEdits = new Map(); // k -> the params an edit gives (only those that differ from the world's own)
+/** A HILL_LIST row's own numbers: its grade and face, the shared profile, its own `shape` over it. */
+const hillOwn = (def) => ({ grade: def.grade, face: def.face, ...HILL_SHAPE, ...(def.shape ?? {}) });
 /** A HILL_LIST row's numbers, with the edit laid for it (if any). */
 function hillParams(def) {
-  return { grade: def.grade, face: def.face, ...HILL_SHAPE, ...(hillEdits.get(def.k) ?? {}) };
+  return { ...hillOwn(def), ...(hillEdits.get(def.k) ?? {}) };
 }
 /** The world's own numbers of the grand hill at slot k (null: no grand hill there): { grade, face, plunge, plungeHold, lipR, midR, outR }. */
 export function grandHillDefaults(k) {
   const def = HILL_LIST.find((d) => d.k === k);
-  return def ? { grade: def.grade, face: def.face, ...HILL_SHAPE } : null;
+  return def ? hillOwn(def) : null;
 }
 /** The grand hills' slots (13, 61) and their zones / lips (numbers: they read nothing). */
 export function grandHillSlots() {

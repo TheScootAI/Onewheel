@@ -279,10 +279,11 @@ down it, behind a LONG STEEP / BRAKE! sign. Let go and the board runs away to 20
 back to check it, but do not stop on the face (tail drag, below). The first is about 7.7 km in
 (`?z=5760` starts you 56 m before its lip), the next at about 17, 25 and 37 km.
 
-**Grand hills.** Two whole bare hillsides: over the crest a 31 m plunge at 48 %, then about 195 m at
-26 % with staggered ruts you pick a line between, about 52 m down in all. Hands off it runs to about
-14 mph; pinned, it nosedives at 33 mph. Friends stop at the crest to look. At 8.3 km of trail
-(`?start=hill`) and 41.5 km (`?start=hill:2`).
+**Grand hills.** Two whole bare hillsides with staggered ruts you pick a line between. The first, at
+8.3 km of trail (`?start=hill`), is the owner's own from the trail editor: over the crest a 33 m plunge
+at 76 %, then the face at 54 %, 71 m down in 142 m; commit (lean forward) or the tail drags you down.
+The second, at 41.5 km (`?start=hill:2`): a 31 m plunge at 48 %, then about 195 m at 26 %, 52 m down;
+hands off it runs to about 15 mph. Pinned, either nosedives at 33 mph. Friends stop at the crest to look.
 
 **Tail drag.** Down a face steeper than about 37 % the back of the deck comes down to the dirt: it
 scrapes (a rasp, a rumble, dust), the steering goes mushy and the HUD says "Lean forward — tail
