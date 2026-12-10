@@ -3,7 +3,7 @@
 // Ranger and HowLau). Used by tools/build_riders.mjs; docs/features/rootbeer.md has the recipe.
 //
 // Only the outfit comes from the owner's photo; face, skin tone and proportions are the base's
-// (with greying hair and a short grey-white beard; the base's big moustache is removed). What he wears:
+// (with greying hair and no beard; the base's big moustache is removed). What he wears:
 //   a black brimmed skate helmet with vents, a few colourful stickers, a small black action
 //   camera on the front and a black chin strap; dark wrap-around sunglasses;
 //   a black short-sleeved T-shirt with a big grey italic "XR" across the chest, plain back;
@@ -428,7 +428,8 @@ export async function restyleAsOwner(doc) {
     mat.setBaseColorTexture(await K.texture('shoes', out, S)).setMetallicRoughnessTexture(null).setMetallicFactor(0).setRoughnessFactor(0.85);
   }
 
-  // 5. short greying hair on the scalp and a short grey-white beard, painted through the mesh
+  // 5. short greying hair on the scalp, painted through the mesh. No beard: the owner asked for it
+  //    gone (2026-12-10), so the face is the base's clean skin (the old `stubble` paint is in git)
   {
     const prim = K.primOf('Wolf3D_Head');
     const mat = prim.getMaterial();
@@ -442,46 +443,18 @@ export async function restyleAsOwner(doc) {
       const sideburn = Math.min((0.035 - z) / 0.01, (Math.abs(x) - 0.068) / 0.006, (y - (eyeY - 0.045)) / 0.01);
       return Math.max(0, Math.min(1, Math.max(crown, back, sideburn)));
     };
-    // a short grey-white beard (the photo: close-cropped, whitest on the chin and the upper lip,
-    // thinner up the cheeks to the sideburns): everything from the nose's base down to the
-    // jaw line, but the lips. Returns [cover, heavy]: how much of the skin it hides, and how
-    // much of that is the dense chin / moustache part. (Mouth line at eyeY - 0.07, nose base
-    // at eyeY - 0.048, chin's underside at eyeY - 0.122: measured in Blender.)
-    const stubble = (x, y, z) => {
-      const ax = Math.abs(x);
-      const cheekTop = eyeY - 0.032 - 0.3 * Math.min(0.1, Math.max(0, z - 0.02));
-      const tache = smooth(0.05, 0.03, ax) * smooth(eyeY - 0.046, eyeY - 0.053, y) * smooth(eyeY - 0.082, eyeY - 0.07, y);
-      const below = Math.max(smooth(cheekTop, cheekTop - 0.014, y), tache);
-      const jaw = eyeY - 0.124 + 0.25 * Math.max(0, 0.11 - z); // the jaw line, rising to the ear
-      const above = smooth(jaw - 0.012, jaw + 0.004, y);
-      const front = smooth(-0.015, 0.012, z);
-      const lips = smooth(1, 0.72, Math.hypot(ax / 0.029, (y - (eyeY - 0.07)) / 0.0125)) * smooth(0.09, 0.1, z);
-      const cover = Math.min(below, above, front) * (1 - lips);
-      const chin = smooth(0.06, 0.03, ax) * smooth(eyeY - 0.07, eyeY - 0.088, y);
-      return [cover, Math.max(tache, chin)];
-    };
     paintThrough(
       prim,
       info.width,
-      (X, Y, Z) => [0, 1, 2].some((k) => hair(X[k], Y[k], Z[k]) > 0 || stubble(X[k], Y[k], Z[k])[0] > 0),
+      (X, Y, Z) => [0, 1, 2].some((k) => hair(X[k], Y[k], Z[k]) > 0),
       (x, y, z, o) => {
         const h = hair(x, y, z);
-        const [s, heavy] = stubble(x, y, z);
         if (h > 0) {
           const g = 70 + rnd() * 50; // salt and pepper
           const k = h * 0.92;
           data[o * 3] = skin0[o * 3] * (1 - k) + g * 1.02 * k;
           data[o * 3 + 1] = skin0[o * 3 + 1] * (1 - k) + g * 0.97 * k;
           data[o * 3 + 2] = skin0[o * 3 + 2] * (1 - k) + g * 0.93 * k;
-        } else if (s > 0) {
-          // patchy at the scale of a few millimetres (per-texel speckle alone is lost in the
-          // 1K WebP), whiter and denser where it is heavy
-          const patch = 0.55 * noise2(x * 420 + 7, y * 420 + z * 300) + 0.45 * noise2(x * 1100, y * 1100 + z * 800);
-          const g = 116 + 34 * heavy + 30 * patch + rnd() * 14;
-          const k = s * (0.44 + 0.2 * heavy) * (0.6 + 0.4 * patch) * (0.88 + 0.12 * rnd());
-          data[o * 3] = skin0[o * 3] * (1 - k) + g * 1.01 * k;
-          data[o * 3 + 1] = skin0[o * 3 + 1] * (1 - k) + g * k;
-          data[o * 3 + 2] = skin0[o * 3 + 2] * (1 - k) + g * 0.985 * k;
         }
       },
       0.03,
@@ -489,7 +462,7 @@ export async function restyleAsOwner(doc) {
     mat.setBaseColorTexture(await K.texture('head', data, info.width));
   }
 
-  // 6. the base's handlebar moustache goes (a mesh of its own): the photo has only the short beard
+  // 6. the base's handlebar moustache goes (a mesh of its own): the face is clean-shaven
   K.nodeOf('Wolf3D_Beard').dispose();
 
   // 7. the helmet: a round black skate shell rigid on the head, with a lip at the rim, a short

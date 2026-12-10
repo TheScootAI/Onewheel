@@ -15,10 +15,12 @@ node tools/build_riders.mjs <dir with readyplayer.me.glb> public/assets/rider ro
 ```
 
 As with HowLau only the outfit comes from the photo; the face, skin tone and proportions are the
-base's, with greying salt-and-pepper hair painted on the scalp and a short grey-white beard painted
-on the face (2026-11-30; the photo has a close-cropped grey-white beard, whitest on the chin and the
-upper lip). The base's handlebar moustache (a mesh of its own, `Wolf3D_Beard`, 236 triangles) is
-removed: it was far bigger than anything in the photo.
+base's, with greying salt-and-pepper hair painted on the scalp. **No beard** (2026-12-10, the owner:
+"Can we remove rootbeers facial hair without redoing the whole model?"): until then a short grey-white
+beard was painted through the head texture (the `stubble` term of step 5, 2026-11-30); it is gone and
+the face is the base's clean skin. Only the head texture changed (every other texture and every vertex
+buffer hash the same; 18,395 triangles, 10 meshes, `rootbeer.glb` 1.34 MB); the old paint is in git. The
+base's handlebar moustache (a mesh of its own, `Wolf3D_Beard`, 236 triangles) stays removed: it was far bigger than anything in the photo.
 
 ## What he wears, and how each part is made
 
@@ -30,7 +32,7 @@ removed: it was far bigger than anything in the photo.
 | Dark wrap-around sunglasses | the old Rootbeer's band and arms |
 | Black short-sleeved T-shirt, crew neck | the coat cut at the hip (`TEE_HEM`); its high collar and bow tie dropped above a neckline and the edge levelled; its button dropped (its texels are shared with the forearms); painted black cotton |
 | Big grey italic "XR" on the chest | an SVG drawn with paths (no fonts), rendered by sharp to an RGBA texture, on a 6 x 16 patch whose every vertex is dropped onto the chest with `rayHit` (frontmost cloth within 1 cm, so it never sinks into a fold); `addLike` skins it like the cloth; alpha MASK |
-| Short grey-white beard, no moustache mesh | painted through the head's texture (`stubble` in step 5): from the nose's base to the jaw line but the lips, thinner up the cheeks, denser and whiter on the chin and upper lip; patchy at a few millimetres (noise), since per-texel speckle is lost in the 1K WebP; blended from the untouched texture (a texel under two triangles is painted twice, and blending the blend drew every triangle edge as a pale line) |
+| No beard, no moustache mesh | the `stubble` paint was removed (2026-12-10); `Wolf3D_Beard` is disposed (step 6). Scalp hair stays (`hair` in step 5), blended from the untouched texture (a texel under two triangles is painted twice, and blending the blend drew every triangle edge as a pale line) |
 | Bare upper arms below the sleeve, black elbow-guard sleeves down to the wrist guards (red strap) | the body has no arms under the coat, so the coat's sleeve IS the arm: painted by distance along the arm bones (`alongArm` in `rider_kit.mjs`: `SLEEVE`, `ELBOW`, `GUARD`, `STRAP`), but only where the cloth follows the arm bones (`armWeight`: skin weight on the arm joints above 0.5); narrowed below the sleeve (pads and guards less; only vertices with arm weight 0.85 and up move), a slight flare and a darker band just above the hem make a cuff, normal map flattened below it; the sleeve of the guard runs from above the elbow to the wrist guard (`ELBOW`), as in the photo; the hands painted as guards with vertex colours |
 | Elbow guards: a hard cup on the elbow, a hard shell down the back of the forearm, three straps | made in Blender (see "The pads"): cup, shell and two straps rigid on the forearm, the strap above the elbow rigid on the upper arm |
 | Knee pads: a padded body, a hard shield-shaped cap with a raised rim and four rivets, a strap above and below, a small red label | made in Blender: all rigid on the shin but the upper strap and its label, which are rigid on the thigh (so the strap stays round the thigh when the knee bends) |
@@ -53,6 +55,7 @@ character models if need be".
 | HowLau (for comparison) | 18,431 | 18 | 1.21 MB | |
 | new Rootbeer (photo look, cap pads) | 17,495 | 11 | 1.34 MB | 22 draw calls, 35.0k triangles |
 | with the beard and the Blender pads (2026-11-30) | 18,395 | 10 | 1.35 MB | not re-measured (one mesh fewer: the moustache) |
+| no beard (2026-12-10) | 18,395 | 10 | 1.34 MB | unchanged (only the head texture) |
 
 All the rigid gear (helmet, stickers, camera, chin strap, sunglasses, the pads' hard parts and
 straps) is ONE vertex-coloured mesh with per-vertex joints (`addRigidParts` in `rider_kit.mjs`); as
@@ -113,10 +116,9 @@ texel), the sleeve runs to `SLEEVE` 0.208, past the crease, and the elbow-pad sl
 is narrowed, or if the crease (the farthest vertex with arm weight 0.2 to 0.9) passes the hem.
 Lesson: tell arm from torso by what the cloth is skinned to, never by distance from a bone.
 
-Not like the photo (known): the face's shape and the pale skin are the base's (only the beard is
-his); the sunglasses are a wrap-around band, the photo's are square-framed; the pads' logos are one
+Not like the photo (known): the face's shape and the pale skin are the base's; the sunglasses are a wrap-around band, the photo's are square-framed; the pads' logos are one
 plain red label on each knee's upper strap; the stickers are plain shapes, not real logos; the chin
-strap is buckled rather than hanging loose. The beard and the pads were checked in Blender renders
+strap is buckled rather than hanging loose. The pads (and, 2026-12-10, the clean-shaven face: Blender Cycles head close-ups, front and side, before and after) were checked in Blender renders
 and in the game: free-camera close views standing, in a preload crouch and mid-carve, the title
 screen, the chase camera and a crash (wide); not on a phone, and not as a friend up close.
 
