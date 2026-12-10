@@ -42,6 +42,7 @@
 //     level trail clear of every place's zone, steep, long steep, rut section, brush run and power line.
 
 // (the base* names: a picker reads the world with no editor section laid over it, land.js "Sections")
+import { sideEdgeRocks } from './sidetrailplan.js'; // (the boulders lining a side trail: run into as a garden's)
 import { sectionRocks, grandHillZones, flowZones, pickPlaceAt as placeAt, inMushroomField, PLACE_PERIOD, pickSteepDrops as trailSteepDrops, pickLongSteeps as trailLongSteeps, pickRutSections as trailRutSections, cabinDistance, waterAt, landLie, baseTrailCurvature as trailCurvature, baseTrailX as trailX, baseTrailDX as trailDX, baseNearestTrail as nearestTrail, groundHeight } from './land.js';
 import { pickBrush } from './brushplan.js';
 import { hash2i, makeRng, smoothstep } from '../util.js';
@@ -927,6 +928,7 @@ export function laneBend(s) {
   if (!z) return 0;
   return z.kind === 'boulders' ? z.amp * (Math.PI / z.leg) ** 2 : Math.max((6 * (z.island + SPLIT_HALF)) / (SPLIT_TAPER * SPLIT_TAPER), 0.5 * PATH_SWERVE * (Math.PI / PATH_SWERVE_HALF) ** 2);
 }
+const NO_ROCKS = Object.freeze([]);
 /**
  * The boulders as something to run into: same contract as Forest.collide (null, or `out` filled with
  * the outward normal and depth for a circle of `radius` at (x, z)). The garden's and the island rocks.
@@ -934,8 +936,9 @@ export function laneBend(s) {
 export function boulderCollide(x, z, radius, out) {
   const zn = slowZone(z, 4);
   const R = zn ? zn.rocks : sectionRocks(); // (an editor section's own boulders, land.js "Sections": never inside a garden or a split, so one list or the other)
-  for (let i = 0; i < R.length; i++) {
-    const q = R[i];
+  const S = zn ? NO_ROCKS : sideEdgeRocks(z); // (and the boulders lining a side trail, sidetrailplan.js: never near a garden or a split either)
+  for (let i = 0, n = R.length + S.length; i < n; i++) {
+    const q = i < R.length ? R[i] : S[i - R.length];
     const ex = x - q.x;
     const ez = z - q.z;
     const rr = q.r + radius;
@@ -977,7 +980,10 @@ export function boulderTop(q) {
 export function boulderCollideAbove(x, z, radius, y, out) {
   const zn = slowZone(z, 4);
   let hit = null;
-  for (const q of zn ? zn.rocks : sectionRocks()) {
+  const R = zn ? zn.rocks : sectionRocks();
+  const S = zn ? NO_ROCKS : sideEdgeRocks(z); // (as boulderCollide)
+  for (let i = 0, n = R.length + S.length; i < n; i++) {
+    const q = i < R.length ? R[i] : S[i - R.length];
     const ex = x - q.x;
     const ez = z - q.z;
     const rr = q.r + radius;

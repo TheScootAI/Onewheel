@@ -178,7 +178,7 @@
 //     rider's front) leans the rider toward board +Z times stance; everything below reads that lean, so all the speed
 //     laws, mirrored by travelSign, hold in either stance.
 
-import { sideTrailAt, sideRestart } from '../world/sidetrailplan.js';
+import { sideTrailAt, sideRestart, sideBrushDepth } from '../world/sidetrailplan.js';
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall, skillLocal } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
@@ -1280,8 +1280,9 @@ export class BoardSim {
     this.deck = deck;
     if (deck) this.onTrail = 1;
     // a brush run's bushes either side of the tread (world/brushplan.js): how far into them the wheel is
-    this.brush = brushDepth(_g.s, _g.d);
-    this.brushRun = brushStrength(_g.s); // (0..1: in a run at all, for the sound of the leaves)
+    const sideBrush = sideBrushDepth(this.x, this.z); // (the bushes lining a side trail: sidetrailplan.js, 0 away from one)
+    this.brush = Math.max(brushDepth(_g.s, _g.d), sideBrush);
+    this.brushRun = Math.max(brushStrength(_g.s), sideBrush > 0 ? 1 : 0); // (0..1: in a run at all, for the sound of the leaves; in a side trail's bushes, while in them)
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
     const e = 0.45;

@@ -265,7 +265,6 @@ Details: `controls.md`.
 
 ### Camera lag
 (the owner: "Right now when you turn the camera turns with the rider. Isn't a technique to have the camera to lag behind a bit? Because for things like going through the boulders it is real herky jerky at low speed") Two-stage yaw easing, slower when slow. `camera.js` `followYaw`, `CAMLAG` 1, `?camlag=<n>` kept; `camlag.test`.
-Must not break: `?camlag=0` bit for bit; falls, look-back, switch.
 Details: `camera-lag.md`.
 
 ### Body collision
@@ -302,7 +301,6 @@ Details: `menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
-Must not break: places come from the pickers only (no ground sampling).
 Details: `checkpoints.md`.
 
 ### Brush runs
@@ -368,7 +366,6 @@ Details: `workshop.md`, `controller.md`.
 
 ### Riding-straight motion
 (the owner: "The riders need a bit of animation when they are riding straight. If they are turning it is ok, but when i have a straight line we are all so stiff. Just a little bending of the knees and raising and lowering a bit of the elbows would work. Maybe even a head turn back towards the camera as if they were checking what is behind them. Like i do.") `rider/idle.js`; `idle.test`.
-Must not break: visual only; hips only drop; off in turns, air, falls, preload.
 Details: `rider-motion.md`.
 
 ### Graphics pass
@@ -429,7 +426,6 @@ Then "The mushroom trip needs to be very colorful.  More mushrooms throughout, n
 Then "When they are on their trip there should be more animals and they should run along sise of them rather than away from them.  It is a good vibe trip!": `fauna.js` `tripMood`; then "And it needs like 10x the animals running along with us.": a herd (`tripfauna.test`).
 Then "Now that is trippy!  Ok, 1. It was too long.  It should be about 1/3 the length.  2. The ground should be those trippy colors through the whole thing until you get through it.  I like how the trees came back to \"normal\" first and then the ground gradually did.  The giant mushroom areas are fantastic.   What if the trail was a rainbow?": 1.3 km in all (was 3.9), the ground and a rainbow tread whole to the exit (`treadRainbow`).
 Low-poly look in the grove: `tripLook`, `TWIN`; `?tripgo`.
-Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section. Talk: `TRIP_LINES`, never drugs (`TRIP_BANNED`).
 Details: `mushroom-trip.md`.
 
 ### Body varial
@@ -439,6 +435,7 @@ Details: `body-varial.md`.
 ### Side trails
 (the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`). `world/sidetrailplan.js`; `sidetrail.test`.
 Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
+Then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it.": boulders, trees, bushes, logs line both sides (`edgesOf`); no speed cap.
 Details: `side-trails.md`.
 
 ## Gotchas learned the hard way

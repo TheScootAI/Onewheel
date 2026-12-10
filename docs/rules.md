@@ -853,3 +853,29 @@ From "Low frame rate warning":
 ```text
 Must not break: once per session; never on Low or in a fall.
 ```
+
+## Moved (sideedge): Must not break lines from CLAUDE.md Features (2026-12-10, verbatim, to make room for the owner's side trail edges quote)
+
+From "Camera lag":
+
+```text
+Must not break: `?camlag=0` bit for bit; falls, look-back, switch.
+```
+
+From "Start at (checkpoints)":
+
+```text
+Must not break: places come from the pickers only (no ground sampling).
+```
+
+From "Riding-straight motion":
+
+```text
+Must not break: visual only; hips only drop; off in turns, air, falls, preload.
+```
+
+From "Mushroom trip":
+
+```text
+Must not break: by z only; no collider; only the colour on the tread; not in the tutorial or a section. Talk: `TRIP_LINES`, never drugs (`TRIP_BANNED`).
+```

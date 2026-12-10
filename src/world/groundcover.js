@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { sideObstacles, sideDrops } from './sidetrailplan.js';
+import { sideObstacles, sideDrops, sideBoulders, sideLogs } from './sidetrailplan.js';
 import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
@@ -1171,7 +1171,7 @@ export class GroundCover {
       // A boulder garden's boulders and a split island's rocks (world/slowplan.js): a rock scan the
       // boulder's size, sunk a quarter of its radius, standing 1.1 to 1.5 radii; solid, with the
       // circle physics.js runs every board into (here for the tumbling body and the near misses).
-      for (const zn of [...trailBoulders(z0 - 200, z0 + CELL + 200), ...trailSplits(z0 - 200, z0 + CELL + 200), { rocks: sectionRocks() }]) { // (and an editor section's own boulders: land.js "Sections")
+      for (const zn of [...trailBoulders(z0 - 200, z0 + CELL + 200), ...trailSplits(z0 - 200, z0 + CELL + 200), { rocks: sectionRocks() }, { rocks: sideBoulders(z0 - 4, z0 + CELL + 4) }]) { // (and an editor section's own boulders: land.js "Sections"; and those lining a side trail: sidetrailplan.js)
         for (const b of zn.rocks) {
           if (b.x < x0 || b.x >= x0 + CELL || b.z < z0 || b.z >= z0 + CELL) continue;
           const k = Math.floor(((b.seed * 7.31) % 1) * V.rock);
@@ -1211,6 +1211,25 @@ export class GroundCover {
         yawQ(yaw);
         s.setScalar(sc);
         put('log0');
+      }
+      // ... and the fallen trunks lying along a side trail's edges (sidetrailplan.js sideLogs): the scan stretched to the
+      // planned length and girth, lying on the ground; solid, the planned chain of circles (as a fallen trunk's above)
+      for (const lg of sideLogs(z0 - 4, z0 + CELL + 4)) {
+        if (lg.x < x0 || lg.x >= x0 + CELL || lg.z < z0 || lg.z >= z0 + CELL) continue;
+        const dx = Math.sin(lg.yaw);
+        const dz = Math.cos(lg.yaw);
+        const hA = groundHeight(lg.x - dx * lg.len * 0.5, lg.z - dz * lg.len * 0.5);
+        const hB = groundHeight(lg.x + dx * lg.len * 0.5, lg.z + dz * lg.len * 0.5);
+        yawQ(lg.yaw - Math.PI / 2);
+        q.multiply(q2.setFromAxisAngle(s.set(0, 0, 1), Math.atan2(hB - hA, lg.len)));
+        const y = (hA + hB) / 2 - lg.r * 0.25;
+        v.set(lg.x, y, lg.z);
+        s.set(lg.len / this.logLength, lg.r / this.logRadius, lg.r / this.logRadius);
+        put('log0');
+        for (let k = 0; k < lg.chain.length; k += 3) {
+          solids.push(lg.chain[k], lg.chain[k + 1], lg.chain[k + 2] * 0.9);
+          tops.push(y + 2 * lg.r);
+        }
       }
       // a log holds the lip of each drop
       for (const dr of trailDrops(z0 - 2, z0 + CELL + 2)) {

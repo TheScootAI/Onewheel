@@ -5,6 +5,7 @@
 // LOD1 dithers out while the impostor dithers in, so there is no visible pop.
 
 import * as THREE from 'three';
+import { sideTreesIn, sideBoulders, sideEdgeSolids } from './sidetrailplan.js';
 import { tutorialFieldCover, hillBare, hillTreesIn, groundHeight, nearestTrail, trailX, trailDX, biome, treeDensity, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, pumpCircuitAt, sectionTreesIn, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { brushZone, brushStrength, inBrush, BRUSH_EDGE, BRUSH_WIDTH } from './brushplan.js';
@@ -565,6 +566,19 @@ ${UNPREMULTIPLY_GLSL}`);
       const pi = B[tr.name];
       if (pi === undefined) continue;
       trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - (this.protos[pi].kind === 'bush' ? 0.08 : 0.12) * tr.scale, z: tr.z, rot: tr.yaw, scale: tr.scale, pi, tint: 0.9 + 0.2 * tr.u, hue: 0.5 });
+    }
+    // the trees and bushes lining a side trail (sidetrailplan.js "the edges": none away from one, so every other cell is as it was);
+    // a forest tree standing in one of them, or in one of its boulders or logs, goes (dropped, never moved)
+    const edge = sideTreesIn(x0 - 4, z0 - 4, x0 + CELL + 4, z0 + CELL + 4);
+    if (edge.length) {
+      const solid = [...sideBoulders(z0 - 4, z0 + CELL + 4), ...sideEdgeSolids(z0 - 4, z0 + CELL + 4)];
+      trees = trees.filter((t) => !edge.some((q) => Math.hypot(t.x - q.x, t.z - q.z) < (q.r ?? q.reach * 0.5) + 1.0 * t.scale) && !solid.some((q) => Math.hypot(t.x - q.x, t.z - q.z) < q.r + 0.6 * t.scale));
+      for (const tr of edge) {
+        if (tr.x < x0 || tr.x >= x0 + CELL || tr.z < z0 || tr.z >= z0 + CELL) continue;
+        const pi = B[tr.name];
+        if (pi === undefined) continue;
+        trees.push({ x: tr.x, y: groundHeight(tr.x, tr.z) - (this.protos[pi].kind === 'bush' ? 0.08 : 0.12) * tr.scale, z: tr.z, rot: tr.yaw, scale: tr.scale, pi, tint: tr.tint, hue: tr.tint - 0.85 });
+      }
     }
 
     const n = trees.length;
