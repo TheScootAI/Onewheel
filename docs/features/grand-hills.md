@@ -57,8 +57,10 @@ throws a wheel from 28 mph (was 35), the foot at z 6869 (was 6924), a 157 m run-
 138 m down (103 m of ruts; was 33 to 193), the ribbon 0.8 m and more throughout; 25 trees (was 24), the left-at-the-top and edge rules
 kept. The zone (6706 to 7026), the lip (6728), the GRAND HILL sign, `?start=hill`, every list and place record are where they were.
 The land past the hill lies **23.0 m lower** (the fall beyond is 82.6 m, was 59.6): one constant from z 7026 on (ground, the pump
-circuits past it, hill 61's `top`), the tread within 5 cm of it over the next mountain's first metres. Hashes re-pinned for that
-(`tests/worldedit.test.mjs`).
+circuits past it, hill 61's `top`), the tread within 5 cm of it over the next mountain's first metres. Hashes re-pinned for that,
+each checked to differ only so: `tests/worldedit.test.mjs` (pump circuits: the level), `skills.test.mjs` (both courses: `y0`),
+`bigfoot.test.mjs` (two animals at z 6836 and 6842 moved 4 to 11 cm with the meander's end), `taunt.test.mjs` (three friendly
+rides past the hill: float rounding; at z 8200 it tips a ponder a step earlier).
 
 **How it rides** (headless autopilot; the player has the tail drag, friends do not):
 - With the tail drag (the player): committed (`sim.tailNeed` + 0.15) from 12 mph it never scrapes and peaks at 26 mph (pushback beeps,
@@ -66,6 +68,9 @@ circuits past it, hill 61's `top`), the tread within 5 cm of it over the next mo
   tail** in the plunge; 18 mph holds but scrapes hard (load 0.85); 22 mph clean. Stopped on the plunge: down in 0.93 s; a commit
   within 0.7 s still recovers, at 0.9 s it is too late (hill 61: 1.3 s, recovers at 0.9 s). Redwood full stick, capped at 25 mph,
   scrapes (0.57) but never falls. The autopilot at its own pace (`tools/tailride.mjs`, no commit) falls once to the tail at the lip.
+- **The quick stop cannot hold on it** (open for the owner: the step-off rule says a quick stop never falls). From 8 to 20 mph
+  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive);
+  on hill 61 and the long steeps it still stands still (`tests/stepoff.test.mjs`).
 - Without it (`tests/grandhill.test.mjs` `send`): held 12 / 18 / 22 mph gets down, no air; the 76 % plunge runs a held 12 away to
   17.2 mph for a moment; hands off it peaks at 21.3 mph, just under pushback; full throttle nosedives at 33.5 mph.
 - `section_check --ride` (13 mph hold, the editor's own check): through in 75 s, 17.6 mph at most, 0.25 m off the line, no air.

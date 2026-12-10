@@ -797,9 +797,10 @@ process.stdout.write(JSON.stringify({ hash, kinds: all.map((f) => f.kind.slice(0
 const SKILLS_ROOT = new URL('..', import.meta.url).pathname;
 // (taken from the code before the seesaw grew, 2026-12-03; the waves' variants as built)
 const PICKS = {
+  // (both re-pinned 2026-12-10: hill 13's owner numbers lower every feature past it by 23.017 m (y0 only; every other field as it was))
   // (endless: sk2521 and dr39947 stand where a mushroom field is now: laid out and counted, left out of the world, land.js pickPlaceAt; every other one as it was)
-  endless: { hash: 'f3dfeb66add452b8', kinds: 'se1883 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 dr36630 se37963 sk38955 se39410 lo41382 wa42906 sk43853 wa45560' },
-  sidewinder: { hash: '79a55def78c0170e', kinds: 'se1883 sk2521 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 se36629 se37963 sk38955 se39410 dr39947 lo41382 wa42906 sk43853 wa45560' },
+  endless: { hash: 'f4e8c4df06c92f56', kinds: 'se1883 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 dr36630 se37963 sk38955 se39410 lo41382 wa42906 sk43853 wa45560' },
+  sidewinder: { hash: '6036433c0a1b9fdb', kinds: 'se1883 sk2521 se3337 dr6047 wa8564 sk9007 se9582 se10985 lo12094 wa13064 dr14209 dr15677 lo18926 wa21271 sk21912 lo23433 wa24117 sk25064 dr26701 dr28887 lo30494 sk33084 lo33429 wa34264 se36629 se37963 sk38955 se39410 dr39947 lo41382 wa42906 sk43853 wa45560' },
 };
 const WAVES = { 8564: 'wave12', 13064: 'wave12', 21271: 'wave12', 24117: 'wave12', 34264: 'wave12', 42906: 'wave12', 45560: 'wave12' };
 const WAVE_L = { wave16: 16.4, wave14: 14.4, wave12: 12.8 };

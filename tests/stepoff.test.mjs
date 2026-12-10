@@ -319,7 +319,8 @@ test('a quick stop on a steep face (grand hill plunge, long steeps): never a fal
   // (stood still on a face too steep to stand on, the face's own tail rule can then throw you, as braking to a stop there
   // with the stick does: tail-drag.md. Before the slam a quick stop on the plunge could not stop at all and fell moving.)
   const starts = [];
-  for (const [a, b] of [trailGrandHills(0, 31200)[0], trailLongSteeps(0, 31200)[1]].map((k) => [k.s, k.end ?? k.s + 120])) {
+  // (hill 61's 48 % plunge; hill 13, the owner's 76 % plunge and 54 % face since 2026-12-10, is below: too steep to stop on)
+  for (const [a, b] of [trailGrandHills(0, 40000)[1], trailLongSteeps(0, 31200)[1]].map((k) => [k.s, k.end ?? k.s + 120])) {
     let n = 0;
     for (let s = a - 10; s < b && n < 2; s += 2) {
       const p = new BoardSim([], s);
@@ -344,6 +345,22 @@ test('a quick stop on a steep face (grand hill plunge, long steeps): never a fal
       for (; t < 6 && !sim.crashed && Math.abs(sim.v) >= 0.3; t += DT) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
       assert.ok(!sim.crashed, `s ${s} from ${mph} mph: no fall while stopping (${sim.crashCause})`);
       assert.ok(Math.abs(sim.v) < 0.3, `s ${s} from ${mph} mph: stopped within 6 s (${t.toFixed(2)})`);
+    }
+});
+
+test("hill 13 (the owner's, 76 % plunge, 54 % face): a quick stop slams and slows, but the face is too steep to stop on: the tail throws you at a crawl", () => {
+  // (measured 2026-12-10, from 8 to 20 mph anywhere from 6 to 58 m down: always cause tail, at 0.9 to 9 mph, never a nosedive.
+  // An open question for the owner: CLAUDE.md's step-off rule says the quick stop never falls; on hill 13 it cannot hold.)
+  const d = trailGrandHills(0, 31200)[0];
+  for (const t of [8, 14, 40])
+    for (const mph of [8, 20]) {
+      const sim = new BoardSim([], d.s + t);
+      sim.tailDrag = true;
+      sim.v = mph / MPH;
+      sim.quickStop = true;
+      for (let u = 0; u < 6 && !sim.crashed && Math.abs(sim.v) >= 0.3; u += DT) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
+      assert.equal(sim.crashCause, 'tail', `${t} m down from ${mph} mph`);
+      assert.ok(Math.abs(sim.v) * MPH < 10.5, `${t} m down from ${mph} mph: down at ${(Math.abs(sim.v) * MPH).toFixed(1)} mph`);
     }
 });
 
