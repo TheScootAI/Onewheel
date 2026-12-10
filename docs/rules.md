@@ -853,3 +853,10 @@ From "Low frame rate warning":
 ```text
 Must not break: once per session; never on Low or in a fall.
 ```
+
+## Moved (mountainlegs): the Mountains and Straights entries from CLAUDE.md (2026-12-10, verbatim, to make room for the owner's "1170M" quote)
+
+```text
+(the owner: "How about adding in going up a mountain, a spot to enjoy the view and then coming back down. Maybe a switchback or two along the way?") `land.js` `mountain(k)` / `mountainAt`, `structures.js` `buildLookout`; `mountain.test`.
+(the owner: "there are a few long stretches that are straight and kinda boring"; then "I like 1 and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and then bend a few") The long straights are the great lakes' rides (`tools/straights.mjs`): each shore swells, has rollers, 2 to 4 rocks and roots. Not bent yet (bends made berms or a sign): ask the owner. `land.js` "Straights"; `straights.test`.
+```

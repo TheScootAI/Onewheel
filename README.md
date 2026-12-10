@@ -188,7 +188,9 @@ solid: lean into one and you scrape along it, hit it square at speed and you go 
 
 **Mountains.** The first big place, about 800 m in. The trail climbs in switchbacks (two hairpins:
 take them slowly), runs along the crest to a lookout with a bench and a cairn, and goes down the
-other side the same way. The trees thin as you climb and far ranges show beyond the forest.
+other side the same way. The trees thin as you climb and far ranges show beyond the forest. The long
+legs between the hairpins swing in gentle S-bends, swell up and down and have a few rocks and roots
+to bonk (`node tools/straights.mjs --legs` lists them).
 
 **Great lakes.** About 3.6 km in (and every 6 km after): eight hectares of water across the route,
 with an island. The trail rides round the lake's end in one long arc past a dock and rowboat, reeds

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, bodyPoints } from '../src/rider/physics.js';
 import { Buddy } from '../src/rider/buddy.js';
-import { groundHeight, lookoutCollide, lookoutPlan, nearestTrail, solidClearance, trailAhead, trailCurvature, trailDX, trailHeight, trailLength, trailPlaces, trailX, LANDMARK_CLEAR, LOOKOUTS, TRAIL_HALF_WIDTH } from '../src/world/land.js';
+import { groundHeight, mountainLegLift, lookoutCollide, lookoutPlan, nearestTrail, solidClearance, trailAhead, trailCurvature, trailDX, trailHeight, trailLength, trailPlaces, trailX, LANDMARK_CLEAR, LOOKOUTS, TRAIL_HALF_WIDTH } from '../src/world/land.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT, leanInto, rideAt } from './helpers.mjs';
 
 // the cheap checks of the shape run on every mountain in 30 km; the costly ones on the first two, the rides on the first
@@ -28,7 +28,9 @@ test('there are mountains on the route, described like any other place', () => {
   }
 });
 
-test('the tread climbs to a level crest and comes back down, never steeper than 15% a metre of trail', () => {
+// (the face is built at its design grade, never steeper than 15% a metre of trail; a leg's swells ride on it, up to 20%:
+// "Mountain legs", tests/mountainlegs.test.mjs. The bound was 15% on the tread itself until the swells, 2026-12-10)
+test('the tread climbs to a level crest and comes back down, never steeper than 15% a metre of trail under the swells', () => {
   for (const m of MOUNTAINS) {
     const crest = trailHeight(m.s0);
     const up = crest - trailHeight(m.s0 - m.half);
@@ -43,13 +45,18 @@ test('the tread climbs to a level crest and comes back down, never steeper than 
     assert.ok(hi - lo < 0.1, `mountain at ${m.s0}: the crest varies ${(hi - lo).toFixed(2)} m`);
     let steepest = 0;
     let at = 0;
+    let swelled = 0;
+    const face = (s) => trailHeight(s) - mountainLegLift(s);
     for (let s = m.s0 - 205; s < m.s0 + 205; ) {
       const s2 = trailAhead(s, 1);
-      const g = Math.abs(trailHeight(s2) - trailHeight(s)) / trailLength(s, s2);
+      const len = trailLength(s, s2);
+      const g = Math.abs(face(s2) - face(s)) / len;
       if (g > steepest) [steepest, at] = [g, s - m.s0];
+      swelled = Math.max(swelled, Math.abs(trailHeight(s2) - trailHeight(s)) / len);
       s = s2;
     }
     assert.ok(steepest <= 0.15, `mountain at ${m.s0}: ${(steepest * 100).toFixed(1)}% at ${at.toFixed(0)}`);
+    assert.ok(swelled <= 0.2, `mountain at ${m.s0}: ${(swelled * 100).toFixed(1)}% with the legs' swells`);
   }
 });
 

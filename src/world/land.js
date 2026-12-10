@@ -116,16 +116,19 @@ function mtnTrail(m, z) {
   const r = Math.abs(dz);
   const c = Math.cos(g.W * dz);
   const sn = Math.sin(g.W * dz);
+  let x;
   if (r <= g.whole) {
     _mdx = sweepDX(z) - m.side * g.A * g.W * sn;
-    return sweepX(z) + m.side * g.A * c;
+    x = sweepX(z) + m.side * g.A * c;
+  } else {
+    const sg = dz < 0 ? -1 : 1;
+    const w1 = 1 - ease(g.line[0], g.line[1], r);
+    const ea = ease(g.zig[0], g.zig[1], r);
+    const wig = wiggleX(z);
+    _mdx = sweepDX(z) + w1 * wiggleDX(z) - easeD(g.line[0], g.line[1], r) * sg * wig + m.side * g.A * (easeD(g.zig[0], g.zig[1], r) * sg * c - ea * g.W * sn);
+    x = sweepX(z) + w1 * wig + m.side * g.A * ea * c;
   }
-  const sg = dz < 0 ? -1 : 1;
-  const w1 = 1 - ease(g.line[0], g.line[1], r);
-  const ea = ease(g.zig[0], g.zig[1], r);
-  const wig = wiggleX(z);
-  _mdx = sweepDX(z) + w1 * wiggleDX(z) - easeD(g.line[0], g.line[1], r) * sg * wig + m.side * g.A * (easeD(g.zig[0], g.zig[1], r) * sg * c - ea * g.W * sn);
-  return sweepX(z) + w1 * wig + m.side * g.A * ea * c;
+  return m.wx ? x + legWeave(m, z) : x; // (a leg's S-bends: see "Mountain legs". Not while the mountain is being built: its heights, feet and lookout read the plain zigzag)
 }
 const mtnTrailX = mtnTrail;
 function mtnTrailDX(m, z) {
@@ -172,8 +175,19 @@ function mountain(k) {
     // (grades G(1 + a) up and G(1 - a) down, with a chosen so the descent ends on the far foot)
     const a = (drop / MTN_GRADE - (up - down)) / (up + down);
     m.top = MTN_GRADE * (1 + a) * up; // crest above the near foot
-    for (let i = 0; i < mid; i++) H[i + 1] = H[i] + MTN_GRADE * (1 + a) * rate(i);
-    for (let i = mid; i < n; i++) H[i + 1] = H[i] - MTN_GRADE * (1 - a) * rate(i);
+    // The legs' S-bends (see "Mountain legs") are laid out on the plain zigzag; then the face is built on the trail as
+    // it now runs, so the grade is one steady figure per metre of trail through every bend. The heights are the plain
+    // zigzag's (the crest, both feet: m.top as above), so the grade is the plain one less the few tenths of a percent the
+    // bends lengthen each side by.
+    mountainLegs(m);
+    let up1 = 0;
+    let down1 = 0;
+    for (let i = 0; i < mid; i++) up1 += rate(i);
+    for (let i = mid; i < n; i++) down1 += rate(i);
+    const gu = (MTN_GRADE * (1 + a) * up) / up1;
+    const gd = (MTN_GRADE * (1 - a) * down) / down1;
+    for (let i = 0; i < mid; i++) H[i + 1] = H[i] + gu * rate(i);
+    for (let i = mid; i < n; i++) H[i + 1] = H[i] - gd * rate(i);
     mountains.set(k, m);
     if (mountains.size > 8) mountains.delete(mountains.keys().next().value);
   }
@@ -223,6 +237,262 @@ function mtnGround(m, x, z, hills, bumps) {
   const flat = ease(MTN_CORE, MTN_HALF, Math.abs(z - m.s0));
   const far = z > m.s0 ? m.drop : 0; // each side is measured from its own foot, so the face is back to nothing at both ends
   return hills + band * (flat * (m.foot + far + bumps - hills) + mtnFace(m, z) - far);
+}
+
+// --- Mountain legs: the long legs of the zigzag, livened up.
+// The owner: "one of those long boring sections is the ones around 1170M mark.  Those long straights down
+// the hill." (earlier: "there are a few long stretches that are straight and kinda boring"). Between two
+// hairpins a leg runs 130 to 280 m of trail with no bend under about 90 m radius away from its ends. On
+// each leg, away from its hairpins (LEG_EXIT after one's apex, LEG_ENTRY before the next: its warning sign
+// stands about 37 m before it) and off the crest (LEG_CREST of z either side of s0, the lookout's level):
+// - a WEAVE: one or two whole waves (about LEG_WAVE m of trail) in the leg's dx/dz, swinging its heading
+//   toward the fall line and back (6 to 15 degrees one way, 3 to 7 the other: x = f(z), and a leg is
+//   already 70 to 80 degrees off the z axis), 1 to 3 m off the plain line, never under LEG_RADIUS (no
+//   sign; a mountain has no berms). The face (m.H) is then built on the trail as it runs, so the grade
+//   per metre of trail is one steady figure through every bend; the crest and both feet stand where they did;
+// - SWELLS: the tread rises and falls LEG_SWELL m over about LEG_SWELL_WAVE m of trail, up only from the
+//   face's steady grade (the face stays at most 15%; with the swells 20%);
+// - ROCKS and ROOTS: makeObstacle's own, 2 to 5 a leg, LEG_ROCK_GAP m of trail apart (legRockSlots).
+// Laid out in metres of the plain zigzag's trail (m.U). The weave is a table of x offsets, Hermite
+// interpolated so trailDX is exactly the slope of trailX. A Sidewinder has none of it.
+// tests/mountainlegs.test.mjs; docs/features/mountains.md, "Legs"; tools/straights.mjs --legs.
+const LEG_EXIT = 25; // m of trail after a hairpin's apex before a leg's features begin ...
+const LEG_ENTRY = 50; // ... and before the next one's apex they end (its sign, SIGN_LEAD + the bend, stays on the plain line)
+const LEG_CREST = 37; // m of z either side of s0: the crest and the lookout keep the plain line and the level tread
+const LEG_EASE = 30; // m of trail the weave and the swells grow over at either end of a leg's span
+const LEG_MIN = 50; // m of trail: a shorter span is left as it was
+const LEG_SWING = 1.6; // the most the weave adds to or takes from the leg's dx/dz (3 to 4 on a leg) ...
+const LEG_DX = [1.5, 5.8]; // ... keeping it within these (|dx/dz|: 50 to 80 degrees off the z axis; a metre of z is at most 6 of trail, so the profile's 1 m samples still hold a swell)
+const LEG_RADIUS = 38; // m: no bend of the weave tighter (a berm starts at 32 m, a sign at SIGN_RADIUS; a mountain has neither)
+const LEG_WAVE = 70; // m of trail, one whole S (the span holds a whole number of them)
+const LEG_SWELL = [0.3, 0.45]; // m: a swell's height (seeded per leg) ...
+const LEG_SWELL_WAVE = 34; // ... and about this many m of trail crest to crest (whole swells to a span: the profile is sampled every m of z, 3 to 4 m of trail here)
+const LEG_ROCKS = [2, 5]; // rocks and roots on a leg's span, at least LEG_ROCK_GAP m of trail apart, LEG_ROCK_END from its ends
+const LEG_ROCK_GAP = 15;
+const LEG_ROCK_END = 6;
+/** The legs of mountain m, their spans and the weave and lift tables (m.wx, m.wd, m.lift). Called once, from mountain(k). */
+function mountainLegs(m) {
+  const step = MTN_STEP;
+  const n = Math.round((2 * MTN_HALF) / step);
+  const z0 = m.s0 - MTN_HALF;
+  const D = new Float64Array(n + 1); // the plain zigzag's dx/dz at each node
+  for (let i = 0; i <= n; i++) {
+    mtnTrail(m, z0 + i * step);
+    D[i] = _mdx;
+  }
+  const U = new Float64Array(n + 1); // metres of plain trail from z0
+  for (let i = 1; i <= n; i++) U[i] = U[i - 1] + 0.5 * step * (Math.sqrt(1 + D[i - 1] * D[i - 1]) + Math.sqrt(1 + D[i] * D[i]));
+  const uAt = (z) => {
+    const f = clamp((z - z0) / step, 0, n - 1e-9);
+    const i = Math.floor(f);
+    return U[i] + (U[i + 1] - U[i]) * (f - i);
+  };
+  // the hairpins: where the leg turns back (dx/dz changes sign), on the face
+  const pins = [];
+  for (let i = 0; i < n; i++) {
+    if (D[i] === 0 || Math.sign(D[i]) === Math.sign(D[i + 1])) continue;
+    const z = z0 + (i + D[i] / (D[i] - D[i + 1])) * step;
+    if (Math.abs(z - m.s0) <= MTN_CORE) pins.push(z);
+  }
+  const uc0 = uAt(m.s0 - LEG_CREST);
+  const uc1 = uAt(m.s0 + LEG_CREST);
+  m.legs = [];
+  for (let j = 0; j + 1 < pins.length; j++) {
+    let a = uAt(pins[j]) + LEG_EXIT;
+    let b = uAt(pins[j + 1]) - LEG_ENTRY;
+    if (a < uc1 && b > uc0) {
+      // (the leg up to the lookout ends where the crest begins, and the one down from it begins where the crest ends)
+      if (pins[j] + pins[j + 1] < 2 * m.s0) b = Math.min(b, uc0);
+      else a = Math.max(a, uc1);
+    }
+    if (b - a < LEG_MIN) continue;
+    const rng = makeRng(hash2i(m.k * 8 + j, 5113, SEED));
+    const nw = Math.max(1, Math.round((b - a) / LEG_WAVE));
+    const ns = Math.max(1, Math.round((b - a) / LEG_SWELL_WAVE));
+    m.legs.push({
+      j,
+      a, // m of plain trail from z0 where its span begins and ends
+      b,
+      za: pins[j], // the hairpins it runs between (z)
+      zb: pins[j + 1],
+      sign: rng() < 0.5 ? -1 : 1, // which way the first bend goes
+      weave: 0, // m: the most the weave moves the line in x (below)
+      wave: (b - a) / nw,
+      swell: LEG_SWELL[0] + rng() * (LEG_SWELL[1] - LEG_SWELL[0]),
+      swellWave: (b - a) / ns,
+      rocks: LEG_ROCKS[0] + Math.floor(rng() * (LEG_ROCKS[1] - LEG_ROCKS[0] + 1)),
+      seed: rng(),
+    });
+  }
+  // the tables: the weave (an x offset; its slope swings the leg's heading toward the fall line and back), its slope, the swells' lift
+  const wx = new Float64Array(n + 1);
+  const lift = new Float32Array(n + 1);
+  const unit = new Float64Array(n + 1);
+  for (const l of m.legs) {
+    unit.fill(0);
+    let i0 = n;
+    let i1 = 0;
+    for (let i = 0; i <= n; i++) {
+      const u = U[i];
+      if (u <= l.a || u >= l.b) continue;
+      const e = smoothstep(l.a, l.a + LEG_EASE, u) * (1 - smoothstep(l.b - LEG_EASE, l.b, u));
+      unit[i] = e * Math.sin((2 * Math.PI * (u - l.a)) / l.wave);
+      lift[i] = l.swell * e * (0.5 - 0.5 * Math.cos((2 * Math.PI * (u - l.a)) / l.swellWave));
+      i0 = Math.min(i0, i);
+      i1 = Math.max(i1, i);
+    }
+    // as big as LEG_SWING asks, but the leg never runs steeper across z than LEG_DX[1] nor nearer the fall line than
+    // LEG_DX[0], and never bends tighter than LEG_RADIUS (largest such, by bisection: a bend toward the fall line is the tight one)
+    const lo = Math.max(1, i0);
+    const hi = Math.min(n - 1, i1);
+    let peak = 0;
+    for (let i = lo; i <= hi; i++) peak = Math.max(peak, Math.abs(unit[i + 1] - unit[i - 1]) / (2 * step));
+    const fits = (c, sign) => {
+      for (let i = lo; i <= hi; i++) {
+        const sg = sign * Math.sign(D[i] || 1);
+        const dx = D[i] + c * sg * ((unit[i + 1] - unit[i - 1]) / (2 * step));
+        const ddx = (D[i + 1] - D[i - 1]) / (2 * step) + c * sg * ((unit[i + 1] - 2 * unit[i] + unit[i - 1]) / (step * step));
+        if (Math.abs(dx) > LEG_DX[1] || Math.abs(dx) < LEG_DX[0] || Math.sign(dx) !== Math.sign(D[i])) return false;
+        if (Math.abs(ddx) / Math.pow(1 + dx * dx, 1.5) > 1 / LEG_RADIUS) return false;
+      }
+      return true;
+    };
+    const size = (sign) => {
+      let c = peak > 0 ? LEG_SWING / peak : 0;
+      if (fits(c, sign)) return c;
+      let a0 = 0;
+      for (let t = 0; t < 24; t++) {
+        const mid = (a0 + c) / 2;
+        if (fits(mid, sign)) a0 = mid;
+        else c = mid;
+      }
+      return a0;
+    };
+    const c = size(l.sign);
+    l.weave = c * l.sign;
+    for (let i = i0; i <= i1; i++) wx[i] += l.weave * Math.sign(D[i] || 1) * unit[i];
+  }
+  const wd = new Float64Array(n + 1);
+  for (let i = 1; i < n; i++) wd[i] = (wx[i + 1] - wx[i - 1]) / (2 * step);
+  m.pins = pins;
+  m.U = U;
+  m.lift = lift;
+  m.wd = wd;
+  m.wx = wx; // (set last: mtnTrail adds the weave once this is there)
+  // metres of trail as it now runs (the rocks are spaced by these)
+  const Uw = (m.Uw = new Float64Array(n + 1));
+  let prev = Math.hypot(1, mtnTrailDX(m, z0));
+  for (let i = 1; i <= n; i++) {
+    const d = Math.hypot(1, mtnTrailDX(m, z0 + i * step));
+    Uw[i] = Uw[i - 1] + 0.5 * step * (prev + d);
+    prev = d;
+  }
+}
+/** The weave's x offset at z on mountain m (Hermite through the table), adding its slope to _mdx. */
+function legWeave(m, z) {
+  const f = (z - m.s0 + MTN_HALF) / MTN_STEP;
+  if (f <= 0 || f >= m.wx.length - 1) return 0;
+  const i = Math.floor(f);
+  const p0 = m.wx[i];
+  const p1 = m.wx[i + 1];
+  if (p0 === 0 && p1 === 0 && m.wd[i] === 0 && m.wd[i + 1] === 0) return 0;
+  const t = f - i;
+  const h = MTN_STEP;
+  const m0 = m.wd[i] * h;
+  const m1 = m.wd[i + 1] * h;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  _mdx += ((6 * t2 - 6 * t) * p0 + (3 * t2 - 4 * t + 1) * m0 + (-6 * t2 + 6 * t) * p1 + (3 * t2 - 2 * t) * m1) / h;
+  return (2 * t3 - 3 * t2 + 1) * p0 + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * p1 + (t3 - t2) * m1;
+}
+/** What a mountain leg's swells add to the tread at s (m, never below 0). */
+function legLift(s) {
+  const m = mountainAt(s);
+  if (!m || m.sw) return 0;
+  const f = (s - m.s0 + MTN_HALF) / MTN_STEP;
+  if (f <= 0 || f >= m.lift.length - 1) return 0;
+  const i = Math.floor(f);
+  return m.lift[i] + (m.lift[i + 1] - m.lift[i]) * (f - i);
+}
+/** The mountain whose leg span holds s (at least `pad` m of trail inside it), or null. */
+function legAt(s, pad = 0) {
+  const m = mountainAt(s);
+  if (!m || m.sw || !m.legs.length) return null;
+  const f = clamp((s - m.s0 + MTN_HALF) / MTN_STEP, 0, m.U.length - 1 - 1e-9);
+  const i = Math.floor(f);
+  const u = m.U[i] + (m.U[i + 1] - m.U[i]) * (f - i);
+  return m.legs.some((l) => u > l.a + pad && u < l.b - pad) ? m : null;
+}
+/**
+ * The obstacle slots (makeObstacle's k) that have a rock or a root on mountain m's legs: 2 to 5 a leg, seeded,
+ * a root first then rocks and roots in turn as the slots allow, LEG_ROCK_GAP m of trail apart. Worked out the first time asked.
+ */
+function legRockSlots(m) {
+  if (m.rockSlots) return m.rockSlots;
+  const slots = new Set();
+  const z0 = m.s0 - MTN_HALF;
+  const uOf = (s, U = m.U) => {
+    const f = clamp((s - z0) / MTN_STEP, 0, U.length - 1 - 1e-9);
+    const i = Math.floor(f);
+    return U[i] + (U[i + 1] - U[i]) * (f - i);
+  };
+  for (const l of m.legs) {
+    const rng = makeRng(hash2i(m.k * 8 + l.j, 4027, SEED));
+    const cand = [];
+    for (let k = Math.floor(l.za / OB_SEG); k * OB_SEG < l.zb + OB_SEG; k++) {
+      const r = makeRng(hash2i(k, 911, SEED)); // (makeObstacle's own draws: where in the slot, then whether it is a root)
+      const s = (k + 0.15 + 0.7 * r()) * OB_SEG;
+      r();
+      const root = r() < 0.42;
+      const u = uOf(s);
+      if (s > l.za && s < l.zb && u > l.a && u < l.b) cand.push({ k, u: uOf(s, m.Uw), root, o: rng(), edge: u < l.a + LEG_ROCK_END || u > l.b - LEG_ROCK_END }); // (spaced in metres of the trail as it runs)
+    }
+    cand.sort((p, q) => p.o - q.o);
+    const took = [];
+    for (let i = 0; took.length < l.rocks && i < 2 * l.rocks; i++) {
+      const want = i % 2 === 0; // (a root, a rock, ...: the first in the seeded order clear of those taken; either, once one kind runs out)
+      const ok = (c) => !c.edge && !took.some((t) => Math.abs(t.u - c.u) < LEG_ROCK_GAP) && !took.includes(c);
+      const c = cand.find((c) => c.root === want && ok(c)) || cand.find(ok);
+      if (c) took.push(c);
+    }
+    // (a short span with room for one: a second from its last metres, if one is there)
+    if (took.length < 2) {
+      const c = cand.find((c) => c.edge && !took.some((t) => Math.abs(t.u - c.u) < LEG_ROCK_GAP));
+      if (c) took.push(c);
+    }
+    for (const c of took) slots.add(c.k);
+  }
+  m.rockSlots = slots;
+  return slots;
+}
+/** Each mountain leg with features whose span begins in [s0, s1): { k, j, a, b (z where its span begins and ends), length (m of trail), weave, wave, swell, swellWave, rocks }. tools/straights.mjs --legs, tests. */
+export function trailMountainLegs(s0, s1, out = []) {
+  for (const p of trailPlaces(s0 - MTN_HALF, s1 + MTN_HALF)) {
+    if (p.type !== 'mountain') continue;
+    const m = mountain(p.k);
+    const z0 = m.s0 - MTN_HALF;
+    const zOf = (u) => {
+      let lo = 0;
+      let hi = m.U.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (m.U[mid] < u) lo = mid;
+        else hi = mid;
+      }
+      return z0 + (lo + (u - m.U[lo]) / (m.U[hi] - m.U[lo])) * MTN_STEP;
+    };
+    for (const l of m.legs) {
+      const a = zOf(l.a);
+      if (a >= s0 && a < s1) out.push({ k: m.k, j: l.j, a, b: zOf(l.b), za: l.za, zb: l.zb, length: l.b - l.a, weave: l.weave, wave: l.wave, swell: l.swell, swellWave: l.swellWave, rocks: l.rocks });
+    }
+  }
+  return out;
+}
+/** The swells a mountain leg adds to the tread at s (m): tests take it off to check the face's own grade. */
+export const mountainLegLift = (s) => legLift(s);
+/** The hairpins of the mountain of slot k (z of each apex, in order), as the legs are laid out between them. */
+export function mountainHairpins(k) {
+  return mountain(k).pins.slice();
 }
 
 // --- Sidewinder: a real downhill (the Sierra Sidewinder Trail near South Lake Tahoe), rebuilt
@@ -3765,7 +4035,7 @@ function rawProfile(s) {
   // a mountain lifts the tread exactly as it lifts the ground under it (added after the
   // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
   const mtn = mountainAt(s);
-  if (mtn) h = mtnGround(mtn, trailX(s), s, h, 0);
+  if (mtn) h = mtnGround(mtn, trailX(s), s, h, 0) + legLift(s); // (and a leg's swells on it: see "Mountain legs")
   // a pump track's rollers and table-top, laid out in metres of trail
   const pump = pumpAt(s);
   if (pump) h = pumpBase(pump, s) + pumpBuilt(pump, pumpU(pump, s));
@@ -3971,7 +4241,11 @@ function makeObstacle(k, pick = false) {
   // rock gardens: long stretches where nearly every slot is filled, sparse elsewhere
   const rocky = smoothstep(0.15, 0.45, nC(s / 170, 55.5));
   const sparse = rng() > 0.2 + 0.6 * rocky;
-  if (shoreStraight(s) >= 1) {
+  const leg = legAt(s);
+  if (leg) {
+    // a mountain's leg (see "Mountain legs"): a few rocks and roots, its own pick (no other slot changes)
+    if (!legRockSlots(leg).has(k)) return null;
+  } else if (shoreStraight(s) >= 1) {
     // a great lake's shore (see "Straights"): two rocks and two roots, off its rollers (its own pick: no other slot changes)
     if (!shoreRockSlots(greatLakeAt(s)).has(k)) return null;
   } else {

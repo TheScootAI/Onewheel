@@ -31,6 +31,9 @@ no 300 m window stays within 5 m of its chord. So every long straight lies in a 
 great lakes' rides (the shore's long arc, R 43 to 65 m at its tightest, level and held clear for 130 m of z either side
 of s0), the long bridge (its deck) and the grand hill (straight on purpose: the owner's photo). Mountain switchback
 legs (200 to 260 m) are the only other gentle stretches; they climb, and were left alone.
+(Then the owner: "one of those long boring sections is the ones around 1170M mark.  Those long straights down the
+hill." The legs, 130 to 282 m of trail apex to apex, now weave, swell and have rocks and roots: `mountains.md`,
+"Legs"; `node tools/straights.mjs --legs`.)
 
 ## What was added (every great lake, endless)
 
