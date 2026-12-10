@@ -29,6 +29,7 @@
 
 import * as THREE from 'three';
 import { chunk } from '../toon/kit.js';
+import { sideSigns } from './sidetrailplan.js';
 import { SIGN_FACE_Z, SIGN_POST, SIGN_POST_TOP, groundHeight, pumpSigns, signCollide, signFace, signPanel, signPanelCollide, trailBridgeSigns, trailheadSigns, trailHillSigns, trailLongSigns, trailSigns, trailSlowSigns, trailSteepSigns, tutorialSigns, tutorialField, trailFlowSigns } from './land.js';
 import { skillSigns } from './skillplan.js';
 import { KIT } from '../styles.js';
@@ -75,6 +76,7 @@ const TUT_EXTRA = { 'tut-look': [6, ROW2], 'tut-taunt': [5, ROW3] };
 // Faces only the tutorial's playground shows (land.js setTutorialField, tutorial.js PLAY.SIGNS): painted into an atlas of their
 // own when the field is laid, so the shared atlas (and every other ride) is untouched.
 const FIELD_KINDS = ['tut-push', 'tut-wobble'];
+const SIDE = 'sidetrail'; // a side trail's fork (world/sidetrailplan.js sideSigns): a face of its own too, painted the first time one is near
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 // what each tutorial sign says: a word, then short lines (each is shrunk to fit if it must)
 const TUT_TEXT = {
@@ -93,6 +95,7 @@ const TUT_TEXT = {
   [HILL]: ['GRAND HILL', 'STEEP DESCENT', 'STAY ON THE LINE'],
   [BRIDGE]: ['LONG BRIDGE', 'STAY ON THE DECK', 'THUMP THUMP THUMP'],
   [FLOW]: ['FLOW SECTION', 'BERMS LEFT \u00b7 RIGHT', 'RIDE THE WALLS'],
+  [SIDE]: ['SIDE TRAIL', 'NARROW \u00b7 TECHNICAL', 'ROCKS \u00b7 ROOTS \u00b7 DROPS'],
   [SKILLS]: ['SKILLS', 'IN THE TRAIL', 'RIDE OR GO ROUND'],
   [TRAILHEAD]: ['SIDEWINDER', 'DOWNHILL \u00b7 300 FT', 'BERM SWITCHBACKS'],
   // (the speed they ask for, not "SLOW": over it is a fall, physics.js SLOW_CRASH)
@@ -225,6 +228,20 @@ function paintTutorial(g, kind) {
     g.lineTo(-10, 18);
     g.stroke();
     arrowHead(g, -4, 34, Math.atan2(42, 16), 11);
+  } else if (kind === SIDE) {
+    // a fork: the trail going on, and a thin line winding off it
+    g.lineCap = 'round';
+    g.lineWidth = 13;
+    g.beginPath();
+    g.moveTo(-16, 50);
+    g.lineTo(-16, -50);
+    g.stroke();
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(-16, 22);
+    g.bezierCurveTo(22, 10, -8, -10, 20, -22);
+    g.bezierCurveTo(38, -30, 26, -40, 40, -48);
+    g.stroke();
   } else if (kind === FLOW) {
     // the line weaving left and right up the panel, a berm's wall on the outside of each bend
     g.lineCap = 'round';
@@ -490,7 +507,7 @@ function paintTutorial(g, kind) {
   g.restore();
   // the words: a bold title nearly the width of the panel, then the lines under it
   let [title, ...lines] = TUT_TEXT[kind];
-  if (kind === 'pump' || kind === LONG || kind === BRIDGE || kind === HILL || kind === FLOW) {
+  if (kind === 'pump' || kind === LONG || kind === BRIDGE || kind === HILL || kind === FLOW || kind === SIDE) {
     // two words of title: PUMP over TRACK, LONG over STEEP, LONG over BRIDGE, GRAND over HILL, FLOW over SECTION
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
@@ -500,7 +517,7 @@ function paintTutorial(g, kind) {
     if (kind === BRIDGE) g.font = `800 46px ${FONT}`; // (BRIDGE is a long word)
     if (kind === FLOW) g.font = `800 42px ${FONT}`; // (and SECTION longer)
     g.fillText(w2, 128, 256);
-    if (kind === BRIDGE || kind === HILL || kind === FLOW) {
+    if (kind === BRIDGE || kind === HILL || kind === FLOW || kind === SIDE) {
       // (two lines of caption, each shrunk to fit the panel)
       for (const [text, px, y] of [[lines[0], 26, 296], [lines[1], 22, 324]]) {
         g.font = `800 ${px}px ${FONT}`;
@@ -774,6 +791,7 @@ export class Signs {
       const back = [[10, CELL_H + 12], [60, CELL_H + 12], [60, CELL_H + 36], [10, CELL_H + 36]];
       own.forEach((k, i) => (this.faces[k] = instanced(faceGeometry(k, { w: a.w, h: a.h, tx: i * CELL_W, back }), mat, false)));
     }
+    this.instanced = instanced;
     this.near = []; // the signs being drawn
     this.at = null; // camera z of the last look
   }
@@ -795,6 +813,14 @@ export class Signs {
     trailSlowSigns(z - AHEAD, z + AHEAD, this.near); // FORD, BOULDERS, SPLIT: before each ford, boulder garden and trail split (world/slowplan.js)
     trailBridgeSigns(z - AHEAD, z + AHEAD, this.near); // LONG BRIDGE, before each long bridge's deck
     trailFlowSigns(z - AHEAD, z + AHEAD, this.near); // FLOW SECTION, where each begins
+    const n = this.near.length;
+    sideSigns(z - AHEAD, z + AHEAD, this.near); // SIDE TRAIL, before each fork of a side trail (world/sidetrailplan.js)
+    if (this.near.length > n && !this.faces[SIDE]) {
+      // (its face: an atlas of its own, as the playground's, painted now that one is near)
+      const a = paintFieldAtlas([SIDE]);
+      const mat = new THREE.MeshLambertMaterial({ map: a.map, emissive: 0xffffff, emissiveMap: a.map, emissiveIntensity: 0.45 });
+      this.faces[SIDE] = this.instanced(faceGeometry(SIDE, { w: a.w, h: a.h, tx: 0, back: [[10, CELL_H + 12], [60, CELL_H + 12], [60, CELL_H + 36], [10, CELL_H + 36]] }), mat, false);
+    }
     const meshes = [this.posts, ...Object.values(this.faces)];
     for (const mesh of meshes) mesh.count = 0;
     for (const g of this.near) {

@@ -178,6 +178,7 @@
 //     rider's front) leans the rider toward board +Z times stance; everything below reads that lean, so all the speed
 //     laws, mirrored by travelSign, hold in either stance.
 
+import { sideTrailAt, sideRestart } from '../world/sidetrailplan.js';
 import { surfaceHeight, nearestTrail, obstacleAt, railCollide, waterAt, trailAhead, trailDX, trailX, trailHeading, trailLength, steepAhead, rutAhead, wanderOnly, TRAIL_HALF_WIDTH } from '../world/land.js';
 import { skillWide, skillWall, skillLocal } from '../world/skillplan.js';
 import { brushDepth, brushStrength } from '../world/brushplan.js';
@@ -636,6 +637,7 @@ export const TAIL_SHOW = [0.15, 0.25]; // the board is seen on the face's terms 
 const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on it starts again
 
 const _g = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null };
+const _side = {}; // sideTrailAt's (respawn)
 const _bs = { h: 0, d: 0, s: 0, q: 0, b: 0, r: 0, g: 0, deck: null, under: 0 };
 /** The riding surface at (x, z) with any skills feature's timber left out: the ground beside it. */
 function besideH(x, z) {
@@ -1070,6 +1072,13 @@ export class BoardSim {
   /** Respawn on the trail next to wherever the rider ended up. */
   respawn() {
     nearestTrail(this.x, this.z, _g);
+    // a fall on a side trail (world/sidetrailplan.js) starts again on it, facing the way it was being ridden: not on a main leg 50 m away
+    const st = Math.abs(_g.d) > 3 ? sideTrailAt(this.x, this.z, 4, _side) : null;
+    if (st) {
+      const up = Math.cos(this.moveYaw - st.yaw) * this.travelSign >= 0;
+      this.reset(_g.s, sideRestart(st, up, _side)); // (off a ledge and any pitch the tail would drag on, back the way it came)
+      return;
+    }
     // (a fall in a slow area starts again SLOW_BACK of trail before it, not in it: from a standstill
     // a rider holding 15 or 20 mph would run up past SLOW_CRASH in it and fall again, and again)
     const z = slowAhead(_g.s, 0);

@@ -241,6 +241,14 @@ plough in deep faster than about 15 mph and they take your legs. The first is ab
 charred bare trees on black and ash-grey ground, with just a couple of bright flowers by the tread,
 signs of hope. Only a look; it rides like the trail around it. The first is about 2.6 km in.
 
+**Side trails.** Here and there a narrow, winding, technical line leaves the trail and joins it again
+further on: half the width, tight bends, ledges with a log on the lip, rocks on alternate edges and
+roots across the tread. A brown SIDE TRAIL sign stands before each fork; steer onto it or ride past.
+The first runs straight up the face of the first mountain, from its foot hairpin (z 872 on the pause
+screen) to the crest (z 1024): 188 m against 381 m of switchbacks, and the fun way back down. Friends
+keep to the main trail and meet you at the other end. More are a line each in `SIDE_TRAILS_DEFAULT`
+(`src/world/sidetrailplan.js`); `node tools/where.mjs sidetrail` lists them, `?z=860` starts by the fork.
+
 **Mushroom trip.** About 3 km in (then roughly every 17 km) the trail crosses a mushroom field, a
 place of its own: half a kilometre of open meadow with nothing on the tread, where the grass gives
 way to mushrooms and bright flowers, a few at first and then a carpet of them: caps in every colour

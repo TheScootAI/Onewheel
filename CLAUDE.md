@@ -4,7 +4,7 @@ A third-person onewheel ride on endless singletrack through a procedurally grown
 three.js r187 + Vite, plain ES modules, no game engine and no physics library.
 `README.md` has the player-facing overview; this file is for whoever changes the code.
 
-**Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail counts with `node tools/where.mjs <kind>` (here z 0 to 31200, 43.4 km).
+**Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`).
 
 **Loaded whole into every session: keep it short** (the test fails over 60 KB). A new feature: `docs/features/<name>.md`, a 3 to 6 line Features entry, a table row, Layout lines, a README line. Owner decisions and quotes stay here word for word; other text moves out verbatim (`node tools/docs_diff.mjs origin/main`).
 
@@ -29,14 +29,13 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | speed, pushback, TOP / BEST / sound / controls, camera views / camera lag / goofy / step off, quick stop / ambulance / health | `speed.md` / `sound.md` / `controls.md` / `camera-lag.md` / `goofy.md` / `step-off.md` / `ambulance.md` / `health.md` |
 | characters / motion on a straight / controller, rumble / GPU cost, thinning | `characters.md` / `rider-motion.md` / `controller.md` / `graphics-pass.md` |
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
+| side trails | `side-trails.md` |
 
 **Open to-do from the owner: `docs/next.md`** (read first). Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
 ## Quick facts
 
 - Run: `npm run dev` (:5173; `tools/wt-setup.sh` in a worktree) · ship: `publish` skill.
-- Where: `tools/where.mjs <kind>`, `world/land.js`, `rider/physics.js`, `main.js` (`window.__tf`).
-- Screenshots: `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad unverifiable (say so).
 
 ## Working with subagents
 
@@ -45,8 +44,6 @@ The owner's rule for every session and repo: use subagents as much as possible, 
 ## Commands
 
 `node tools/testsum.mjs [pattern]`: failing tests, first errors (log saved); never raw `npm test` (about 5 minutes). Tools: `docs/measurements.md`.
-
-Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs; `check-edit.sh` checks edited JS, runs its tests; a failure is real.
 
 ## How the owner works
 
@@ -130,7 +127,7 @@ src/
     lakeplan.js greatlake.js  great lakes
     paper.js treemetrics.js lowpoly.js  Low-poly
     ruts.js signs.js landmarks.js  ruts; trail signs; landmarks
-    brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js  where
+    brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js sidetrailplan.js  where
     slowplan.js  boulder gardens, splits, fords
     skillplan.js skills.js  skills features
     fauna.js critters.js wildlife.js  wildlife
@@ -143,15 +140,11 @@ src/
     rider.js idle.js skin.js  pose; straight motion; rig
     stepoff.js  step off, quick stop
     ragdoll.js merge.js dust.js  ragdoll; merge; dust
-tests/
-  steersens.test.mjs  board sensitivity
-  hilledit.test.mjs hilledit-world.mjs  a grand hill reshaped from the editor
-  trip.test.mjs tripfauna.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
 ```
 
 ## Rules that keep it working
 
-**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
 
 **One world function.** Physics, meshing, placement all sample `land.js`; no mesh has its own ground. Endless: per-cell, seeded, `CellCache`.
 
@@ -174,11 +167,7 @@ to 0.1 s after the wheel meets a rock or root is a bonk (held through: a knock, 
 
 **Pop-in: never hard-cut what shows** (`pop-in.md`; `tools/popmeter.cjs`).
 
-**Sharpness is the last thing given up**: `adapt.js`'s ladder (`adapt.test`).
-
 **Stream, use, drop** (the owner, 2026-12-03: "Anything that can be loaded while we ride and then used when ready and then discarded from memory should always be a rule right?"): fetch during the ride, prepare just before use, drop after; preparing never blocks a frame. `memory-budget.md`, `docs/rules.md`.
-
-**Presets need a reload** (`quality.js`).
 
 ## Features
 
@@ -447,6 +436,11 @@ Details: `mushroom-trip.md`.
 (the owner, 2026-12-05: "A quick tap of jump should do a body varial.  Body Varial: Jump flat-footed and spin your body 180 degrees in the air while the board stays put, landing in your switch stance. But to make it harder i say since you are now in switch position the left stick should be reversed.  So you would have to press jump, while in the air reverse the left stick to keep momentum, otherwise you go down.  Easy when standing still, harder at speed."; then "The jump button for the body variable is screwing me up.  Make it a separate button.  The circle button should be the trick button.") Trick (`sim.trick()`): switch stance, left stick reversed. `physics.js` "body varial", `rider.js` `_varial`, `controls.js` `varialOn`; `bodyvarial.test`.
 Details: `body-varial.md`.
 
+### Side trails
+(the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`). `world/sidetrailplan.js`; `sidetrail.test`.
+Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
+Details: `side-trails.md`.
+
 ## Gotchas learned the hard way
 
 - **Stale builds.** Commit before building; quote the title's `build <commit>` with each link (`docs/gotchas.md`).
@@ -454,4 +448,3 @@ Details: `body-varial.md`.
   be loaded before it starts. It is weird without them"); a switch shows a stand-in at once (the owner: "The characters take to long to load when
   switching. Need to have a placeholder that goes there or something else"). `rider-loading.md`, `docs/gotchas.md`.
 - **The service worker keeps files on the phone** (`?nosw`: off). **A publish always sends `sw-manifest.json`** (and a changed `sw.js`). `docs/gotchas.md`.
-- More: `docs/gotchas.md` (downloads, r187 shadows / timer, title picks), `tools/cullcheck.cjs`.

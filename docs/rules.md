@@ -773,4 +773,33 @@ Must not break: title screen and Workshop only, never riding / paused / over / t
 Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
 Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.
 Must not break: a look only; the quick stop never falls or nosedives, mirrored by `travelSign`.
+
+## Moved from CLAUDE.md (2026-12-10, verbatim, to make room for the Side trails entry)
+
+The tests' lines of the Layout tree, three Quick facts / Commands / Gotchas lines, one rule and one sentence of the preamble, as they stood:
+
+```text
+tests/
+  steersens.test.mjs  board sensitivity
+  trip.test.mjs tripfauna.test.mjs docs.test.mjs hud.test.mjs original-shader.test.mjs menumusic.test.mjs camlag.test.mjs  rest in Features
+- Where: `tools/where.mjs <kind>`, `world/land.js`, `rider/physics.js`, `main.js` (`window.__tf`).
+- Screenshots: `?frames=3`, `tools/shot.cjs` / `shotset.cjs`; no GPU: frame rate, sound, touch, gamepad unverifiable (say so).
+- More: `docs/gotchas.md` (downloads, r187 shadows / timer, title picks), `tools/cullcheck.cjs`.
+**Presets need a reload** (`quality.js`).
+Skills: `.claude/skills/`. Hooks (`.claude/settings.json`): `session-start.sh` installs; `check-edit.sh` checks edited JS, runs its tests; a failure is real.
+Re-measure trail counts with `node tools/where.mjs <kind>` (here z 0 to 31200, 43.4 km).
+```
+
+Three lines as they stood before a word was added to or taken from each (the preamble, the Layout's `where` line, the headless list):
+
+```text
+**Keep this file and `README.md` current**: a change that adds a module, tool, control or gotcha updates both; a new module, test or tool goes in the Layout tree (`tests/docs.test.mjs`). Re-measure trail counts with `node tools/where.mjs <kind>` (here z 0 to 31200, 43.4 km).
+    brushplan.js bermjumps.js burnplan.js vistaplan.js tripplan.js  where
+**Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck}.js`.
+```
+
+And one rule's short form (its long version is "Sharpness is the last thing given up" above):
+
+```text
+**Sharpness is the last thing given up**: `adapt.js`'s ladder (`adapt.test`).
 ```

@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sideObstacles, sideDrops } from './sidetrailplan.js';
 import { sectionRocks, tutorialField, tutorialFieldCover, placeAt, PLACE_PERIOD, groundHeight, nearestTrail, treeDensity, biome, granite, trailObstacles, trailDrops, trailLongSteeps, trailSteepDrops, trailX, trailDX, trailHeading, waterAt, cabinDistance, signDistance, landmarkDistance, dirtDistance, TRAIL_HALF_WIDTH } from './land.js';
 import { skillDistance } from './skillplan.js';
 import { MAX_TILES, CARD_SCALE, GRASS_SCALE, DAISY_W, meadowKinds, cellMix, plantTile } from './meadowcards.js';
@@ -1123,7 +1124,7 @@ export class GroundCover {
       // Rocks and root mats ON the tread, exactly where land.js says the wheel meets them
       // (obstacleAt). A rock scan is stretched to the obstacle's footprint and sunk until its
       // top is the obstacle's height; a root is rootGeometry, fitted the same way. They are ridden over, so they are not in `solids`.
-      for (const o of trailObstacles(z0 - 2, z0 + CELL + 2)) {
+      for (const o of sideObstacles(z0 - 2, z0 + CELL + 2, trailObstacles(z0 - 2, z0 + CELL + 2))) { // (and a side trail's: world/sidetrailplan.js)
         if (o.x < x0 || o.x >= x0 + CELL || o.z < z0 || o.z >= z0 + CELL) continue;
         if (o.type !== 'rock') {
           // roots (rootGeometry): the top of the main one is o.h over the centre, and the bundle
@@ -1199,6 +1200,18 @@ export class GroundCover {
         }
       }
 
+      // ... and a short one the lip of each of a side trail's ledges (world/sidetrailplan.js sideDrops): across the narrow
+      // tread just below the lip, its top level with it. A look only, as the main trail's: the fall is in the surface.
+      for (const dr of sideDrops(z0 - 2, z0 + CELL + 2)) {
+        if (dr.x < x0 || dr.x >= x0 + CELL || dr.z < z0 || dr.z >= z0 + CELL) continue;
+        const sc = 1.7 / this.logLength;
+        const r = this.logRadius * sc;
+        const yaw = dr.yaw + Math.PI; // (down the trail: the way it falls)
+        v.set(dr.x + Math.sin(yaw) * 0.3, groundHeight(dr.x, dr.z) + 0.03 - 2 * r, dr.z + Math.cos(yaw) * 0.3);
+        yawQ(yaw);
+        s.setScalar(sc);
+        put('log0');
+      }
       // a log holds the lip of each drop
       for (const dr of trailDrops(z0 - 2, z0 + CELL + 2)) {
         const lx = trailX(dr.s);

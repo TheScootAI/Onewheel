@@ -1,3 +1,4 @@
+import { sideTrailAt } from './world/sidetrailplan.js';
 import * as THREE from 'three';
 import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
@@ -398,6 +399,8 @@ async function boot() {
   /** Riding (tick): the timer one step on; a finished segment's line toasted (retried a few seconds past a subtitle). */
   function stepSegments(dt) {
     if (ambulance.holds) return segments.voidAll(); // (the ambulance has the ride: no run counts)
+    // nor on a side trail (world/sidetrailplan.js): it cuts a loop off the main trail, and a best set by the short cut could never be beaten on the trail itself
+    if (sideTrailAt(sim.x, sim.z, 2) && Math.abs(nearestTrail(sim.x, sim.z, segNt).d) > 3) return segments.voidAll();
     for (const ev of segments.step(dt, trailS(), sim.distance)) {
       const text = finishText(ev);
       if (text) segToast = { text, left: 4 };
