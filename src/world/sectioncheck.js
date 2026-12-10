@@ -68,7 +68,7 @@ export function hillReasons(w) {
   if (st.steepest > SECTION_GRADE_MAX) out.push({ severity: 'error', rule: 'hill-grade', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} is ${pct(st.steepest)} at its steepest: no section may be steeper than ${pct(SECTION_GRADE_MAX)}` });
   else if (st.steepest > SECTION_GRADE_WARN) out.push({ severity: 'warn', rule: 'hill-steep', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} is ${pct(st.steepest)} at its steepest: a very steep face (an 18 m hill over a 30 m reach, ${pct(SECTION_GRADE_WARN)}, is the most that goes unsaid)` });
   if (st.step > STEP_MAX) out.push({ severity: 'error', rule: 'hill-step', s: st.lip, message: `the grand hill at ${Math.round(st.lip)} falls ${st.step.toFixed(2)} m in a quarter of a metre (the wheel climbs ${STEP_MAX} m): that is a ${pct(st.step * 4)} grade` });
-  if (st.airMph < 20) out.push({ severity: 'warn', rule: 'hill-air', s: st.lip, message: `the lip's ${st.params.lipR} m roll-over throws a wheel into the air from ${st.airMph.toFixed(0)} mph (the world's 25 m: 35 mph)` });
+  if (st.airMph < 20) out.push({ severity: 'warn', rule: 'hill-air', s: st.lip, message: `the lip's ${st.params.lipR} m roll-over throws a wheel into the air from ${st.airMph.toFixed(0)} mph (this hill's own ${w.own?.params?.lipR ?? '?'} m: ${w.own ? w.own.airMph.toFixed(0) : '?'} mph)` });
   return out;
 }
 function pumpReasons(w) {

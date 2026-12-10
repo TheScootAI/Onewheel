@@ -8,7 +8,10 @@ import { SECTION_UNBUILT, SECTION_BUILDS, describeRange } from './world.js';
 import { createShaper } from './shaper.js';
 import { placementCheck, placementBand, nearestOk, zoneToInclude, rideGate, bandHint, itemOf, MARGIN_HELP } from './placement.js';
 import { WORLD_KINDS } from '../src/world/sections.js';
-import { CIRCUIT_LAP, grandHillPreview, HILL_PARAM_CODE } from '../src/world/land.js';
+import { CIRCUIT_LAP, grandHillPreview, grandHillSlots, hillParamCode } from '../src/world/land.js';
+
+/** Whether hill k's number q is a constant every grand hill reads (none gives its row its own: land.js hillParamCode). */
+const hillShared = (k, q) => !/^HILL_LIST/.test(hillParamCode(k, q)) && grandHillSlots().every((h) => !/^HILL_LIST/.test(hillParamCode(h.k, q)));
 
 const UNBUILT_SET = new Set(SECTION_UNBUILT);
 
@@ -366,8 +369,8 @@ export class Panels {
     const own = p.ownStats;
     const lines = [`Grand hill at slot k ${k} (HILL_LIST row k: ${k}, lip z ${Math.round(st.lip)}), from section "${this.model.doc.name}":`];
     for (const q of Object.keys(WORLD_KINDS.grandHill.params)) {
-      const code = HILL_PARAM_CODE[q].replace('[k]', `[k ${k}]`);
-      const shared = !/^HILL_LIST/.test(HILL_PARAM_CODE[q]);
+      const code = hillParamCode(k, q).replace('[k]', `[k ${k}]`);
+      const shared = hillShared(k, q);
       lines.push(p.params[q] === p.own[q] ? `  ${code}: ${p.own[q]} (unchanged)` : `  ${code}: ${p.own[q]} -> ${p.params[q]}${shared ? ` (shared by both hills today: for hill ${k} only, give its row its own)` : ''}`);
     }
     lines.push(`Comes to: drop ${own.h.toFixed(1)} -> ${st.h.toFixed(1)} m over ${own.len.toFixed(0)} -> ${st.len.toFixed(0)} m of trail; steepest ${Math.round(own.steepest * 100)}% -> ${Math.round(st.steepest * 100)}%; plunge ${own.plungeLen.toFixed(1)} m falling ${own.plungeFall.toFixed(1)} -> ${st.plungeLen.toFixed(1)} m falling ${st.plungeFall.toFixed(1)}; land beyond ${(own.fall - st.fall).toFixed(1)} m lower; ruts ${own.grooves} -> ${st.grooves} grooves (laid again from the new numbers).`);
@@ -950,12 +953,12 @@ export class Panels {
       const p = grandHillPreview(k, vals);
       const edited = !!this.model.hillEdit(k);
       const why = this.issues.filter((i) => /^hill-/.test(i.rule ?? ''));
-      const shared = (q) => (/^HILL_LIST/.test(HILL_PARAM_CODE[q]) ? '' : ' · both hills today');
+      const shared = (q) => (hillShared(k, q) ? ' · both hills today' : '');
       title = `Grand hill at ${p ? Math.round(p.stats.lip) : '?'} (slot ${k})`;
       selHtml = `
         <div class="muted" style="margin:4px 0 8px">Reshape this hill with land.js's own numbers. A test ride lays it for real when the game loads; here the ground and the profile show a preview. The whole trail past the hill moves down (or up) with it.</div>
         <div id="hillSummary">${this._hillSummaryHtml(p)}</div>
-        ${Object.entries(spec.params).map(([q, ps]) => `<div title="${escapeHtml(`${HILL_PARAM_CODE[q]}${shared(q)}`)}">${this._sliderRow(`hp_${q}`, `${ps.label}`, vals[q], ps.min, ps.max, ps.step, ps.unit ?? '')}<div class="muted" style="font-size:10px;margin:-2px 0 4px">${escapeHtml(HILL_PARAM_CODE[q].replace('[k]', `[k ${k}]`))}${shared(q)}</div></div>`).join('')}
+        ${Object.entries(spec.params).map(([q, ps]) => `<div title="${escapeHtml(`${hillParamCode(k, q)}${shared(q)}`)}">${this._sliderRow(`hp_${q}`, `${ps.label}`, vals[q], ps.min, ps.max, ps.step, ps.unit ?? '')}<div class="muted" style="font-size:10px;margin:-2px 0 4px">${escapeHtml(hillParamCode(k, q).replace('[k]', `[k ${k}]`))}${shared(q)}</div></div>`).join('')}
         ${why.map((i) => `<div class="val-item ${i.severity}"><strong>${i.severity.toUpperCase()}</strong> [${escapeHtml(i.rule)}] ${escapeHtml(i.message)}</div>`).join('')}
         <div class="row" style="margin-top:8px">
           <button id="btnFocusSel">Frame (F)</button>

@@ -1,5 +1,5 @@
-// Grand hills (land.js trailGrandHills): a whole bare hillside the trail runs straight down, 250 m
-// and more of trail at a steady 25 to 26 %, ruts beside the line. The owner: "And you still are not
+// Grand hills (land.js trailGrandHills): a whole bare hillside the trail runs straight down at a steady
+// grade (hill 61: 26 % over 190 m; hill 13, the owner's from the trail editor: 54 % over 142 m), ruts beside the line. The owner: "And you still are not
 // getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are
 // like THIS." Every hill is checked (there are two: meadows 13 and 61), never only the first.
 import * as L_pick from '../src/world/land.js';
@@ -24,6 +24,12 @@ import { autopilotSteer, cruise, DT, MPH } from './helpers.mjs';
 import { world } from './passersby-harness.mjs';
 
 const hills = trailGrandHills(0, 80000);
+// Each hill's own shape. Hill 61 is the one built here; hill 13 is the owner's, tested in the trail editor and handed over
+// (2026-12-10: "Here are the settings i just tested": grade 0.54, face 141, plunge 0.76, lipR 16, midR 48, outR 49): steep and short.
+const SHAPE = {
+  61: { len: [170, 210], grade: [0.18, 0.26], h: 50, plungeLen: [28, 34], plungeFall: [8, 12], plungeGrade: [0.45, 0.5], ruts: 140, fastFace: 20, fastPlunge: null },
+  13: { len: [135, 150], grade: [0.54, 0.54], h: 65, plungeLen: [28, 36], plungeFall: [16, 22], plungeGrade: [0.72, 0.78], ruts: 95, fastFace: 60, fastPlunge: 18.5 },
+};
 
 /** The point `t` metres of trail from a hill's lip and `q` m across (+ toward +x), with its riding surface. */
 function at(d, t, q = 0) {
@@ -136,20 +142,21 @@ const gradeAt = (d, t) => {
   return (trailHeight(a) - trailHeight(b)) / trailLength(a, b);
 };
 
-test('the shape: a crest, a drop into it (a plunge at 48 %), 170 to 210 m of trail at a steady 26 %, a run-out; the land beyond lies lower', () => {
+test('the shape: a crest, a drop into it (a plunge: 48 %, hill 13 76 %), a face at a steady grade (26 %; hill 13 54 %), a run-out; the land beyond lies lower', () => {
   for (const d of hills) {
+    const S = SHAPE[d.k];
     // (the owner: "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.")
-    assert.ok(d.len >= 170 && d.len <= 210, `hill at ${d.s}: ${d.len.toFixed(0)} m of face`);
-    assert.ok(d.grade >= 0.18 && d.grade <= 0.26 + 1e-9);
-    assert.ok(d.h >= 50, `hill at ${d.s} falls ${d.h.toFixed(1)} m`);
-    // the plunge: 18 to 28 m of trail from the lip to the face's grade, held at 40 to 50 %, falling 8 to 12 m, rounded in and out
-    assert.ok(d.plunge.len >= 28 && d.plunge.len <= 34 && d.plunge.fall >= 8 && d.plunge.fall <= 12, JSON.stringify(d.plunge));
+    assert.ok(d.len >= S.len[0] && d.len <= S.len[1], `hill at ${d.s}: ${d.len.toFixed(0)} m of face`);
+    assert.ok(d.grade >= S.grade[0] - 1e-9 && d.grade <= S.grade[1] + 1e-9);
+    assert.ok(d.h >= S.h, `hill at ${d.s} falls ${d.h.toFixed(1)} m`);
+    // the plunge: from the lip to the face's grade, rounded in and out
+    assert.ok(d.plunge.len >= S.plungeLen[0] && d.plunge.len <= S.plungeLen[1] && d.plunge.fall >= S.plungeFall[0] && d.plunge.fall <= S.plungeFall[1], JSON.stringify(d.plunge));
     let steepest = 0;
     for (let t = 0; t < d.plunge.len; t += 0.5) steepest = Math.max(steepest, gradeAt(d, t));
-    assert.ok(steepest > 0.45 && steepest <= 0.5, `hill at ${d.s}: the plunge at ${(steepest * 100).toFixed(0)} %`);
+    assert.ok(steepest > S.plungeGrade[0] && steepest <= S.plungeGrade[1], `hill at ${d.s}: the plunge at ${(steepest * 100).toFixed(0)} %`);
     for (let t = -2; t < d.plunge.len + 4; t += 0.5) assert.ok(Math.abs(gradeAt(d, t + 0.5) - gradeAt(d, t)) < 0.06, `hill at ${d.s}: the grade jumps ${t} m from the lip`);
     // the grade, per metre of trail, along the face (past the plunge and short of the transition)
-    for (let t = d.plunge.len + 3; t < d.len - 20; t += 3) {
+    for (let t = d.plunge.len + 3; t < d.len - Math.max(20, d.grade * d.params.outR + 1); t += 3) { // (short of the foot's transition)
       const a = trailAhead(d.s, t);
       const b = trailAhead(d.s, t + 2);
       const g = (trailHeight(a) - trailHeight(b)) / trailLength(a, b);
@@ -177,12 +184,13 @@ test('the shape: a crest, a drop into it (a plunge at 48 %), 170 to 210 m of tra
 test('the riding surface never steps; the line down the face meanders gently (never tighter than 40 m); no bend tighter than 17 m', () => {
   for (const d of hills) {
     for (const q of [0, 0.3, -0.3]) {
-      // (every 10 cm of trail: the surface never climbs or falls faster than the plunge's 45 %, and a step would be far more)
+      // (every 10 cm of trail: the surface never climbs or falls faster than the plunge (48 %; hill 13's 76 %), and a step would be far more)
+      const most = d.plunge.grade + 0.07;
       let prev = at(d, -60, q);
       for (let t = -59.9; t < d.len + 60; t += 0.1) {
         const p = at(d, t, q);
         const run = Math.hypot(p.x - prev.x, p.z - prev.z);
-        assert.ok(Math.abs(p.y - prev.y) < 0.55 * run + 0.004, `hill at ${d.s}, ${t.toFixed(1)} m from the lip, ${q} across: the surface steps ${(p.y - prev.y).toFixed(3)} m in ${run.toFixed(2)} m`);
+        assert.ok(Math.abs(p.y - prev.y) < most * run + 0.004, `hill at ${d.s}, ${t.toFixed(1)} m from the lip, ${q} across: the surface steps ${(p.y - prev.y).toFixed(3)} m in ${run.toFixed(2)} m`);
         prev = p;
       }
     }
@@ -215,7 +223,7 @@ test('the face is bare: no trees, rocks, roots, ledges, berms or skills on it; r
     assert.equal(trailDrops(d.a, d.b).length, 0, 'ledges on the hill');
     assert.equal(trailSkills(d.a - 20, d.b + 20).length, 0);
     // the ruts: three grooves (a pair on one side, one on the other) down the face, none across the crown
-    assert.ok(d.rut1 - d.rut0 > 140, `hill at ${d.s}: ruts for ${(d.rut1 - d.rut0).toFixed(0)} m`);
+    assert.ok(d.rut1 - d.rut0 > SHAPE[d.k].ruts, `hill at ${d.s}: ruts for ${(d.rut1 - d.rut0).toFixed(0)} m`);
     // (the owner: "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line."):
     // grooves 30 to 70 m long, staggered down the face, either side of the riding line, which weaves within the worn tread so the
     // clean ribbon is somewhere else at every point. Never crossing, never merging, the ribbon 1.6 m and more between their walls
@@ -373,7 +381,7 @@ function scene(d, plan, seconds) {
     b.yieldIn = Infinity;
     b.skipOdds = 0; // (this test is about stopping at the lip; the random pass-by has its own test)
   }
-  const log = { player, buddies, stood: [null, null], went: [null, null], fastest: 0 };
+  const log = { player, buddies, stood: [null, null], went: [null, null], fastest: 0, fastestTop: 0 };
   for (let t = 0; t < seconds; t += DT) {
     const toLip = player.z < d.s ? trailLength(player.z, d.s) : 0;
     player.step(DT, { thr: cruise(plan(toLip, t))(player), steer: autopilotSteer(player) });
@@ -382,7 +390,8 @@ function scene(d, plan, seconds) {
       const ph = b.ponder ? b.ponder.phase : '';
       if (ph === 'wait' && !log.stood[i]) log.stood[i] = { t, toLip: trailLength(b.sim.z, d.s) };
       if (ph === 'go' && !log.went[i]) log.went[i] = { t, why: b.ponder.why };
-      if (b.sim.z > d.s + 20 && b.sim.z < d.end - 10) log.fastest = Math.max(log.fastest, b.sim.v);
+      if (b.sim.z > d.s + SHAPE[d.k].fastFace && b.sim.z < d.end - 10) log.fastest = Math.max(log.fastest, b.sim.v);
+      if (b.sim.z > d.s && b.sim.z < d.end - 10) log.fastestTop = Math.max(log.fastestTop, b.sim.v);
     });
   }
   return log;
@@ -395,6 +404,8 @@ test('friends stop at the crest and look down it, then ride it at a sane pace, a
     for (const s of g.stood) assert.ok(s.toLip > 1.5 && s.toLip < 8, `hill at ${d.s}: stood ${s.toLip.toFixed(1)} m short of the lip`);
     assert.ok(g.went.every((w) => w && w.why === 'alone'), `hill at ${d.s}: they did not go`);
     assert.ok(g.fastest < V_HILL + 1.2, `hill at ${d.s}: a friend went down the face at ${(g.fastest * MPH).toFixed(1)} mph`);
+    // (hill 13's 76 % plunge runs a friend's board away from V_HILL for a few seconds: 17.3 mph at most, back to 12.6 by 55 m down)
+    if (SHAPE[d.k].fastPlunge) assert.ok(g.fastestTop * MPH < SHAPE[d.k].fastPlunge, `hill at ${d.s}: a friend went through the plunge at ${(g.fastestTop * MPH).toFixed(1)} mph`);
     for (const bd of g.buddies) {
       assert.equal(bd.sim.crashed, false, bd.sim.crashCause);
       assert.ok(bd.sim.z > d.end, `hill at ${d.s}: a friend is still on the hill (${bd.sim.z.toFixed(0)})`);

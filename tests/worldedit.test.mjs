@@ -25,7 +25,9 @@ const node = (...args) => JSON.parse(execFileSync(process.execPath, args, { enco
  * in the seven pump zones (40 m windows: z 1280-1400, 7520-7640, 10640-10760, 13760-13880, 20000-20120,
  * 23120-23240, 26240-26360; no list of things along the trail changed but two turkeys inside the first zone).
  */
-const PINNED = { ground: 'efe69539dea35086f78391c04c66a692b5a018245056612457a1e17cc35e4176', records: '93c40e5dff6bb40e5a61c0f60c40a5e110003d6905808c5fb54cdc3d11eaabf4', circuits: 7 };
+// (re-pinned 2026-12-10 when hill 13 took the owner's tested numbers: the six circuits past it lie 23.017 m lower, every x, z and
+// lap as before, the cut to 8 micrometres; the one at 1298 bit for bit)
+const PINNED = { ground: '9deb64755ca81dac27a194ff16748a1a1e6680dbda7c51547514ffd6c35b2ece', records: '36394547d6e5a5517f956088c2ebbe9a5f6d1f9aaf8bfe0b8d9901437b25b61e', circuits: 7 };
 const doc = (params, extra = {}) => ({ format: 'trailfloat-section', version: 0, name: 'w', author: '', zone: { a: 4000, b: 4200 }, features: [], world: [{ id: 'w1', kind: 'pumpCircuit', op: 'edit', scope: 'all', params }], ...extra });
 function laid(d, fn) {
   const report = L.setSection(d);

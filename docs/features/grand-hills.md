@@ -27,6 +27,56 @@ Code: `src/world/land.js` "Grand hills" (`HILL_LIST`, `setGrandHills`, `hillLine
 `src/world/slowplan.js` (the displaced feature counted, unplaced), `src/checkpoints.js` (Grand hill),
 `tools/where.mjs` (`hill`); test `tests/grandhill.test.mjs`.
 
+## Hill 13 takes the owner's numbers from the trail editor (2026-12-10)
+
+The owner reshaped hill 13 in the trail editor, rode it, and sent the section file: "Here are the settings i just tested" (its
+`world`: the grand hill at k 13 with grade 0.54, face 141, plunge 0.76, lipR 16, midR 48, outR 49; and a pump circuit edit, scope
+all, radius 14, straight 36, rollerHeight 0.52, berm 1.3, which is exactly the world's own since 2026-12-05, so nothing changed
+there). Kept as `tests/fixtures/section-grandhill-owner.json`. Hill 61 is exactly as it was.
+
+| number | land.js | hill 13 before | hill 13 now | hill 61 |
+| --- | --- | --- | --- | --- |
+| face grade | `HILL_LIST[k].grade` | 0.26 | **0.54** | 0.26 |
+| face, lip to foot (m of z) | `HILL_LIST[k].face` | 196 | **141** | 188 |
+| plunge grade | `HILL_LIST[k].shape.plunge` (was the shared `HILL_PLUNGE`) | 0.48 | **0.76** | 0.48 (`HILL_PLUNGE`) |
+| plunge held (m) | `HILL_PLUNGE_HOLD` (shared) | 10 | 10 | 10 |
+| lip radius (m) | `HILL_LIST[k].shape.lipR` (was `HILL_LIP_R`) | 25 | **16** | 25 |
+| plunge-to-face radius (m) | `HILL_LIST[k].shape.midR` (was `HILL_MID_R`) | 40 | **48** | 40 |
+| foot radius (m) | `HILL_LIST[k].shape.outR` (was `HILL_OUT_R`) | 60 | **49** | 60 |
+
+**How.** A `HILL_LIST` row may carry `shape: { plunge, plungeHold, lipR, midR, outR }` (any of them), its own over the shared
+constants: `hillOwn(def)` behind both `hillParams` and `grandHillDefaults`, so the editor's "was" values, its Reset and an edit's
+diff are all relative to hill 13's new numbers. `hillParamCode(k, q)` names where a number lives (the editor's captions and "Copy
+values for Claude": `HILL_LIST[k].shape.plunge` for hill 13; "both hills today" only for a constant both read, now `HILL_PLUNGE_HOLD`).
+The baked world with no section is bit for bit the old world with the owner's edit laid (every height, x, list, hill record, groove
+and tree, z 0 to 34000).
+
+**What it comes to.** 71.0 m of drop (was 52.1) over 142 m of trail (was 197), the plunge 32.7 m of trail falling 19.2 m (was 30.8 /
+11.0), steepest 76 % over 4 m (under `SECTION_GRADE_WARN` 107 %: no `hill-steep` warning; the editor's validator says nothing), the lip
+throws a wheel from 28 mph (was 35), the foot at z 6869 (was 6924), a 157 m run-out to the zone's end. 6 grooves (was 7), from 35 to
+138 m down (103 m of ruts; was 33 to 193), the ribbon 0.8 m and more throughout; 25 trees (was 24), the left-at-the-top and edge rules
+kept. The zone (6706 to 7026), the lip (6728), the GRAND HILL sign, `?start=hill`, every list and place record are where they were.
+The land past the hill lies **23.0 m lower** (the fall beyond is 82.6 m, was 59.6): one constant from z 7026 on (ground, the pump
+circuits past it, hill 61's `top`), the tread within 5 cm of it over the next mountain's first metres. Hashes re-pinned for that,
+each checked to differ only so: `tests/worldedit.test.mjs` (pump circuits: the level), `skills.test.mjs` (both courses: `y0`),
+`bigfoot.test.mjs` (two animals at z 6836 and 6842 moved 4 to 11 cm with the meander's end), `taunt.test.mjs` (three friendly
+rides past the hill: float rounding; at z 8200 it tips a ponder a step earlier).
+
+**How it rides** (headless autopilot; the player has the tail drag, friends do not):
+- With the tail drag (the player): committed (`sim.tailNeed` + 0.15) from 12 mph it never scrapes and peaks at 26 mph (pushback beeps,
+  the nosedive is 30+); `tools/tailride.mjs --commit`: clean, 20.6 mph at the foot. Holding it back at 12 or 15 mph **falls to the
+  tail** in the plunge; 18 mph holds but scrapes hard (load 0.85); 22 mph clean. Stopped on the plunge: down in 0.93 s; a commit
+  within 0.7 s still recovers, at 0.9 s it is too late (hill 61: 1.3 s, recovers at 0.9 s). Redwood full stick, capped at 25 mph,
+  scrapes (0.57) but never falls. The autopilot at its own pace (`tools/tailride.mjs`, no commit) falls once to the tail at the lip.
+- **The quick stop cannot hold on it** (open for the owner: the step-off rule says a quick stop never falls). From 8 to 20 mph
+  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive);
+  on hill 61 and the long steeps it still stands still (`tests/stepoff.test.mjs`).
+- Without it (`tests/grandhill.test.mjs` `send`): held 12 / 18 / 22 mph gets down, no air; the 76 % plunge runs a held 12 away to
+  17.2 mph for a moment; hands off it peaks at 21.3 mph, just under pushback; full throttle nosedives at 33.5 mph.
+- `section_check --ride` (13 mph hold, the editor's own check): through in 75 s, 17.6 mph at most, 0.25 m off the line, no air.
+- Friends stop at the crest as before, then the plunge runs their boards to 17.3 mph for a few seconds, back to 12.6 mph by 55 m down
+  (`V_HILL` 12 mph on the face below). Nobody wipes out; traffic still keeps off.
+
 ## The third version (2026-12-01): grooves that make you find a line, a steeper plunge, more trees
 
 The owner, after the second: "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a
@@ -99,9 +149,9 @@ Each hill's numbers can be changed from the trail editor and test ridden (the ow
 the adjustments in the editor, test ride it and then give you the new values though.  That is what the editor is
 for"): `grade` (`HILL_LIST[k].grade`), `face` (`HILL_LIST[k].face`), `plunge` (`HILL_PLUNGE`), `plungeHold`
 (`HILL_PLUNGE_HOLD`), `lipR` / `midR` / `outR` (`HILL_LIP_R` / `HILL_MID_R` / `HILL_OUT_R`). The constants are
-still the world's; `hillParams(def)` reads them unless `setGrandHillEdits` laid an edit before the world was
-sampled. The editor's "Copy values for Claude" names each change in those names: to adopt it, change the constant
-(a shared one moves both hills). `docs/features/editor.md` "Reshaping a grand hill".
+still the world's, under a row's own `shape`; `hillParams(def)` reads them unless `setGrandHillEdits` laid an edit before the world was
+sampled. The editor's "Copy values for Claude" names each change in those names: to adopt it for one hill, give its row's
+`shape` the number (changing a shared constant moves every hill that reads it). The first adopted: hill 13, above. `docs/features/editor.md` "Reshaping a grand hill".
 
 ## Where, and why only those two
 

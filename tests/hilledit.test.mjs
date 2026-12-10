@@ -11,7 +11,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseSection, serializeSection, WORLD_KINDS, hillEditsOf } from '../src/world/sections.js';
-import { grandHillDefaults, grandHillPreview, grandHillDelta, grandHillSlots, grandHillEdits, setGrandHillEdits, HILL_PARAM_CODE, setSection, trailGrandHills, hillRutCentre, trailHeight } from '../src/world/land.js';
+import { grandHillDefaults, grandHillPreview, grandHillDelta, grandHillSlots, grandHillEdits, setGrandHillEdits, HILL_PARAM_CODE, hillParamCode, setSection, trailGrandHills, hillRutCentre, trailHeight } from '../src/world/land.js';
 import { sectionRidable, hillReasons } from '../src/world/sectioncheck.js';
 import { Model } from '../editor/model.js';
 
@@ -53,14 +53,19 @@ test("the params are land.js's own numbers by name, and both hills' own lie in t
     const d = trailGrandHills(0, 40000).find((h) => h.k === k);
     assert.deepEqual(d.params, own, 'the laid hill is built from exactly these numbers');
   }
-  assert.deepEqual(grandHillDefaults(13), { grade: 0.26, face: 196, plunge: 0.48, plungeHold: 10, lipR: 25, midR: 40, outR: 60 });
-  assert.equal(grandHillDefaults(61).face, 188);
+  // hill 13's are the owner's, tested in the editor (2026-12-10: "Here are the settings i just tested"), its row's own; hill 61 reads the shared ones
+  assert.deepEqual(grandHillDefaults(13), { grade: 0.54, face: 141, plunge: 0.76, plungeHold: 10, lipR: 16, midR: 48, outR: 49 });
+  assert.deepEqual(grandHillDefaults(61), { grade: 0.26, face: 188, plunge: 0.48, plungeHold: 10, lipR: 25, midR: 40, outR: 60 });
+  assert.equal(hillParamCode(13, 'plunge'), 'HILL_LIST[k].shape.plunge');
+  assert.equal(hillParamCode(13, 'plungeHold'), 'HILL_PLUNGE_HOLD');
+  assert.equal(hillParamCode(61, 'plunge'), 'HILL_PLUNGE');
+  assert.equal(hillParamCode(61, 'grade'), 'HILL_LIST[k].grade');
   assert.equal(grandHillDefaults(14), null);
 });
 
 test('no edit, or one equal to the world\'s own: the world bit for bit; an edit: the same before 6664 and past the hill but one constant lower', () => {
   const none = world();
-  const own = world(file('own.json', doc({ grade: 0.26, face: 196, plunge: 0.48 })));
+  const own = world(file('own.json', doc({ grade: 0.54, face: 141, plunge: 0.76, lipR: 16 })));
   assert.deepEqual(own.edits, []);
   assert.deepEqual({ ...own, edits: [] }, none, 'an edit equal to the world\'s own is none');
   const ed = world(FIXTURE);
@@ -80,7 +85,8 @@ test('no edit, or one equal to the world\'s own: the world bit for bit; an edit:
   const hill = ed.hills.find((h) => h.k === 13);
   const was = none.hills.find((h) => h.k === 13);
   assert.ok(Math.abs(spread[0] - (hill.fall - was.fall)) < 1e-3, 'by as much as the hill falls further');
-  assert.ok(hill.h > was.h + 15, `the hill drops ${hill.h.toFixed(1)} m (the world's own ${was.h.toFixed(1)})`);
+  // (the fixture's 0.34 face is gentler than hill 13's own 0.54 since the owner's values were baked in: it drops less)
+  assert.ok(hill.h < was.h - 15, `the hill drops ${hill.h.toFixed(1)} m (the world's own ${was.h.toFixed(1)})`);
   // every list along the trail past it, and the pickers' own, stand where they stood (the phantoms and the counts unchanged)
   assert.deepEqual(ed.lists, none.lists);
   // the second hill is the same hill, lower
@@ -100,10 +106,10 @@ test('a new face length (the foot moves) stays inside the hill\'s zone: the line
       const e = ed.rows[i];
       if (r[0] < 6706 || r[0] > 7026) assert.equal(e[1], r[1], `face ${face}: the line moved at ${r[0]}, outside the zone`);
       if (r[0] < 7026) return;
-      // off the tread (9 m and more): one constant lower
-      for (let j = 4; j < r.length; j++) assert.ok(Math.abs(e[j] - r[j] - fall) < 2e-3, `face ${face}: the land ${r[0]} col ${j} is ${(e[j] - r[j] - fall).toFixed(3)} m off the constant`);
+      // off the tread (9 m and more): one constant lower (to 2.5 mm at face 248, 107 m longer than hill 13's own 141)
+      for (let j = 4; j < r.length; j++) assert.ok(Math.abs(e[j] - r[j] - fall) < 4e-3, `face ${face}: the land ${r[0]} col ${j} is ${(e[j] - r[j] - fall).toFixed(3)} m off the constant`);
       // the tread: the mountain after hill 13 starts from the tread at its foot, which the zone's last metres move a little; it eases
-      // back to the constant over its first 400 m (measured 10.5 cm at face 120, 1.9 cm at 248)
+      // back to the constant over its first 400 m (measured from hill 13's own face 141: 2.2 cm at face 120, 6.6 cm at 248, 10.7 cm at 230)
       const off = Math.max(Math.abs(e[2] - r[2] - fall), Math.abs(e[3] - r[3] - fall));
       tread = Math.max(tread, off);
       if (off > 1e-3) treadEnd = r[0];
@@ -131,8 +137,10 @@ test("the editor's preview (grandHillDelta over the world as it is) is the laid 
       for (let j = 3; j < r.length; j++) ground = Math.max(ground, Math.abs(r[j] - prev.rows[i][j]));
     });
     // (a few millimetres where the tread before the crest reads the land 40 m ahead; a new face length also moves the meander's
-    // end, and the hillside pressed to the line near the foot with it: measured 2.2 cm on the tread, 24 cm 60 m out)
-    assert.ok(tread < (params ? 0.03 : 0.006), `${name}: the preview's tread is ${tread.toFixed(3)} m off the laid world at worst`);
+    // end, and the hillside pressed to the line near the foot with it, and the zone's last metres, where the tread hands back to
+    // the mountain after it: measured 11.2 cm on the tread at z 7024, 25 cm 60 m out, for face 230 from hill 13's own 141
+    // (5.9 cm for 175, the same 34 m as when the world's own was 196: 2.2 cm then))
+    assert.ok(tread < (params ? 0.13 : 0.006), `${name}: the preview's tread is ${tread.toFixed(3)} m off the laid world at worst`);
     assert.ok(ground < (params ? 0.3 : 0.006), `${name}: the preview's ground is ${ground.toFixed(3)} m off the laid world at worst`);
   }
 });
@@ -141,6 +149,8 @@ test('the verdict: the hill\'s own profile against the section limits (an edited
   const rules = (params, k = 13) => sectionRidable(doc(params, k)).reasons.map((r) => `${r.severity}:${r.rule}`);
   assert.deepEqual(rules({}), []);
   assert.deepEqual(rules({ grade: 0.34, plunge: 0.7 }), []);
+  // the owner's own values (tests/fixtures/section-grandhill-owner.json, now the world's own): nothing to say
+  assert.deepEqual(sectionRidable(JSON.parse(fs.readFileSync(path.join(here, 'fixtures', 'section-grandhill-owner.json'), 'utf8'))).reasons, []);
   assert.deepEqual(rules({ grade: 0.6, plunge: 0.5 }), ['error:hill-shape']);
   assert.deepEqual(rules({ face: 260 }), ['error:hill-runout']);
   assert.deepEqual(rules({ face: 230 }, 61), ['error:hill-runout']);
@@ -169,9 +179,9 @@ test('an edit is laid only before the world is sampled; laying what is laid is a
   assert.throws(() => setGrandHillEdits([{ k: 12, params: {} }]), /no grand hill at slot 12/);
   assert.deepEqual(grandHillEdits(), []);
   assert.equal(grandHillDelta([{ k: 13, params: {} }]), null);
-  const dy = grandHillDelta([{ k: 13, params: { grade: 0.34 } }]);
+  const dy = grandHillDelta([{ k: 13, params: { grade: 0.34 } }]); // (gentler than the world's own 0.54: the land rises)
   assert.equal(dy(6700), 0);
-  assert.ok(dy(6800) < -1 && dy(9000) < -10);
+  assert.ok(dy(6800) > 1 && dy(9000) > 10);
   setSection(null);
 });
 
@@ -187,7 +197,7 @@ test('the launch: ?section= lays the edit first, rides it, and says so on the bu
   const out = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', src], { cwd: root }).toString());
   assert.equal(out.error, null);
   assert.equal(out.ok, true);
-  assert.match(out.summary, /grand hill 13 reshaped \(71\.\d m drop\)/);
+  assert.match(out.summary, /grand hill 13 reshaped \(53\.\d m drop\)/);
   assert.equal(out.grade, 0.34);
   assert.ok(out.start < 6640 - 70, 'the ride starts before the zone, so it comes to the crest');
   // a document that names no grand hill is refused with why, and the normal trail rides
@@ -218,10 +228,10 @@ test("the editor's model: one entry per hill, numbers equal to the world's own l
   assert.equal(m.setHillParams(13, { grade: 0.337 }), true);
   assert.deepEqual(m.hillEdit(13).params, { grade: 0.34 });
   m.setHillParams(61, { face: 200 });
-  m.setHillParams(13, { plunge: 0.7, grade: 0.26 });
+  m.setHillParams(13, { plunge: 0.7, grade: 0.54 });
   assert.deepEqual(m.hillEdit(13).params, { plunge: 0.7 });
   assert.deepEqual(m.hillParams(61), { ...grandHillDefaults(61), face: 200 });
-  assert.equal(m.setHillParams(13, { plunge: 0.48 }), true);
+  assert.equal(m.setHillParams(13, { plunge: 0.76 }), true);
   assert.equal(m.hillEdit(13), null, 'back to the world\'s own: the entry goes');
   m.undo();
   assert.deepEqual(m.hillEdit(13).params, { plunge: 0.7 });

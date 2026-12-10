@@ -355,12 +355,15 @@ test('keeping up with Skyline: racing friends match a 26.5 mph player and get in
 // were hashed at the commit BEFORE racing changed (575933e) and must stay bit for bit. A hash that moves means friendly
 // (z 8200 re-pinned 2026-12-03: it rides over the wave at s 8564, whose humps are now 4.8 m apart; the other four did not move.)
 // riding changed: if that was meant, re-make the table from this loop; if not, find what leaked.
+// (2026-12-10: the three past z 7026 re-pinned when hill 13 took the owner's numbers and everything past it lies 23.017 m lower:
+// the same rides to float rounding (x, z within 1 mm, v 3 cm/s at z 12100 and 21000); at 8200 that rounding tips a friend's ponder
+// a step earlier, so the trace drifts up to 0.65 m and 1 m/s. Before: ba8efbe4d265d56a, 870002b11ce3174c, f5cd6f1a8e47d002)
 const FRIENDLY = [
   [420, 20, 60, '4e7d77f89cdc0034'],
-  [8200, 20, 130, 'ba8efbe4d265d56a'], // (re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
-  [12100, 13, 60, '870002b11ce3174c'],
+  [8200, 20, 130, 'd5a1689373783c23'], // (re-pinned 2026-12-04, meant: in this ride a friend falls and CHASES, and a friendly chase now takes the bends ahead at RACE_GRIP and a short bridge down its middle, and may ride to its board's ceiling: buddy.js _chaseSpeed, topSpeed. The other four have no chase over 27 mph or near a bend's limit and did not move)
+  [12100, 13, 60, 'a020b30d95dff666'],
   [5200, 25, 45, '064400be2cfe9509'],
-  [21000, 8, 45, 'f5cd6f1a8e47d002'],
+  [21000, 8, 45, '013bbe5563055e24'],
 ];
 test('friendly mode rides bit for bit as before the racing logic (five hashed rides)', () => {
   for (const [start, mph, secs, want] of FRIENDLY) {

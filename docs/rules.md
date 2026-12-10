@@ -803,3 +803,9 @@ And one rule's short form (its long version is "Sharpness is the last thing give
 ```text
 **Sharpness is the last thing given up**: `adapt.js`'s ladder (`adapt.test`).
 ```
+
+## Moved from CLAUDE.md (2026-12-10, verbatim, to make room for hill 13's numbers)
+
+The right stick's entry (Board sensitivity) as it stood; CLAUDE.md now ends its explanation at "at any angle (`steerAxis()`, `input.js`)", without "; straight up / down steers nothing; it had used the radial dead zone, so up / down leaked into the steer":
+
+(the owner: "I ask because the controller is being weird and i think it is because of that.   We could add a board sensitivity setting in the workshop that would really be the right stick sensitivity." Then: "Ah i see what it is with the controller.  The right stick is doing a thing where up or down and to the right or left turns slower than straight left or right.  It makes it really weird to control.  Should just be left or right and just variable on how far the stick has moved."; then "So here is the issue i have with the controller.  If i push up and to the right fully, it should be the same as if i pushed full right dead center.  Any push left or right, regardless of angle should be the same.") The gamepad's right stick: its side is the direction, how hard it is pushed is how much, at any angle (`steerAxis()`, `input.js`); straight up / down steers nothing; it had used the radial dead zone, so up / down leaked into the steer. Workshop "Board sensitivity" (Gentle / Normal / Quick / Sharp, `tf-steer-sens`): `controls.js` `steerStick` / `STEER_STEPS`, `Input.steerSens`, `workshop.js`; `tests/steersens.test.mjs`, `input.test.mjs`.
