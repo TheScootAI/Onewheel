@@ -24,9 +24,11 @@ import { hash2i, makeRng, smoothstep } from '../util.js';
  * trail's is 0.8). weave, wave: how far (m) and how often (m of z) it winds. turn: how hard it
  * bends off the main trail at each end (dx/dz per metre of z). bulge: m the middle swings to +x.
  * drops, dropH: how many ledges, and their heights. rocks: how full the 3 m slots are; roots: the
- * share of them that are root mats.
+ * share of them that are root mats. edge: how thick what lines its sides is (1; 0: nothing, the
+ * open trail as first built: see "the edges" below). bank: how deep the ground drops off beside each
+ * ledge (1: BANK; 0: none).
  */
-const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 7, dropH: [0.35, 0.55], rocks: 0.7, roots: 0.4 });
+const DEFAULT = Object.freeze({ seed: 1, half: 0.45, weave: 5.5, wave: 34, turn: 0.12, bulge: 0, drops: 7, dropH: [0.35, 0.55], rocks: 0.7, roots: 0.4, edge: 1, bank: 1 });
 export const SIDE_TRAILS_DEFAULT = Object.freeze([
   // the owner's test: from the hairpin at the foot of the first mountain (z 872) straight up its face to the crest (z 1024)
   Object.freeze({ a: 872, b: 1024, seed: 7 }),
@@ -42,6 +44,10 @@ const END_CLEAR = 8; // m of path from each junction with no rock or root
 const DROP_END = 14; // ... and no ledge
 const DROP_FALL = 1.2; // m of path a ledge falls over
 const DROP_RUN = 9; // m of path above a ledge that the tread runs flatter over
+const BANK = 0.45; // m the ground beside a 0.45 m ledge drops off from the tread's edge (scaled by the ledge's height) ...
+const BANK_IN = [0.3, 1.6]; // ... falling between these m past the tread's edge ...
+const BANK_OUT = [2.3, 3.4]; // ... and coming back up between these (inside SIDE_BLEND: nothing beyond the bench changes)
+const BANK_ALONG = [2.2, 4.6]; // m of path either side of the ledge's fall: whole within the first, nothing past the second
 const VEG_CLEAR = 0.3; // m more than the main trail's rule that trunks, bushes and grass keep from the narrow tread's edge (a rider's body is as wide on it)
 export const CLEAN = 0.42; // m of clean tread beside every rock, at the least
 const REST_GRADE = 0.3; // the steepest tread a fall starts again on (under the tail drag's 37%)
@@ -223,7 +229,13 @@ function build(t) {
     T[i] = G[i] + (T[i] - G[i]) * k;
   }
   t.table = { n, U, X, T, L, xmin, xmax, slope, drops, obstacles: null, signs: null };
-  for (const d of drops) Object.assign(d, pointAt(t, d.u), { trail: t.i });
+  for (const d of drops) {
+    Object.assign(d, pointAt(t, d.u), { trail: t.i });
+    // the side the hillside falls away to beside it (+1: +x): there the ground drops off beside the lip (BANK)
+    const c = Math.cos(d.yaw);
+    const sn = Math.sin(d.yaw);
+    d.bank = baseGroundHeight(d.x + c * 3, d.z - sn * 3) <= baseGroundHeight(d.x - c * 3, d.z + sn * 3) ? 1 : -1;
+  }
   t.table.obstacles = makeObstacles(t, rng);
   return t.table;
 }
@@ -380,6 +392,15 @@ export function sideGround(x, z, h, o) {
   const w = (1 - sstep(half + 0.15, edge, ad)) * keep;
   const tread = treadAt(t.table, t, _n.s) - SIDE_DISH * (1 - sstep(0, half, ad));
   h += (tread - h) * w;
+  // beside a ledge, on the side the hillside falls to, the ground drops off from the tread's edge (BANK): off the side there is a fall
+  if (t.bank > 0 && ad > half + BANK_IN[0] && ad < half + BANK_OUT[1]) {
+    const u = pathAt(t.table, t, _n.s);
+    for (const d of t.table.drops) {
+      const along = 1 - sstep(BANK_ALONG[0], BANK_ALONG[1], Math.abs(u - (d.u - 0.5)));
+      if (along <= 0 || d.bank * _n.d < 0) continue;
+      h -= BANK * t.bank * (d.h / 0.45) * along * keep * sstep(half + BANK_IN[0], half + BANK_IN[1], ad) * (1 - sstep(half + BANK_OUT[0], half + BANK_OUT[1], ad));
+    }
+  }
   o.h = h;
   return h;
 }
@@ -471,6 +492,232 @@ export function sideDrops(z0, z1, out = []) {
     for (const d of table(t).drops) if (d.z >= z0 && d.z < z1) out.push(d);
   }
   return out;
+}
+
+// --- the edges: what lines a side trail's sides -------------------------------------------------
+//
+// The owner, after riding the first one: "for the side trail the trail is good, but there is no reason
+// to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force
+// you to stay on it." So both sides are lined, from EDGE_FROM m of path in from each fork, with what
+// makes leaving the tread a bad idea: boulders (BOULDERS in slowplan.js: solid, CRASH_ROCK), slim trees
+// right at the edge (forest.js draws them; their trunks are its solids, CRASH_TREE), fallen logs lying
+// along it (groundcover.js: solid) and chest-high bushes (forest.js; soft, but the wheel in them drags
+// and ploughing in fast is a fall: physics.js reads sideBrushDepth as it does a brush run's). Behind that
+// row a second and a third, looser, so the open hillside reads as a narrow corridor through thick stuff.
+// Nothing forces a speed: the tread and its clean line are as they were; going off it is the risk.
+//
+// Every record is drawn from a hash of (seed, row, slot, side), never a cell's random numbers, and is
+// checked against the TRUE nearest point of the line (a bend's inside comes nearer than the offset it
+// was laid at), the main trail, the signs and the others. Nothing of an edge is further than EDGE_REACH
+// from the line, nor nearer than EDGE_MAIN to the main trail's centre line: outside that the world is
+// as it was, bit for bit (tests/sidetrail.test.mjs).
+const EDGE_FROM = 16; // m of path from each junction: the mouth (MOUTH_RUN) stays open
+export const EDGE_MAIN = 3.2; // m from the main trail's centre line that nothing of an edge comes nearer than (plus its own radius)
+export const EDGE_REACH = 10; // m from the line: nothing of an edge stands further out
+// Original's prototypes (forest.js p.trunkRadius, crownRadius), per unit of scale: the trunk is the solid, 0.55 of the crown the bush's reach (forest.js's clear rule)
+export const EDGE_TRUNK = Object.freeze({ aspenA: 0.208, aspenB: 0.14, pineC: 0.342, pineD: 0.102 });
+export const EDGE_BUSH = Object.freeze({ brush: 1.21 * 0.55, bushB: 1.27 * 0.55, bushA: 2.01 * 0.55 });
+// the rows, nearest the tread first. `step`: m of path from one slot to the next (jittered); `gap`: m from the
+// tread's edge to the nearer side of the thing (its surface: a trunk's bark, a boulder's flank, a bush's
+// leaves, a log's side); `mix`: the share of slots each kind takes (the rest stay empty)
+const EDGE_ROWS = [
+  { step: 2.3, mix: { rock: 0.32, bush: 0.25, tree: 0.2, log: 0.18 }, gap: { rock: [0.3, 0.85], bush: [0.12, 0.45], tree: [0.75, 1.4], log: [0.4, 0.95] } },
+  { step: 3.2, mix: { rock: 0.3, bush: 0.35, tree: 0.24 }, gap: { rock: [1.9, 3.4], bush: [1.6, 3.0], tree: [2.0, 3.6] } },
+  { step: 5.5, mix: { rock: 0.25, bush: 0.25, tree: 0.33 }, gap: { rock: [3.6, 6.5], bush: [3.4, 6.5], tree: [3.8, 7.5] } },
+];
+const EDGE_GAP = 0.2; // m between two solids' surfaces, at the least (no two in one another)
+const LEDGE_GATE = 0.3; // m from the tread's edge to a ledge's two lip boulders
+const BUCKET = 4; // m of z per bucket of the lookups below
+
+const hq = (seed, a, b) => hash2i(seed, a, b) / 4294967296;
+/** The distance from (x, z) to trail t's line, and from its tread's edge (writes _e.s, _e.d). */
+const _e = { s: 0, d: 0 };
+function fromTread(t, x, z) {
+  const dist = nearestOn(t, x, z, _e);
+  return dist - halfAt(t, _e.s);
+}
+function edgesOf(t) {
+  if (t.edges) return t.edges;
+  const tb = table(t);
+  const E = (t.edges = { rocks: [], trees: [], bushes: [], logs: [], solids: [], byZ: new Map(), bushZ: new Map() });
+  if (!(t.edge > 0)) return E;
+  const nt = {};
+  const col = {};
+  const p = {};
+  const solid = []; // [x, z, r] of everything laid so far
+  const free = (x, z, r) => {
+    for (let i = 0; i < solid.length; i += 3) if (Math.hypot(x - solid[i], z - solid[i + 1]) < r + solid[i + 2] + EDGE_GAP) return false;
+    return true;
+  };
+  // where a circle of radius r at (x, z) may stand, at least `gap` from the tread's edge
+  const ok = (x, z, r, gap, big = 0) => {
+    if (fromTread(t, x, z) < gap + r - 1e-6) return false;
+    if (nearestOn(t, x, z, _e) > EDGE_REACH) return false;
+    if (Math.abs(baseNearestTrail(x, z, nt).d) < EDGE_MAIN + r + big) return false;
+    if (signCollide(x, z, r + 0.8, col)) return false;
+    if (waterAt(x, z) < 2 || cabinDistance(x, z) < 6 || landmarkDistance(x, z) < 3) return false;
+    return true;
+  };
+  const place = (u, side, off) => {
+    pointAt(t, u, p);
+    const c = Math.cos(p.yaw);
+    const s = Math.sin(p.yaw);
+    return { x: p.x + c * side * off, z: p.z - s * side * off, yaw: p.yaw };
+  };
+  const rock = (x, z, r, seed, u, side, row) => {
+    E.rocks.push({ x, z, r, seed, role: 'side', u, side, row, trail: t.i });
+    solid.push(x, z, r);
+  };
+  // a ledge's lip: a boulder either side, tight, so the drop is a gate and not a ramp off the side
+  for (const d of tb.drops) {
+    for (const side of [-1, 1]) {
+      const r = 0.42 + 0.18 * hq(t.seed, Math.round(d.u * 10), side > 0 ? 71 : 73);
+      const u = d.u + 0.4;
+      const q = place(u, side, halfAt(t, pointAt(t, u, p).z) + LEDGE_GATE + r);
+      if (ok(q.x, q.z, r, LEDGE_GATE - 0.02) && free(q.x, q.z, r)) rock(q.x, q.z, r, hq(t.seed, Math.round(d.u * 10), 77), u, side, 0);
+    }
+  }
+  const dens = Math.min(1, t.edge);
+  EDGE_ROWS.forEach((row, ri) => {
+    for (const side of [-1, 1]) {
+      for (let k = 0; ; k++) {
+        const h = (n) => hq(t.seed * 131 + ri * 17 + (side > 0 ? 1 : 0), k, 5000 + n);
+        const u = EDGE_FROM + (k + 0.15 + 0.7 * h(0)) * row.step;
+        if (u > tb.L - EDGE_FROM) break;
+        let pick = h(1) / dens;
+        let kind = null;
+        for (const [name, share] of Object.entries(row.mix)) {
+          if (pick < share) {
+            kind = name;
+            break;
+          }
+          pick -= share;
+        }
+        if (!kind) continue;
+        const [g0, g1] = row.gap[kind];
+        const gap = g0 + (g1 - g0) * h(2);
+        const half = halfAt(t, pointAt(t, u, p).z);
+        if (kind === 'rock') {
+          const r = ri === 0 ? 0.3 + 0.35 * h(3) : 0.4 + 0.5 * h(3);
+          const q = place(u, side, half + gap + r);
+          if (ok(q.x, q.z, r, g0) && free(q.x, q.z, r)) rock(q.x, q.z, r, h(4), u, side, ri);
+        } else if (kind === 'tree') {
+          const name = ri === 0 ? (h(3) < 0.6 ? 'aspenB' : 'aspenA') : ri === 1 ? (h(3) < 0.4 ? 'aspenA' : h(3) < 0.75 ? 'pineC' : 'aspenB') : h(3) < 0.5 ? 'pineC' : h(3) < 0.8 ? 'aspenA' : 'pineD';
+          const scale = (name === 'pineC' ? 0.75 : 0.8) + 0.35 * h(4);
+          const r = EDGE_TRUNK[name] * scale;
+          const q = place(u, side, half + gap + r);
+          if (!ok(q.x, q.z, r, g0, 0.6) || !free(q.x, q.z, r)) continue;
+          E.trees.push({ x: q.x, z: q.z, name, scale, yaw: h(5) * Math.PI * 2, r, u, side, row: ri, tint: 0.85 + 0.3 * h(6), trail: t.i });
+          solid.push(q.x, q.z, r);
+        } else if (kind === 'bush') {
+          const name = ri === 0 ? (h(3) < 0.7 ? 'brush' : 'bushB') : h(3) < 0.4 ? 'brush' : h(3) < 0.75 ? 'bushB' : 'bushA';
+          const scale = 0.85 + 0.3 * h(4);
+          const reach = EDGE_BUSH[name] * scale;
+          const q = place(u, side, half + gap + reach);
+          if (!ok(q.x, q.z, reach, g0)) continue;
+          E.bushes.push({ x: q.x, z: q.z, name, scale, yaw: h(5) * Math.PI * 2, reach, u, side, row: ri, tint: 0.8 + 0.35 * h(6), trail: t.i });
+        } else {
+          // a fallen trunk lying along the tread, its ends a little further out than its middle or nearer
+          const len = 2.2 + 1.8 * h(3);
+          const r = 0.13 + 0.07 * h(4);
+          const q = place(u, side, half + gap + r);
+          const yaw = q.yaw + side * (h(5) - 0.35) * 0.35; // (along the trail, angled off it a little)
+          const dx = Math.sin(yaw);
+          const dz = Math.cos(yaw);
+          const n = Math.ceil(len / (r * 2.2));
+          const chain = [];
+          let good = true;
+          for (let i = 0; i <= n && good; i++) {
+            const cx = q.x + dx * len * (i / n - 0.5);
+            const cz = q.z + dz * len * (i / n - 0.5);
+            good = ok(cx, cz, r, g0) && free(cx, cz, r);
+            chain.push(cx, cz, r);
+          }
+          if (!good) continue;
+          E.logs.push({ x: q.x, z: q.z, yaw, len, r, u, side, row: ri, chain, trail: t.i });
+          for (let i = 0; i < chain.length; i++) solid.push(chain[i]);
+        }
+      }
+    }
+  });
+  // the lookups by z: the boulders for slowplan.js's colliders, the bushes for the wheel
+  const bucket = (map, z, r, item) => {
+    for (let b = Math.floor((z - r - 2) / BUCKET); b <= Math.floor((z + r + 2) / BUCKET); b++) {
+      if (!map.has(b)) map.set(b, []);
+      map.get(b).push(item);
+    }
+  };
+  for (const q of E.rocks) bucket(E.byZ, q.z, q.r, q);
+  for (const q of E.bushes) bucket(E.bushZ, q.z, q.reach, q);
+  // every solid but the boulders (which slowplan.js holds), as forest.js and groundcover.js make them: for tests and tools
+  for (const q of E.trees) E.solids.push({ x: q.x, z: q.z, r: q.r, kind: 'tree' });
+  for (const q of E.logs) for (let i = 0; i < q.chain.length; i += 3) E.solids.push({ x: q.chain[i], z: q.chain[i + 1], r: q.chain[i + 2] * 0.9, kind: 'log', log: q });
+  return E;
+}
+const NONE = Object.freeze([]);
+/** The boulders lining any side trail near world z (slowplan.js's colliders add them to a garden's: solid, CRASH_ROCK); NONE away from all. */
+export function sideEdgeRocks(z) {
+  if (away(z)) return NONE;
+  let found = NONE;
+  for (const t of LIST) {
+    if (z < t.a - 4 || z > t.b + 4) continue;
+    const list = edgesOf(t).byZ.get(Math.floor(z / BUCKET));
+    if (list) found = found === NONE ? list : found.concat(list); // (two side trails side by side at one z: both)
+  }
+  return found;
+}
+/** Every edge boulder with z in [z0, z1) (groundcover.js draws them, as a garden's). */
+export function sideBoulders(z0, z1, out = []) {
+  if (away(z0, z1)) return out;
+  for (const t of LIST) {
+    if (z1 < t.a - EDGE_REACH || z0 > t.b + EDGE_REACH) continue;
+    for (const q of edgesOf(t).rocks) if (q.z >= z0 && q.z < z1) out.push(q);
+  }
+  return out;
+}
+/** The trees and bushes lining any side trail in the box [x0, x1) x [z0, z1) (forest.js lays them in its cells: { x, z, name, scale, yaw, tint, r | reach }). */
+export function sideTreesIn(x0, z0, x1, z1, out = []) {
+  if (away(z0, z1)) return out;
+  for (const t of LIST) {
+    if (z1 < t.a - EDGE_REACH || z0 > t.b + EDGE_REACH) continue;
+    const E = edgesOf(t);
+    for (const list of [E.trees, E.bushes]) for (const q of list) if (q.x >= x0 && q.x < x1 && q.z >= z0 && q.z < z1) out.push(q);
+  }
+  return out;
+}
+/** The fallen logs lining any side trail with z in [z0, z1) (groundcover.js: drawn, and their `chain` of [x, z, r] its solids). */
+export function sideLogs(z0, z1, out = []) {
+  if (away(z0, z1)) return out;
+  for (const t of LIST) {
+    if (z1 < t.a - EDGE_REACH || z0 > t.b + EDGE_REACH) continue;
+    for (const q of edgesOf(t).logs) if (q.z >= z0 && q.z < z1) out.push(q);
+  }
+  return out;
+}
+/** Every solid lining side trails with z in [z0, z1) but the boulders: { x, z, r, kind 'tree' | 'log' } as forest.js and groundcover.js hold them (tests, tools). */
+export function sideEdgeSolids(z0, z1, out = []) {
+  if (away(z0, z1)) return out;
+  for (const t of LIST) {
+    if (z1 < t.a - EDGE_REACH || z0 > t.b + EDGE_REACH) continue;
+    for (const q of edgesOf(t).solids) if (q.z >= z0 && q.z < z1) out.push(q);
+  }
+  return out;
+}
+/** How far into an edge bush's leaves (x, z) is (m; 0 outside them all): physics.js's `brush`, as a brush run's. */
+export function sideBrushDepth(x, z) {
+  if (away(z)) return 0;
+  let best = 0;
+  for (const t of LIST) {
+    if (z < t.a - 4 || z > t.b + 4) continue;
+    const list = edgesOf(t).bushZ.get(Math.floor(z / BUCKET));
+    if (!list) continue;
+    for (const q of list) {
+      const ez = z - q.z;
+      if (ez > q.reach || ez < -q.reach) continue;
+      best = Math.max(best, q.reach - Math.hypot(x - q.x, ez));
+    }
+  }
+  return best;
 }
 
 // --- signs ---------------------------------------------------------------------------------

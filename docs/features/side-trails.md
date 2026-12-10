@@ -6,10 +6,12 @@ A side trail is a second ride line: a narrow, winding, technical tread that leav
 point and rejoins it at another. Nothing forces a rider onto it: it is dirt on the ground, a Y at each
 end and a brown SIDE TRAIL sign before each Y. Riding onto it is steering onto it.
 
-Code: `src/world/sidetrailplan.js` (pure: the list, the line, the tread, its ledges, rocks, roots and
-signs), thin hooks in `land.js` (the exported wrappers only), `physics.js` `respawn`, `groundcover.js`
-(the rocks and roots drawn), `signs.js` (the SIDE TRAIL face), `forest.js` / `fauna.js` / `passersby.js`
-(keep off it). Test: `tests/sidetrail.test.mjs`. Tool: `node tools/where.mjs sidetrail`.
+Code: `src/world/sidetrailplan.js` (pure: the list, the line, the tread, its ledges, rocks, roots,
+signs and what lines its edges), thin hooks in `land.js` (the exported wrappers only), `physics.js`
+`respawn` and `brush`, `slowplan.js` (the edge boulders as colliders), `groundcover.js` (the rocks,
+roots, edge boulders and logs drawn), `forest.js` (the edge trees and bushes), `signs.js` (the SIDE
+TRAIL face), `fauna.js` / `passersby.js` (keep off it). Test: `tests/sidetrail.test.mjs`. Tool:
+`node tools/where.mjs sidetrail`.
 
 ## What "873 m" and "1024 m" are
 
@@ -97,6 +99,89 @@ beside the hairpin sign at z 1022.
 - They are a list of their own (`sideObstacles`), added to `obstacleAt` for the wheel and drawn by
   `groundcover.js`; **not** in `trailObstacles`, which the pickers and the friends read.
 
+## The edges: things on the sides
+
+The owner, after riding the first one (build 115c3eb): "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it."
+
+It runs up the open face of a mountain (tree density 0 to 0.08 from 60 m along to the top), so the
+sides were grass: going off the tread cost nothing. Now both sides are lined, from `EDGE_FROM` 16 m of
+path in from each fork (the mouths stay open, as Ys), with what makes leaving the tread a bad idea
+(`sidetrailplan.js` "the edges", `edgesOf(t)`):
+
+| | what | where (gap: tread's edge to its surface) | who draws it, what it does |
+| --- | --- | --- | --- |
+| boulders | r 0.3 to 0.65 by the tread, to 0.9 behind | 0.3 to 0.85 m; behind, 1.9 to 6.5 m; a pair at each ledge's lip 0.3 m off | `groundcover.js` (as a garden's boulder); solid in `slowplan.js` `boulderCollide` / `boulderCollideAbove` (every board's own `BOULDERS`, headless too): faster than `CRASH_ROCK` a fall, cause `rock` |
+| trees | aspenA / aspenB by the tread (slim, high crowns), pineC / pineD behind | trunk 0.75 to 1.4 m; behind, 2 to 7.5 m | `forest.js` `_genCell` (after the crowding, as a section's trees); its trunks are its `solids`: `CRASH_TREE`, cause `tree`, and the body hits them (`bodyCollide`) |
+| bushes | brush (chest high) / bushB by the tread, bushA behind | leaves 0.12 to 0.45 m; behind, 1.6 to 6.5 m | `forest.js`; soft, but `physics.js` reads `sideBrushDepth` into `brush` as a brush run's: the wheel in them drags (`BRUSH_DRAG`), ploughing in deeper than `BRUSH_DEEP` faster than `BRUSH_CRASH` (15 mph) is a fall, cause `brush`; the leaves' sound plays |
+| fallen logs | 2.2 to 4 m long, r 0.13 to 0.2, lying along the tread | 0.4 to 0.95 m | `groundcover.js` (the log scan stretched to the planned size); its chain of circles in `solids` (a body goes over: `tops`) |
+
+Three rows (`EDGE_ROWS`): the one by the tread every 2.3 m of path, one behind every 3.2 m, a looser one
+every 5.5 m out to `EDGE_REACH` 10 m, so the open hillside reads as a corridor through thick stuff.
+Every record is drawn from a hash of (seed, row, slot, side), never a cell's random numbers, and each
+is checked against the TRUE nearest point of the line (`fromTread`: a bend's inside comes nearer than
+the offset it was laid at), the main trail (`EDGE_MAIN` 3.2 m from its centre line plus its radius;
+trees 0.6 m more), the sign posts, water, cabins, landmarks and the others (`EDGE_GAP` 0.2 m apart).
+`edge: 0` on a trail's record lines nothing (the trail as first built); `edge` thins it below 1. Two
+side trails at one z are both read (`sideEdgeRocks`, `sideBrushDepth`).
+
+**As built** (the test trail, 188 m of path): 84 boulders (45 per 100 m), 82 trees (44), 70 bushes (37),
+10 logs (5); by the tread 43 boulders, 40 trees, 27 bushes. Never more than 10 m of path on either side
+without something by the tread (7.8 m and 9.7 m, the longest). A board 1 m off the tread meets a boulder,
+trunk, log or the bushes' full drag within 4 m of riding on in 92% of places (0.5 m off: 54%; 1.5 m off:
+69%, the rows' gap).
+
+**Nothing forces a speed** (the owner's rule for slow areas: "areas that require slowdown, not force
+slowdown"): the tread, its rocks, roots, ledges and clean line are as they were; nothing of an edge is
+on it or within its gap. The follower still rides it down at 6, 8 and 10 mph without a fall, among the
+edges; at 13 and 17 mph it loses the line and falls. A board steered straight off the tread at 12 mph
+falls in most places (tested: at least 60%).
+
+**Nothing else moves.** The edges change no ground, no surface, no tread obstacle, no `rockDistance`
+(what keeps a forest tree off a garden's boulder: it rejects candidates before later draws from the
+cell's random numbers, so feeding it the edge boulders would have moved trees well outside the
+corridor). A forest tree standing in an edge thing is dropped after the crowding (never moved); on the
+face there are next to none. The colliders differ from the trail without edges only within the
+corridor, and never by the main trail (tested on a grid with `edge: 0`); the main trail's autopilot
+through both forks is unchanged (the boulders are every board's, and none is within `EDGE_MAIN`).
+
+**Checked in the browser**: every planned trunk and log circle is in `forest.js`'s and
+`groundcover.js`'s cell `solids` with the planned radius (Original's prototypes: `EDGE_TRUNK`), and every
+edge boulder in groundcover's copy. The headless tests build the same colliders from `sideEdgeSolids`.
+
+**Cost** (`renderer.info` of one frame with its shadow passes, High, 844 x 390; before -> after):
+
+| view | calls | triangles |
+| --- | --- | --- |
+| 60 m along, looking up | 234 -> 250 | 1.15 M -> 1.92 M |
+| 120 m along | 227 -> 253 | 1.02 M -> 1.66 M |
+| from above the face | 227 -> 231 | 1.17 M -> 1.96 M |
+| the bottom fork | 236 -> 240 | 1.68 M -> 2.01 M |
+| far away (z 1300) | 191 -> 191 | 0.78 M -> 0.78 M |
+
+About what a thick forest stretch of the main trail costs (the chase camera at z 860: 2.1 M). All of it
+through the existing instanced systems (forest LODs and impostors, groundcover's rock and log scans);
+no new mesh, material or download. Frame rate on the phone was not measured (no GPU here).
+
+**A drop-off beside each ledge** (`BANK`, the trail's `bank` knob): on the side the hillside falls to,
+the ground beside the lip drops off from the tread's edge, up to 0.45 m for a 0.45 m ledge (scaled by
+its height), falling between 0.3 and 1.6 m past the edge and back up by 3.4 m (inside the bench's
+`SIDE_BLEND`: the far world is untouched), over 2.2 to 4.6 m of path either side of the fall. The tread,
+its height `T` and its clean line are untouched; the steepest the ground about the trail moves in 20 cm
+went from 0.21 to 0.25 m (the test's limit 0.28). Each lip also has a boulder either side, 0.3 m off the
+tread. Measured, not seen: on the 1 m terrain mesh the drop-off barely reads in the screenshots. The
+downhill view across the valley from the top is now mostly behind trees and bushes.
+
+**Controls** (with `edge: 0`, the same trail with nothing lining it): a board 1 m off the tread meets
+something within 4 m in 92% of places (87% something solid, bushes aside), against 0%; a board steered
+straight off the tread at 12 mph falls within 3 s in 81% of tries (every 9 m, both sides), against 0%.
+
+**In the game, outside the corridor**: the forest's and groundcover's cell solids over x -32 to 128,
+z 800 to 1088, less the planned ones, hash the same as the build before (241 trunks and 574 groundcover
+circles more than 12 m from the line); within 12 m, two forest trees are dropped (standing in an edge
+thing). The LOD caps are per prototype (High `cap0` 160, Low 80): the most near trees in any view was 33
+in all, nowhere near a cap. The edges are the same on every preset (Low's `treeDensity` thins the
+forest, not them), so the colliders are too.
+
 ## Who rides it
 
 - **The player**: by steering onto it. A fall on it starts again on it (`respawn`: the nearest point of
@@ -150,8 +235,8 @@ the SIDE TRAIL face is one small canvas, its rocks and roots are instances of th
 
 | | result (asserted by `tests/sidetrail.test.mjs` on the built trail) |
 | --- | --- |
-| down at 6, 8, 10 mph | to the bottom fork, on the tread all the way, no fall |
-| down at 17 mph | the line is lost (a fall, a stop, or off the tread) |
+| down at 6, 8, 10 mph (among the edges' trees and logs) | to the bottom fork, on the tread all the way, no fall |
+| down at 13, 17 mph | the line is lost: a fall, cause `rock` (measured; 17 mph is asserted) |
 | up at 9 mph | climbs it |
 
 Measured once on an earlier build (five ledges, smaller rocks; not re-measured): down at 13 mph got down
@@ -161,7 +246,8 @@ A follower rides the middle of the tread exactly; a hand will not. Expect it to 
 
 ## Open questions for the owner
 
-- Too easy or too hard? The knobs are per trail: `half`, `weave` / `wave`, `drops` / `dropH`, `rocks` / `roots`.
+- Too easy or too hard? The knobs are per trail: `half`, `weave` / `wave`, `drops` / `dropH`, `rocks` / `roots`, `edge`
+  (and `EDGE_ROWS` for what lines it, how near).
 - Should the side trail be a timed segment of its own? Now a run on it only voids the main trail's open segments.
 - To ride it DOWN from a start: `?z=1034` is just past the top fork, facing up the trail; turn round
   (or ride switch) and the SIDE TRAIL sign faces you. A "Start at: Side trail" checkpoint is not built.

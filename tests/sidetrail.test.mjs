@@ -16,7 +16,10 @@ import {
 } from '../src/world/land.js';
 import {
   CLEAN, SIDE_GRADE_MAX, SIDE_RADIUS_MIN, SIDE_REACH, SIDE_TRAILS_DEFAULT, setSideTrails, sideDrops, sideObstacles, sidePoint, sideSigns, sideTrailAt, sideTrailProblems, trailSideTrails,
+  EDGE_MAIN, EDGE_REACH, sideBoulders, sideBrushDepth, sideEdgeRocks, sideEdgeSolids, sideLogs, sideTreesIn,
 } from '../src/world/sidetrailplan.js';
+import { boulderCollide, boulderCollideAbove, rockDistance } from '../src/world/slowplan.js';
+import { deepestOverlap, deepestOverlapAbove } from '../src/util.js';
 import { blocked } from '../src/world/fauna.js';
 import { wrapAngle } from '../src/util.js';
 import { autopilotSteer, cruise, DT, MPH, ride } from './helpers.mjs';
@@ -26,10 +29,26 @@ const FAR = 66000;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const trails = trailSideTrails(0, FAR);
 
-/** Ride side trail `info` along its line (dir -1: down from its top junction, 1: up from its bottom) holding `mph`. */
-function rideSide(info, dir, mph, set = {}) {
+/**
+ * The colliders forest.js and groundcover.js make of what lines a side trail (its trees' trunks, kind
+ * 'tree'; its logs, kind 'rock', low enough for a body to pass over): headless there is no forest, so
+ * the rides below are given them as main.js lists the game's. (The boulders are every board's own,
+ * slowplan.js BOULDERS.) The game's solids were checked against this list in the browser.
+ */
+function edgeColliders(z0 = 0, z1 = FAR) {
+  const all = sideEdgeSolids(z0, z1);
+  const mk = (kind, list, top) => {
+    const solids = new Float32Array(list.flatMap((q) => [q.x, q.z, q.r]));
+    const tops = new Float32Array(list.map(top));
+    return { kind, collide: (x, z, r, out) => deepestOverlap(solids, x, z, r, out, null), collideAbove: (x, z, r, y, out) => deepestOverlapAbove(solids, tops, x, z, r, y, out, null) };
+  };
+  return [mk('tree', all.filter((q) => q.kind === 'tree'), () => Infinity), mk('rock', all.filter((q) => q.kind === 'log'), (q) => groundHeight(q.log.x, q.log.z) + 1.75 * q.log.r)];
+}
+
+/** Ride side trail `info` along its line (dir -1: down from its top junction, 1: up from its bottom) holding `mph`, among what lines it. */
+function rideSide(info, dir, mph, set = {}, cols = edgeColliders()) {
   const t = info.trail;
-  const sim = new BoardSim([], t.a);
+  const sim = new BoardSim(cols, t.a);
   const p = sidePoint(t, dir < 0 ? info.length - 1 : 1, {});
   sim.reset(t.a, { x: p.x, z: p.z, yaw: dir < 0 ? p.yaw + Math.PI : p.yaw });
   sim.tailDrag = true; // (the player's board: main.js)
@@ -326,6 +345,7 @@ test('a fall on a side trail starts again on it, facing the way it was ridden', 
   assert.ok(Math.abs(nearestTrail(sim.x, sim.z, {}).d) < 1.5);
 });
 
+const EDGES = edgeColliders();
 test('a fall anywhere on it starts again where a board can stand: off every ledge, and it does not fall again', () => {
   for (const t of trails) {
     for (let u = 4; u < t.length - 4; u += 1.3) {
@@ -346,11 +366,19 @@ test('a fall anywhere on it starts again where a board can stand: off every ledg
         assert.ok(at && Math.abs(at.d) < 0.05, 'on the side line');
         assert.ok(dir < 0 ? at.u >= u - 0.01 && at.u < u + 19 : at.u <= u + 0.01 && at.u > u - 19, 'where it fell, or a little back the way it came');
         assert.ok(sideDrops(t.a, t.b).every((d) => at.u < d.u - 3.19 || at.u > d.u + 1.49), 'not on a ledge');
+        // (held to the line, among the edges: since them, a board let run straight on from a bend meets a boulder, rightly)
+        const aim = {};
+        const on = {};
         for (const thr of [0, 0.3]) {
-          const b = new BoardSim([], t.a);
+          const b = new BoardSim(EDGES, t.a);
           b.tailDrag = true;
           b.reset(t.a, { x: sim.x, z: sim.z, yaw: sim.yaw });
-          for (let i = 0; i < 3 / DT && !b.crashed; i++) b.step(DT, { thr, steer: 0 });
+          for (let i = 0; i < 3 / DT && !b.crashed; i++) {
+            const s = sideTrailAt(b.x, b.z, 10, on);
+            const go = s ? Math.cos(wrapAngle(b.yaw - s.yaw)) >= 0 : true;
+            if (s) sidePoint(t.trail, Math.max(0, Math.min(t.length, s.u + (go ? 1 : -1) * (1.6 + Math.abs(b.v) * 0.3))), aim);
+            b.step(DT, { thr, steer: s ? steerToward(wrapAngle(Math.atan2(aim.x - b.x, aim.z - b.z) - b.yaw)) : 0 });
+          }
           assert.ok(!b.crashed, `a fall ${u.toFixed(0)} m along (riding ${dir < 0 ? 'down' : 'up'}) starts again at ${at.u.toFixed(0)} m and falls again (${b.crashCause}) with the lean at ${thr}`);
         }
       }
@@ -442,4 +470,198 @@ test('the checker names what is wrong with a side trail that cannot stand', () =
   } finally {
     setSideTrails();
   }
+});
+
+// --- the edges. The owner, after riding the first one: "for the side trail the trail is good, but there is no
+// reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force
+// you to stay on it." (sidetrailplan.js "the edges")
+
+/** Everything lining trail `t` (boulders, trees, bushes, logs), each with `kind`. */
+function edgeThings(t) {
+  const of = (q) => q.trail === t.i;
+  return [
+    ...sideBoulders(t.a - 20, t.b + 20).filter(of).map((q) => ({ ...q, kind: 'rock' })),
+    ...sideTreesIn(-1e6, t.a - 20, 1e6, t.b + 20).filter(of).map((q) => ({ ...q, kind: q.reach === undefined ? 'tree' : 'bush' })),
+    ...sideLogs(t.a - 20, t.b + 20).filter(of).map((q) => ({ ...q, kind: 'log' })),
+  ];
+}
+/** Is a board (BOARD_R 0.2) at (x, z) in anything solid lining a side trail (or, with `bush`, deep in its bushes)? */
+const SOLIDS = sideEdgeSolids(0, FAR);
+const blockedAt = (x, z, solids = SOLIDS, bush = true) => !!boulderCollide(x, z, 0.2, {}) || solids.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.2) || (bush && sideBrushDepth(x, z) > 0.4);
+/** The share of places along trail t from which a board `off` m beyond the tread's edge meets something within 4 m of riding on. */
+function meetShare(t, off, solids, bush) {
+  const p = {};
+  let n = 0;
+  let hit = 0;
+  for (let u = 16; u < t.length - 20; u += 0.5) {
+    for (const side of [-1, 1]) {
+      n++;
+      for (let du = 0; du <= 4; du += 0.1) {
+        sidePoint(t.trail, u + du, p);
+        const d = side * (t.half + off);
+        if (blockedAt(p.x + Math.cos(p.yaw) * d, p.z - Math.sin(p.yaw) * d, solids, bush)) {
+          hit++;
+          break;
+        }
+      }
+    }
+  }
+  return hit / n;
+}
+/** Boards steered straight off trail t's tread at 12 mph, every 9 m of path, both ways: the share that fall within 3 s. */
+function steerOffFalls(t, cols) {
+  let falls = 0;
+  let tries = 0;
+  const p = {};
+  for (let u = 24; u < t.length - 24; u += 9) {
+    for (const side of [-1, 1]) {
+      sidePoint(t.trail, u, p);
+      const sim = new BoardSim(cols, t.a);
+      sim.reset(t.a, { x: p.x, z: p.z, yaw: p.yaw + side * 0.55 });
+      sim.v = 12 / MPH;
+      tries++;
+      for (let i = 0; i < 360 && !sim.crashed; i++) sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (12 / MPH - sim.v) * 0.7)), steer: 0 });
+      if (sim.crashed) falls++;
+    }
+  }
+  return falls / tries;
+}
+/** `fn` with the side trails as built but nothing lining them (edge: 0): the control. */
+function bare(fn) {
+  setSideTrails(SIDE_TRAILS_DEFAULT.map((q) => ({ ...q, edge: 0 })));
+  try {
+    return fn(trailSideTrails(0, FAR));
+  } finally {
+    setSideTrails();
+  }
+}
+
+test('the edges: boulders, trees, bushes and logs line BOTH sides the whole way, several of each per 100 m', () => {
+  for (const t of trails) {
+    const all = edgeThings(t);
+    const per100 = (k) => (all.filter((q) => q.kind === k).length / t.length) * 100;
+    for (const [k, least] of [['rock', 25], ['tree', 20], ['bush', 15], ['log', 2]]) assert.ok(per100(k) >= least, `${per100(k).toFixed(1)} ${k}s per 100 m of path (at least ${least})`);
+    for (const side of [-1, 1]) {
+      // the row by the tread: never more than 10 m of path without something beside it (16 m from each fork: the mouths stay open)
+      const us = all.filter((q) => q.side === side && q.row === 0).map((q) => q.u).sort((a, b) => a - b);
+      let gap = us[0] - 16;
+      for (let i = 1; i < us.length; i++) gap = Math.max(gap, us[i] - us[i - 1]);
+      gap = Math.max(gap, t.length - 16 - us[us.length - 1]);
+      assert.ok(gap <= 10, `side ${side}: ${gap.toFixed(1)} m of path with nothing beside the tread`);
+    }
+  }
+});
+
+test('the edges: leaving the tread by a metre meets something within 4 m in most places (and on the open trail, nowhere)', () => {
+  for (const t of trails) {
+    const all = meetShare(t, 1, SOLIDS, true);
+    const solid = meetShare(t, 1, SOLIDS, false);
+    const none = bare((list) => meetShare(list[t.i], 1, [], true));
+    assert.ok(all >= 0.85, `a metre off the tread, ${Math.round(100 * all)}% of places meet a boulder, trunk, log or the bushes within 4 m`);
+    assert.ok(solid >= 0.75, `... ${Math.round(100 * solid)}% something solid`);
+    assert.equal(none, 0, 'with nothing lining it, nothing there');
+  }
+});
+
+test('the edges keep off the tread, its clean line and the main trail: nothing nearer than its gap, measured from the TRUE nearest point', () => {
+  const at = {};
+  const nt = {};
+  const p = {};
+  for (const t of trails) {
+    for (const q of edgeThings(t)) {
+      const r = q.kind === 'bush' ? q.reach : q.r;
+      const s = sideTrailAt(q.x, q.z, 30, at);
+      const half = t.half + (0.8 - t.half) * 0; // (the mouths are unlined: the trail's own half width)
+      const off = Math.abs(s.d) - half - r;
+      const least = { rock: 0.28, tree: 0.74, bush: 0.1, log: 0.38 }[q.kind];
+      assert.ok(off >= least - 1e-3, `a ${q.kind} ${off.toFixed(2)} m from the tread's edge at ${q.u.toFixed(0)} m along`);
+      assert.ok(Math.abs(s.d) - r <= EDGE_REACH + 1e-6, `within ${EDGE_REACH} m of the line`);
+      assert.ok(Math.abs(baseNearestTrail(q.x, q.z, nt).d) >= EDGE_MAIN + r - 1e-6, 'off the main trail and its shoulders');
+      assert.ok(!signCollide(q.x, q.z, r + 0.5, {}), 'clear of every sign post');
+    }
+    // on the tread itself, and on the clean line past every rock, nothing of an edge at all
+    for (let u = 0; u <= t.length; u += 0.25) {
+      sidePoint(t.trail, u, p);
+      for (const d of [-t.half, -t.half / 2, 0, t.half / 2, t.half]) {
+        const x = p.x + Math.cos(p.yaw) * d;
+        const z = p.z - Math.sin(p.yaw) * d;
+        assert.equal(sideBrushDepth(x, z), 0);
+        assert.equal(boulderCollide(x, z, 0.2, {}), null, `a boulder on the tread at ${u.toFixed(1)} m along`);
+        assert.ok(!SOLIDS.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.2), `a trunk or log on the tread at ${u.toFixed(1)} m along`);
+      }
+    }
+  }
+});
+
+test('the edges change nothing but what stands beside a side trail: the ground, the main trail and the far world are as they were', () => {
+  const t = trails[0];
+  const pts = [];
+  for (let z = t.a - 40; z <= t.b + 40; z += 1.3) for (let x = Math.min(t.x0, t.x1) - 60; x <= Math.max(t.x0, t.x1) + 60; x += 1.7) pts.push([x, z]);
+  const sample = () => pts.map(([x, z]) => [groundHeight(x, z), surfaceHeight(x, z), obstacleAt(x, z), boulderCollide(x, z, 0.3, {}) ? 1 : 0, sideBrushDepth(x, z), rockDistance(x, z)]);
+  const on = sample();
+  const at = {};
+  const nt = {};
+  setSideTrails(SIDE_TRAILS_DEFAULT.map((q) => ({ ...q, edge: 0 })));
+  let bare;
+  let ridden;
+  try {
+    assert.equal(sideEdgeSolids(0, FAR).length + sideBoulders(0, FAR).length + sideTreesIn(-1e6, 0, 1e6, FAR).length + sideLogs(0, FAR).length, 0, 'edge: 0 lines nothing');
+    bare = sample();
+    ridden = rideSide(trailSideTrails(0, FAR)[0], -1, 8, {}, []);
+  } finally {
+    setSideTrails();
+  }
+  let near = 0;
+  pts.forEach(([x, z], i) => {
+    // the ground, the surface, the tread's rocks and roots, and what keeps plants off a garden's boulders: never touched by an edge
+    assert.equal(on[i][0], bare[i][0]);
+    assert.equal(on[i][1], bare[i][1]);
+    assert.equal(on[i][2], bare[i][2]);
+    assert.equal(on[i][5], bare[i][5]);
+    // the colliders differ only within the corridor (EDGE_REACH of the line), and never by the main trail
+    const inside = sideTrailAt(x, z, EDGE_REACH + 1.5, at) && Math.abs(baseNearestTrail(x, z, nt).d) > EDGE_MAIN - 0.5;
+    if (inside) {
+      if (on[i][3] !== bare[i][3] || on[i][4] !== bare[i][4]) near++;
+      return;
+    }
+    assert.equal(on[i][3], bare[i][3], `a boulder collider outside the corridor at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    assert.equal(on[i][4], bare[i][4]);
+  });
+  assert.ok(near > 50, `${near} samples in the corridor meet an edge`);
+  // the main trail's colliders, all along it and its shoulders through both forks
+  for (let s = t.a - 60; s <= t.b + 60; s += 0.4) for (const d of [0, 0.8, -0.8, 1.6, -1.6]) assert.equal(sideEdgeRocks(s).some((q) => Math.hypot(trailX(s) + d - q.x, s - q.z) < q.r + 0.5), false);
+  // and with nothing beside it, the same line down rode exactly as before
+  assert.ok(ridden.done && !ridden.sim.crashed);
+});
+
+test('the edges are what stops a rider who leaves the line: carried off it fast, a fall; ridden on it at 6 to 10 mph, never', () => {
+  const t = trails[0];
+  for (const mph of [6, 8, 10]) {
+    const r = rideSide(t, -1, mph);
+    assert.ok(r.done && !r.sim.crashed, `down at ${mph} mph among the edges`);
+  }
+  // a board steered straight off the tread at 12 mph meets the edge and falls, in most places; with nothing lining it, it mostly rides on
+  const lined = steerOffFalls(t, edgeColliders());
+  const open = bare((list) => steerOffFalls(list[t.i], []));
+  assert.ok(lined >= 0.7, `${Math.round(100 * lined)}% of boards steered off the tread at 12 mph fell within 3 s`);
+  assert.ok(lined - open >= 0.5, `... against ${Math.round(100 * open)}% with nothing lining it (tail drag, the tread's rocks, the slope)`);
+});
+
+test('beside each ledge the ground drops off on the side the hillside falls to: off the side of a lip there is a fall', () => {
+  const t = trails[0];
+  const p = {};
+  const look = () => sideDrops(t.a, t.b).map((d) => {
+    sidePoint(t.trail, d.u - 0.5, p);
+    const off = d.bank * (t.half + 2);
+    return groundHeight(p.x + Math.cos(p.yaw) * off, p.z - Math.sin(p.yaw) * off) - p.y;
+  });
+  const with_ = look();
+  setSideTrails(SIDE_TRAILS_DEFAULT.map((q) => ({ ...q, bank: 0 })));
+  let without;
+  try {
+    without = look();
+  } finally {
+    setSideTrails();
+  }
+  sideDrops(t.a, t.b).forEach((d, i) => assert.ok(without[i] - with_[i] >= 0.3 * (d.h / 0.45), `beside the ledge at ${d.u.toFixed(0)} m the ground is ${(without[i] - with_[i]).toFixed(2)} m lower`));
 });
