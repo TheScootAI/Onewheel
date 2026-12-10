@@ -440,20 +440,101 @@ test('a new ride (resetTaunt: setMode friendly, fresh) leaves nothing of a race:
   assert.equal(b.race, 0.6);
 });
 
-test('race mode pauses while the player is down or held (the ambulance) and resumes after', () => {
-  const w = crew({ start: 420, falls: false, speed: 15 * MPH, getUp: 6 });
+// The owner (2026-12-10): "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep
+// going". Racing rides on through the player's fall and their respawn (buddy.js `racing`); friendly comes back as ever; the
+// ambulance (raceHold) still pauses it.
+/** A Redwood player at 20 mph, two racing (or friendly) friends; the player falls at `fallAt` s (or never) and is up `getUp` s later, as main.js respawn() (friends.restart). */
+function fallRide({ mode, fallAt = 12, secs = 26, getUp = 4, start = 420, behind = null }) {
+  const w = crew({ start, falls: false, speed: 20 * MPH, getUp });
+  w.player.vCap = REDWOOD_MAX;
+  for (const b of w.buddies) b.mode = mode;
+  const log = w.buddies.map(() => ({ s: [], v: [], states: new Set(), minV: Infinity, jump: 0 }));
+  let fell = false;
+  let wasDown = false;
+  let ups = 0;
+  w.run(secs, (t) => {
+    if (!fell && fallAt != null && t >= fallAt) {
+      fell = true;
+      if (behind != null) {
+        // one friend just behind the player as they go down
+        const b = w.buddies[0];
+        b.sim.reset(trailAhead(nearestTrail(w.player.x, w.player.z, {}).s, -behind));
+        b.sim.v = w.player.v;
+      }
+      w.player.crash('rock');
+    }
+    if (wasDown && !w.player.crashed) w.buddies.forEach((b) => b.restart(0x5eed + ups++)); // (main.js respawn(): a new start from a stop)
+    wasDown = w.player.crashed;
+    w.buddies.forEach((b, i) => {
+      const L = log[i];
+      const s = nearestTrail(b.sim.x, b.sim.z, {}).s;
+      if (L.s.length && Math.abs(trailLength(L.s[L.s.length - 1], s)) > 2) L.jump++;
+      L.s.push(s);
+      L.v.push(Math.abs(b.sim.v));
+      if (fell) {
+        L.states.add(b.state);
+        if (t > fallAt + 1.5) L.minV = Math.min(L.minV, Math.abs(b.sim.v)); // (after the race has had its say: never a stop)
+      }
+    });
+  });
+  return { w, log };
+}
+
+test('racing, the player going down does not stop them: they ride on through the fall and the respawn', () => {
+  const fell = fallRide({ mode: 'race' });
+  const none = fallRide({ mode: 'race', fallAt: null });
+  const [lo] = RACE_PACE;
+  fell.w.buddies.forEach((b, i) => {
+    const L = fell.log[i];
+    assert.ok(!L.states.has('return') && !L.states.has('wait'), `friend ${i}: never comes back or pulls over (${[...L.states]})`);
+    assert.equal(b.race, 1, `friend ${i}: still racing`);
+    assert.ok(L.minV > lo * 0.5, `friend ${i}: never under half its race pace through the fall (${(L.minV / MPH).toFixed(1)} mph)`);
+    assert.equal(L.jump, 0, `friend ${i}: never put anywhere`);
+    const a = L.s[L.s.length - 1];
+    const c = none.log[i].s[none.log[i].s.length - 1];
+    assert.ok(Math.abs(trailLength(c, a)) < 15, `friend ${i}: as far up the trail as with no fall (${trailLength(c, a).toFixed(1)} m)`);
+    assert.ok(b.gap > 40, `friend ${i}: the player is left behind (${b.gap.toFixed(0)} m)`);
+  });
+});
+
+test('racing, a friend just behind the player when they go down rides on past them (round the heap or, unseen, a pile-up)', () => {
+  for (const start of [420, 4000, 12000]) {
+    const r = fallRide({ mode: 'race', start, behind: 12, secs: 22 });
+    const b = r.w.buddies[0];
+    const L = r.log[0];
+    assert.ok(!L.states.has('return'), `z ${start}: never turns back (${[...L.states]})`);
+    const piled = r.w.hits.some((h) => h.who === 0);
+    assert.ok(piled || b.gap > 5, `z ${start}: got by (${b.gap.toFixed(0)} m ahead) or piled in (pileup.js)`);
+  }
+});
+
+test('friendly, the player going down: they come back and stop beside them, as ever', () => {
+  const w = crew({ start: 420, falls: false, speed: 15 * MPH, getUp: null });
+  w.player.vCap = REDWOOD_MAX;
+  w.run(8);
+  w.player.crash('rock');
+  w.run(2);
+  assert.ok(w.buddies.every((b) => b.race === 0 && b.mode === 'friendly'));
+  assert.ok(w.buddies.every((b) => b.state === 'return'), 'they come back to check');
+  w.run(10);
+  assert.ok(w.buddies.every((b) => Math.abs(b.sim.v) < 0.5 && Math.abs(b.gap) < 6), 'and stand beside them');
+});
+
+test('race mode pauses while the ambulance has the ride (raceHold) and resumes after', () => {
+  const w = crew({ start: 420, falls: false, speed: 15 * MPH, getUp: 9 });
   for (const b of w.buddies) b.mode = 'race';
   w.run(8);
   assert.ok(w.buddies.every((b) => b.race === 1));
   w.player.crash('rock');
   w.run(4);
-  assert.ok(w.buddies.every((b) => b.race === 0 && b.mode === 'race'), 'paused while the player is down');
-  assert.ok(w.buddies.some((b) => b.state === 'return'), 'and they come back to check');
-  w.run(8);
-  assert.ok(w.buddies.every((b) => b.race === 1), 'racing again once the player is up');
+  assert.ok(w.buddies.every((b) => b.race === 1 && b.state !== 'return'), 'the player down: still racing');
   for (const b of w.buddies) b.raceHold = true;
   w.run(3);
   assert.ok(w.buddies.every((b) => b.race === 0), 'held: friendly');
+  assert.ok(w.buddies.some((b) => b.state === 'return'), 'and they come back');
+  for (const b of w.buddies) b.raceHold = false;
+  w.run(8);
+  assert.ok(w.buddies.every((b) => b.race === 1), 'racing again once released');
 });
 
 test('deterministic, and nothing random but the seeded streams in a race', () => {

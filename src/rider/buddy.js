@@ -4,7 +4,7 @@
 // simply ride past one ("if I send it and get in front for a bit that is fine"), they let you,
 // follow a few metres behind, and only after a while drift gently back to the front. Unless the player taunts them (race
 // mode, below: each rides its own pace, 22 to 25 mph (25.5 to 28.4 with a Skyline player), slower in the bends, with one burst per approach to hold off a
-// player closing on it) until a second taunt makes them friendly again.
+// player closing on it, and riding on through the player's fall: nobody comes back) until a second taunt makes them friendly again.
 //
 // A buddy is a real BoardSim on the same trail, steered by the rules below. No three.js
 // here (tests/buddy.test.mjs rides it headless); main.js gives each one a board and a body.
@@ -231,8 +231,11 @@ export function sideAt(side, k) {
 // RACE_PASS, within RACE_NEAR), the single file rules (a brush run, a deck, a boulder garden, roomToPass: nobody passes there), and far
 // out of sight in front (RACE_AWAY: it sits up so as not to ride out of the world; it is never put back in front of you).
 // Everything else is as friendly: slow places (trailSpeed's steep, rut and slow-area caps), single file, roomToPass,
-// decks, brush runs, water, the planned falls and pile-ups. The player down, or `raceHold` (main.js: the ambulance has the
-// ride), eases it back to 0 (they come back to check on you as always) and it resumes after. Toggled back to friendly,
+// decks, brush runs, water, the planned falls and pile-ups. The player down does NOT pause it (the owner, 2026-12-10: "if we
+// are in race mode and the rider goes down, the other racers should not stop, they should just keep going"): racers ride on
+// through the fall and the respawn, and one behind rides round the heap (_avoid) or into it (a pile-up, pileup.js), never
+// held to a downed player's speed by the single file rules. Only `raceHold` (main.js: the ambulance has the ride) eases it back
+// to 0 (they come back to check on you as always) and it resumes after. Toggled back to friendly,
 // a friend well up the trail eases down at RACE_COOL (coolV), not on the brake.
 export const V_RACE = 13.0; // m/s (29.1 mph): a racing friend's ceiling in a burst. Over V_MAX's 27 mph, under the flat nosedive (30 mph) by NOSE_MARGIN
 // A Redwood player flat out holds 24.0 mph on a straight (physics.js vCap: CAP_MARGIN, CAP_BAND), not 25: a pace of 24 to 26.5 was
@@ -656,8 +659,12 @@ export class Buddy {
     nearestTrail(player.x, player.z, _p);
     this.s = _b.s;
     const gap = (this.gap = trailLength(_p.s, _b.s));
-    // (racing and left that far behind: not handed the front, put RACE_LOST back to go on chasing)
-    if (gap < -TOO_FAR && this.mode === 'race' && !this.raceHold && !player.crashed) {
+    // Racing (the taunt, and the ambulance not holding the ride) goes on through the player's fall and their respawn (the owner,
+    // 2026-12-10: "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep
+    // going"): nobody comes back to check, the player has to catch up. Friendly (and once the ambulance holds): `return` as ever.
+    const racing = this.mode === 'race' && !this.raceHold;
+    // (racing and left that far behind: not handed the front, put RACE_LOST back to go on chasing; the player down or not)
+    if (gap < -TOO_FAR && racing) {
       sim.reset(trailAhead(_p.s, -RACE_LOST));
       this.ponder = null;
       return;
@@ -665,8 +672,8 @@ export class Buddy {
     if (Math.abs(gap) > TOO_FAR) return this.place(player);
     const pv = Math.abs(player.v);
     this.close += (closeness(pv) - this.close) * Math.min(1, dt * CLOSE_RATE);
-    // race mode eases in and out; it pauses while the player is down or the ambulance has the ride
-    const raceTo = this.mode === 'race' && !this.raceHold && !player.crashed ? 1 : 0;
+    // race mode eases in and out; it pauses only while the ambulance has the ride (the player down: it races on, `racing`)
+    const raceTo = racing ? 1 : 0;
     if (this.race !== raceTo) this.race = raceTo > this.race ? Math.min(1, this.race + dt * RACE_RATE[0]) : Math.max(0, this.race - dt * RACE_RATE[1]);
     const race = this.race;
     if (race === 0) {
@@ -686,7 +693,7 @@ export class Buddy {
       _w.x = trailX(_w.z);
       body = _w;
     }
-    if (player.crashed || circuit) {
+    if ((player.crashed && !racing) || circuit) {
       // come to them: back down the trail (or up it, if we were behind) and stop alongside
       this.state = circuit ? 'pit' : 'return';
       this.startWait = 0; // (the player is down: they come to them, no wait)
@@ -816,16 +823,17 @@ export class Buddy {
       // ... nor on a long bridge's deck: a friend ahead keeps ahead, one behind stays behind
       const deck = deckHold(_b.s) + deckHold(trailAhead(_b.s, -gap)) > 0;
       if (deck && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
-      if (deck && (this.state === 'follow' || this.state === 'chase') && gap > -this.follow - 1) want = Math.min(want, pv * 0.97); // (a chase waits for the far end)
+      const held = !(player.crashed && racing); // (racing past a player who is down: nobody to wait behind, _avoid has the heap)
+      if (held && deck && (this.state === 'follow' || this.state === 'chase') && gap > -this.follow - 1) want = Math.min(want, pv * 0.97); // (a chase waits for the far end)
       // (and nobody falls on it or just before it: deckHold, below)
       // ... nor in a boulder garden's slalom or down a split's plain path (slowplan.js): single file
       const bz = slowZone(_b.s, 10);
       if (bz && (bz.kind === 'boulders' || bz.kind === 'split') && gap > 0 && gap < BRUSH_AHEAD && pv > want) want = pv + 0.5;
       // ... and one coming up from behind (chasing, or drifting back to the front) does not squeeze past in there: it waits for the end
-      if (gap < 0 && gap > -this.follow - 1 && this.state !== 'lead' && (bz || brushStrength(_b.s) + brushStrength(_p.s) > 0)) want = Math.min(want, pv * 0.97);
+      if (held && gap < 0 && gap > -this.follow - 1 && this.state !== 'lead' && (bz || brushStrength(_b.s) + brushStrength(_p.s) > 0)) want = Math.min(want, pv * 0.97);
       // ... nor where there is no room beside the tread on its side (roomToPass): one behind waits for somewhere there
       // is, and one alongside gets clear quickly, not alongside, pushed out over the edge: on, if a nose ahead, else back
-      if (gap < 1.5 && gap > -this.follow - 2 && pv > 1 && (want > pv || gap > -1.5) && !roomToPass(_b.s, Math.sign(this.side))) {
+      if (held && gap < 1.5 && gap > -this.follow - 2 && pv > 1 && (want > pv || gap > -1.5) && !roomToPass(_b.s, Math.sign(this.side))) {
         if (gap > 0) want = Math.max(want, pv + 1.5);
         else want = Math.min(want, gap > -1.5 ? pv - 2 : pv * 0.97);
       }

@@ -61,7 +61,7 @@ The same list is in the game: **Controls** on the title screen's last step (and 
 | Mouse drag / wheel | Look around / zoom |
 | `B` (hold) | Look behind: the camera cuts to the front of the board looking back, and straight back when you let go |
 | `X` | Quick stop and step off: moving, the tail slams down and scrapes while the motor brakes (about 1.8 s from 25 mph, never a fall) and the front foot comes off just before the board stops; stopped, steps off at once; off, press again (or push the stick) to step back on. Stood still for a moment, every rider steps off by themselves, front foot down on the heel side, hands on hips (Trooper and Bolt: beside the nose, their own move); every ride starts that way (`docs/features/step-off.md`) |
-| `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph in Redwood, 25.5 to 28.4 in Skyline, where one behind you rides flat out to catch up; slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
+| `G` | Taunt the friends: they say so and race you at their own pace (22 to 25 mph in Redwood, 25.5 to 28.4 in Skyline, where one behind you rides flat out to catch up; slower in the bends, a short burst to 29 mph when you close in), all out: nobody stops for a steep, and they ease only at a drop's lip and in a boulder garden. If you go down they ride on, and you have to catch up. Press again and they are friendly again. Every ride starts friendly; solo, nothing (`docs/features/taunt.md`) |
 | `R` | Reset onto the trail |
 | `P` / `Esc` | Pause: back to the title screen |
 | `U` | mph ↔ km/h |
@@ -338,7 +338,7 @@ Any of the other riders can come along. It is not a race: they ride a little ahe
 their own, ease off or pull over to wait when they get too far ahead (and tease you for being a slow
 poke), and now and then let you by. Left behind at a slow place, they chase you down and lead again.
 At a steep drop they pull up at the lip to look; drop in and they follow. They stop when you stop,
-ride back when you wipe out, and come off themselves now and then: wait, or carry on and they chase
+ride back when you wipe out (racing, they ride on), and come off themselves now and then: wait, or carry on and they chase
 you hard.
 
 **Pile-ups**: ride into anyone who is down (body or board) faster than about 7 mph and you go down

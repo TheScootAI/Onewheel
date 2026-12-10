@@ -78,7 +78,7 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
 - **Toggled back**, a friend way up the trail does what friendly does that far ahead: pulls over and waits. Its target
   falls at `RACE_COOL` 2 m/s^2 at most (`coolV`), so it rolls to a stop, it does not stand on the brake (5.4 m/s^2
   without it). Only more than `RACE_NEAR` in front of the player, never over its own speed nor `trailSpeed`, and cleared
-  when the player falls: next to the player every friendly rule has its way at once.
+  when the player falls friendly (`return`): next to the player every friendly rule has its way at once.
 - **All out (2026-12-05).** The owner: "Also, when we are in Race mode no one should stop for the steeps or anything.  It is
   all out." Racing, a friend no longer slows for the slow places: no `steepSpeed`, `rutSpeed` or `slowSpeed` (fords,
   splits, ruts, long steeps, grand hills ridden at race pace: 0 falls in every one of them in z 0 to 31200 at 17 to
@@ -96,8 +96,39 @@ the friends did too. That is gone (`RACE_SURGE`, `RACE_BACK` removed). Now:
   (`pileups.md`), the friends' "never bail" switches, the planned falls' timer.
   Pushback and the buzz are the board's: `overload` is cleared every step, so they never nosedive; the cap keeps them out
   of nosedive territory.
-- **Pauses** while the player is down (`player.crashed`: they come back to check on you, `return`, as always) and while
-  the ambulance has the ride (`friends.raceHold`, set every tick in `main.js`), easing back in after.
+- **Pauses** only while the ambulance has the ride (`friends.raceHold`, set every tick in `main.js`: they ease back to
+  friendly and come back to you, `return`), easing back in after. The player down does not pause it (below).
+
+### Riding on through the player's fall (2026-12-10)
+
+The owner: "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep going".
+
+Before: `raceTo` in `buddy.js step` was 0 while `player.crashed`, and the player down sent every friend, racing or not,
+into `return`: it turned round, rode back along the trail at `V_RETURN` and stood beside the fallen player; once they were
+up (a respawn) the race eased back in over 1.25 s from a standstill. Now `racing` (`mode === 'race' && !raceHold`) is the
+whole switch:
+
+- `raceTo` is `racing` only, so a fall of the player does not ease the race out; `return` is taken only when the player is
+  down and NOT racing (friendly, or the ambulance holds), or for a pump circuit as before.
+- Left `TOO_FAR` behind while the player is down it is still put `RACE_LOST` back (not handed the front by `place()`).
+- A friend behind a downed player is not held to their speed (about 0) by the single file rules (a deck, a brush run, a
+  boulder garden or split, `roomToPass`: `held` in `step`); it rides on and `_avoid` takes the heap as it does for a fallen
+  friend (round it at speed on the open tread, creeping at `V_PAST` in a narrow place), or, unseen (`P_MISS`, too close to
+  react), rides into it: a pile-up, decided in `pileup.js` as ever.
+- The respawn (`friends.restart`) gives no wait to set off: race mode ends `startWait` at once, as before.
+- The ambulance (a fall that empties the health meter: `ambulance.holds` is true from that fall on) still holds the ride,
+  so racers ease out and come back as before: the ride is over then.
+- Chatter is unchanged: the friends' `otherFall` lines are reactions ("You good?", "Yard sale!") said wherever they are,
+  not a promise to stop.
+- Friendly: unchanged (`return`, stopped beside the player). Distances are still metres of trail (`trailLength`).
+
+Tests (`tests/taunt.test.mjs`): "racing, the player going down does not stop them" (a Redwood player at 20 mph falls
+12 s in, up 4 s later with `restart()` as `main.js respawn()`: no friend enters `return` or `wait`, still `race` 1, never
+under half `RACE_PACE`'s low end after the first 1.5 s, never re-placed, within 15 m of trail of where the same ride with
+no fall has them, and over 40 m ahead of the player at the end); "a friend just behind the player when they go down rides
+on past them" (12 m behind at z 420, 4000, 12000: never turns back, gets by or piles in); "friendly, the player going
+down" (comes back, stops beside them); "race mode pauses while the ambulance has the ride". The first, second and fourth
+failed on the old code.
 
 ### Behind a fast player (2026-12-04)
 
@@ -231,7 +262,7 @@ Lines are written for any pairing and one or two friends (no names, no "you two"
 
 ## Unverified
 
-How it feels (whether the race now has ebb and flow on a phone, whether a real player rides the bends like the autopilot that the numbers use, whether the 4 s burst reads as a friend digging in); a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; how the recorded lines sound (nobody has heard them on a device).
+How it feels (riding on past a fallen player, and whether being left behind after a fall reads well on a phone; whether the race now has ebb and flow on a phone, whether a real player rides the bends like the autopilot that the numbers use, whether the 4 s burst reads as a friend digging in); a real pad's L1 (any standard-mapping pad has it at index 4); the rumble; how the recorded lines sound (nobody has heard them on a device).
 
 Moved from CLAUDE.md 2026-12-03, full text: racing friends ride their own pace (`RACE_PACE` 22 to 25 mph; a capped Redwood board holds 24.0), slower in bends (`RACE_CORNER`), a 4 s burst toward `V_RACE` only when a closing player is within 12 m (`RACE_BURST`, one per approach), else under `V_MAX`; no player speed in the target; friendly unchanged (hashed rides in `tests/taunt.test.mjs`).
 
@@ -246,6 +277,15 @@ Then (2026-12-03): "We also need to work on the other riders when we taunt. They
 ### As CLAUDE.md had it (shortened there 2026-12-04, verbatim)
 
 (the owner: "And I want a way to taunt the friends. L1 on the controller should give them a verbal taunt and then they will ride more aggressively and it will feel more like a race. Press it again to verbally move back to a friendly pattern.") L1 / LB or key G toggles the friends race / friendly (every ride starts friendly; Solo nothing); lines `TAUNT_LINES` in `tools/voices.mjs`. `buddy.js` race mode; `tests/taunt.test.mjs`.
+
+## As CLAUDE.md had it before 2026-12-10 (verbatim)
+
+Two Taunt lines shortened in CLAUDE.md on 2026-12-10 to make room for the riding-on-through-a-fall quote (the quotes stay there):
+
+```text
+Then (2026-12-03): "We also need to work on the other riders when we taunt. They just seem to match my speed. We were going 20 together and then I floored it and they just stayed right in front of me at the same distance. They need some racing logic if we can.", then "The race a little to hard now. They seem to just go at max speed now. it is better, but I could not catch them at all.": racing friends ride their own pace (`RACE_PACE`), never the player's speed.
+Then (2026-12-05): "Also, when we are in Race mode no one should stop for the steeps or anything.  It is all out.": no stop, no slow places; capped only at a drop's lip and a boulder garden (`raceSlowSpeed`).
+```
 
 ## As CLAUDE.md had it before the docs review (2026-12-05, verbatim)
 

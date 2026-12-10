@@ -253,7 +253,7 @@ The owner: "When we start riding from a stop have the riders all have a differen
 - `buddy.js` `START_DELAY_MAX` 5. Each friend draws its own `startWait`, uniform 0 to 5 s, at every start: a new ride (`place(player, salt)`, the live game's random salt, as the steep-drop tosses) and a respawn after a fall (`friends.restart(salt)` from main.js `respawn()`). Its own stream, `startRng = makeRng((9173 + index * 59) ^ salt)` (first draw discarded), so no other draw moves (`rng`, `prng`, `pileRng`). No salt (tests, a mid-ride re-place of a friend `TOO_FAR` away): no wait, rides bit for bit as before.
 - The clock starts when the player pulls away (over 0.5 m/s), not at placement, so a player who sits on the title or the first seconds is not left ahead. While it runs the friend's target speed is 0: it stands at rest, stepped off as at any stop (friends.js `update`), and then rides off as ever (`chase` once the player is ahead).
 - A waiting friend is placed at the edge of the tread on its own side (`PONDER_SIDE`, 0.9 m), not on the centre line, so a player pulling away rides past it. On the centre line the autopilot ran into it 2 s in (a pile-up, with riders colliding on).
-- Friendly only: race mode (taunt, `mode === 'race'` or `race > 0`) sets `startWait` to 0 at once. The player falling does too (they come to them, `return`). Friends stopped mid-ride (steep-drop ponder, waiting for a slow poke, left behind) never get one.
+- Friendly only: race mode (taunt, `mode === 'race'` or `race > 0`) sets `startWait` to 0 at once. The player falling does too, friendly (they come to them, `return`); racing, the respawn's wait is ended at once like any other. Friends stopped mid-ride (steep-drop ponder, waiting for a slow poke, left behind) never get one.
 - Chatter: no `slowpoke`, `chase`: those read states a start never sets; main.js does not say `passed` while `b.starting`.
 - Test: `tests/startdelay.test.mjs`. Feel is unverified (no GPU, no play).
 
@@ -275,8 +275,9 @@ about 30 s on most trail and gets by; a 20 mph player drops back; one behind com
 eases off, yields or ponders a drop; far out of sight (`RACE_AWAY` 250 to 400 m) it sits up, left `TOO_FAR` behind it is
 put `RACE_LOST` 300 m back, never in front. Just ahead of a closing player it edges toward their line (`RACE_BLOCK`).
 Toggled back it eases down at `RACE_COOL` 2 m/s^2 into the friendly pattern (way ahead: it pulls over to wait). Single
-file, passing room, decks, brush, water, `_avoid` and the pile-up rules are unchanged. Paused while the player is down or
-the ambulance holds (`raceHold`). With the mode never toggled the friends ride bit for bit as before (five hashed rides in
+file, passing room, decks, brush, water, `_avoid` and the pile-up rules are unchanged. Paused only while
+the ambulance holds (`raceHold`); the player down, it rides on (2026-12-10, the owner: "if we are in race mode and the rider goes down, the other racers should not stop, they should just keep going"): no `return`, the player
+catches up, see `taunt.md` "Riding on through the player's fall". With the mode never toggled the friends ride bit for bit as before (five hashed rides in
 `tests/taunt.test.mjs`). Full write-up and numbers: `taunt.md`.
 
 ## Origin (moved from CLAUDE.md)
