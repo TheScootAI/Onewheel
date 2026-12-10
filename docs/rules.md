@@ -763,3 +763,47 @@ Must not break: the player only (`sim.tailDrag`; off, friends bit for bit); mirr
 Must not break: each stands ON the centre line; its surface never steps; friends ride round it (`SKIRT`).
 Must not break: distances are metres of trail (`trailLength`), never `s`; riders up are solid (`separate`).
 ```
+
+## Moved from CLAUDE.md (2026-12-10, to make room for "Straights"; verbatim)
+
+From "Pile-ups":
+
+```text
+Must not break: decided in `pileup.js` only, from `sim.crashed`; health as a fall, never the ambulance alone.
+```
+
+From "Wildlife, Bigfoot":
+
+```text
+Must not break: Bigfoot is not in `faunaBetween`; never appears, vanishes or crosses near a rider.
+```
+
+From "Health":
+
+```text
+Must not break: damage only in `onCrash`, the player's; a 30 mph+ nosedive is never a knockout alone.
+```
+
+From "Art styles and the launch page":
+
+```text
+Must not break: a look only; Original is the fallback, its shader text byte for byte.
+```
+
+From "Burnt forest":
+
+```text
+Must not break: only pictures, checkpoints and segments import burnplan.js.
+```
+
+From "Segment timing":
+
+```text
+Must not break: game time, the player only; a fall only costs time (`respawned`).
+```
+
+From "Low frame rate warning":
+
+```text
+Must not break: once per session; never on Low or in a fall.
+```

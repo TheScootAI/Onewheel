@@ -460,6 +460,7 @@ function greatLake(k) {
   }
   g.reach = n * GL_STEP; // the bulge is nothing beyond this |z - s0|
   g.bulge = g.X[0]; // how far out the apex stands
+  straightLake(g); // (the straights: a gentle S on the way in and out of a few, swells and rollers on the shore of all)
   g.xc = glTrail(g, s0) - g.side * g.bulge; // the line at s0: the lake is laid out about (xc, s0)
   greatLakes.set(k, g);
   if (greatLakes.size > 4) greatLakes.delete(greatLakes.keys().next().value);
@@ -488,6 +489,7 @@ function glTrail(g, z) {
     x += w * wig;
     _gdx += w * wiggleDX(z) - easeD(GL_LINE[0], GL_LINE[1], v) * (z < g.s0 ? -1 : 1) * wig;
   }
+  // a gentle S on the way in and out (a few lakes: see "Straights")
   // the bulge (a cubic through the table's values and slopes)
   if (v < g.reach) {
     const u = v / GL_STEP;
@@ -501,6 +503,96 @@ function glTrail(g, z) {
     _gdx += g.side * (z < g.s0 ? -1 : 1) * (((6 * f2 - 6 * f) * (g.X[i] - g.X[i + 1])) / GL_STEP + (3 * f2 - 4 * f + 1) * g.D[i] + (3 * f2 - 2 * f) * g.D[i + 1]);
   }
   return x;
+}
+
+// --- Straights: the great lakes' rides, livened up.
+// The owner: "there are a few long stretches that are straight and kinda boring", then "I like 1
+// and 2.  Add some of those humps we have here and there, a couple of rocks and roots as well.  and
+// then bend a few". Measured (tools/straights.mjs): the ordinary wander is never straight (its short
+// wiggles turn it about 270 degrees in every 300 m); the long stretches with no bend under 30 m
+// radius are the great lakes' rides (530 to 800 m of trail each, the shore level and held clear of
+// rollers, rocks and roots), the long bridge and the grand hill (straight on purpose, left alone).
+// So on every great lake's shore: the land swells under the tread (up only, so it never nears the
+// water), a set or two of the trail's own rollers (rawProfile's shape and size), and a few rocks and
+// roots (makeObstacle's), all kept off the beach, the dock's foot and a mushroom trip's last metres.
+// Not bent: a lake's ride is one designed arc (tests/greatlake.test.mjs: it turns one way, never under
+// 40 m) and its approaches already turn 85 to 120 degrees as the wiggles come back; an S there that
+// stays clear of berms and signs added under 20 degrees. Bending the shore is the owner's call.
+// Details: docs/features/straights.md.
+const ST_TRIP = 100; // m of z before s0: the most a lake's straights reach back on the way in where a mushroom trip ends before it (its e0 is 114 m before)
+const ST_SHORE = [120, 30]; // the shore's features are whole within [0] m of z of s0, gone over the next [1]
+const ST_BEACH = [30, 18]; // ... and none within [0] of s0 (the beach, at the apex), whole again [1] further on
+const ST_DOCK = [10, 10]; // ... nor within [0] m of the dock's foot, whole again [1] further on
+const ST_SWELL = [0.5, 0.8]; // m: how high a swell stands (seeded per lake) ...
+const ST_WAVE = [36, 50]; // ... over this many metres of z, crest to crest
+const ST_ROCKS = 2; // rocks on a great lake's shore, and as many roots, at least ST_ROCK_GAP m of z apart
+const ST_ROCK_GAP = 15;
+/** A great lake's straights: its swells and rollers (its own rng: the lake's is untouched). */
+function straightLake(g) {
+  const rng = makeRng(hash2i(g.k, 6047, SEED));
+  g.trip = isMushroomSlot(g.k - 2); // a mushroom trip ends on its way in (tripplan.js): nothing of this before s0 - ST_TRIP
+  g.swell = { h: ST_SWELL[0] + rng() * (ST_SWELL[1] - ST_SWELL[0]), wave: ST_WAVE[0] + rng() * (ST_WAVE[1] - ST_WAVE[0]), phase: rng() };
+  // a set of three rollers on the way in (not after a trip: no room between its end and the dock), and one on the way out: m of z from s0 to its first foot
+  const rin = -(82 + rng() * 32);
+  const rout = 52 + rng() * 36;
+  g.rollers = g.trip ? [rout] : [rin, rout];
+}
+/** 0..1: how much of a great lake's straights (swells, rollers, rocks, roots) the shore has at trail parameter s. */
+function shoreStraight(s) {
+  const g = greatLakeAt(s);
+  if (!g) return 0;
+  const v = Math.abs(s - g.s0);
+  const p = placeAt(g.k);
+  const dk = p && p.dock ? Math.abs(s - p.dock.s) : Infinity;
+  const [whole, fade] = g.trip && s < g.s0 ? [ST_TRIP - 10, 10] : ST_SHORE; // (after a trip, on the way in: whole to 90 m before s0, gone by 100)
+  return (1 - smoothstep(whole, whole + fade, v)) * smoothstep(ST_BEACH[0], ST_BEACH[0] + ST_BEACH[1], v) * smoothstep(ST_DOCK[0], ST_DOCK[0] + ST_DOCK[1], dk);
+}
+/** True within `pad` m of one of a great lake's roller sets. */
+function onShoreRollers(s, pad = 0) {
+  const g = greatLakeAt(s);
+  if (!g) return false;
+  const v = s - g.s0;
+  for (const r of g.rollers) if (v > r - pad && v < r + 3 * ROLLER_LENGTH + pad) return true;
+  return false;
+}
+/**
+ * The obstacle slots (makeObstacle's k) that have a rock or a root on a great lake's shore: ST_ROCKS of
+ * each, seeded, on the whole of the shore's straights and off its rollers. Worked out the first time asked.
+ */
+function shoreRockSlots(g) {
+  if (g.rockSlots) return g.rockSlots;
+  const rng = makeRng(hash2i(g.k, 4021, SEED));
+  const cand = [];
+  for (let k = Math.floor((g.s0 - ST_SHORE[0]) / OB_SEG); k * OB_SEG < g.s0 + ST_SHORE[0]; k++) {
+    const r = makeRng(hash2i(k, 911, SEED)); // (makeObstacle's own draws: where in the slot, then whether it is a root)
+    const s = (k + 0.15 + 0.7 * r()) * OB_SEG;
+    r();
+    const root = r() < 0.42;
+    if (shoreStraight(s) >= 1 && !onShoreRollers(s, 4)) cand.push({ k, s, root, o: rng() });
+  }
+  cand.sort((a, b) => a.o - b.o);
+  // a root, a rock, a root, a rock: each the first in the seeded order clear of those already taken
+  const took = [];
+  for (let i = 0; i < 2 * ST_ROCKS; i++) {
+    const c = cand.find((c) => c.root === (i % 2 === 0) && !took.some((t) => Math.abs(t.s - c.s) < ST_ROCK_GAP));
+    if (c) took.push(c);
+  }
+  g.rockSlots = new Set(took.map((c) => c.k));
+  return g.rockSlots;
+}
+/** What a great lake's straights add to the tread at s (m: never below 0). */
+function shoreLift(s) {
+  const e = shoreStraight(s);
+  if (e <= 0) return 0;
+  const g = greatLakeAt(s);
+  const v = s - g.s0;
+  const sw = g.swell;
+  let h = sw.h * (0.5 - 0.5 * Math.cos((2 * Math.PI * (v / sw.wave + sw.phase))));
+  for (const r of g.rollers) {
+    const u = v - r;
+    if (u > 0 && u < 3 * ROLLER_LENGTH) h += 0.26 * (0.5 - 0.5 * Math.cos((u * Math.PI * 2) / ROLLER_LENGTH)); // (rawProfile's rollers)
+  }
+  return e * h;
 }
 
 // The lake itself is laid out in world space about (xc, s0): u across the route (+ toward the
@@ -3433,6 +3525,7 @@ function rawProfile(s) {
   // beside water the tread runs level
   const place = placeNear(s);
   if (place && place.flat) h += (place.level - h) * win(s, place.s0, place.flat[0], place.flat[1]);
+  h += shoreLift(s); // (a great lake's shore: its swells and rollers, on the level tread: see "Straights")
   // a mountain lifts the tread exactly as it lifts the ground under it (added after the
   // smoothing: low-passed along z, the terraces would smear into one ramp far too steep at the hairpins)
   const mtn = mountainAt(s);
@@ -3641,9 +3734,15 @@ function makeObstacle(k, pick = false) {
   const s = (k + 0.15 + 0.7 * rng()) * OB_SEG;
   // rock gardens: long stretches where nearly every slot is filled, sparse elsewhere
   const rocky = smoothstep(0.15, 0.45, nC(s / 170, 55.5));
-  if (rng() > 0.2 + 0.6 * rocky) return null;
-  if (s > -12 && s < 14) return null; // a clean start
-  if (ordinary(s, pick) < 1) return null; // and nothing to trip over at a place
+  const sparse = rng() > 0.2 + 0.6 * rocky;
+  if (shoreStraight(s) >= 1) {
+    // a great lake's shore (see "Straights"): two rocks and two roots, off its rollers (its own pick: no other slot changes)
+    if (!shoreRockSlots(greatLakeAt(s)).has(k)) return null;
+  } else {
+    if (sparse) return null;
+    if (s > -12 && s < 14) return null; // a clean start
+    if (ordinary(s, pick) < 1) return null; // and nothing to trip over at a place
+  }
   if (flowAt(s)) return null; // nor anywhere in a flow section (its first and last metres are still ordinary to the profile: flowHold)
   // keep the ramps, lips and landings clear
   if (kickerGate(s, pick) > 0 && mod(s + 3, KICKER_PERIOD) < KICKER_LENGTH + 9) return null;
