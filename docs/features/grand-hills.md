@@ -70,7 +70,8 @@ rides past the hill: float rounding; at z 8200 it tips a ponder a step earlier).
   scrapes (0.57) but never falls. **Loosened 2026-12-12** (`tail-drag.md` "Loosened"): stopped, down in 1.6 s, a push within 1.35 s
   recovers; Redwood full stick no longer scrapes; pushing forward while steering no longer bails. The autopilot at its own pace (`tools/tailride.mjs`, no commit) falls once to the tail at the lip.
 - **The quick stop cannot hold on it** (open for the owner: the step-off rule says a quick stop never falls). From 8 to 20 mph
-  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive);
+  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive; since 2026-12-12 at 0 to 5 mph, from 25 m down it
+  comes to a stop first and the tail throws you 0.4 to 0.9 s later);
   on hill 61 and the long steeps it still stands still (`tests/stepoff.test.mjs`).
 - Without it (`tests/grandhill.test.mjs` `send`): held 12 / 18 / 22 mph gets down, no air; the 76 % plunge runs a held 12 away to
   17.2 mph for a moment; hands off it peaks at 21.3 mph, just under pushback; full throttle nosedives at 33.5 mph.
@@ -336,7 +337,7 @@ with `shape.plunge` 0.76 (the owner's) / 0.66 / 0.60, everything else the same:
 
 | plunge | stopped on it: down in (push by) | human-like rides surviving (of 120) | turned falls | rut falls |
 | --- | --- | --- | --- | --- |
-| 0.76 | 1.60 s (0.75 s after the scrape) | 73 | 43 | 4 |
+| 0.76 | 1.60 s (0.75 s after the scrape) | 73 (76 with the final `TAIL_TURN_COMMIT`) | 43 | 4 |
 | 0.66 | 1.58 s (0.80) | 80 | 38 | 2 |
 | 0.60 | 1.76 s (1.00) | 71 | 38 | 11 |
 

@@ -658,7 +658,7 @@ export const TAIL_TURN_GRACE = 0.3; // (was 0.15) s of lock before a try strains
 export const TAIL_TURN_DRAIN = 4; // 1/s the strain drains at, back inside the band or unlocked
 export const TAIL_TURN_HOLD = 0.2; // s the lock outlasts the scrape
 export const TAIL_TURN_BACK = 10; // 1/s the steering eases back in at after the lock (damped)
-export const TAIL_TURN_COMMIT = [0.3, 0.7]; // the throttle stick toward the way of travel (raw, Redwood's too): from the first a try strains less, from the second not at all (committing: the lock still holds the turn, it just does not throw)
+export const TAIL_TURN_COMMIT = [0.15, 0.45]; // the throttle stick toward the way of travel (raw, Redwood's too): from the first a try strains less, from the second (half a stick) not at all (committing: the lock still holds the turn, it just does not throw)
 const TAIL_TURN_TRY = 0.12; // |steer| that counts as trying (the hint) ...
 const TAIL_TURN_HINT = 1.5; // ... which stays this long after the last try
 
