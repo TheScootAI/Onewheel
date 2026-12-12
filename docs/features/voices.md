@@ -27,8 +27,8 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   entry is silent (`useVoices` skips it, `Chatter._can` returns false). The Trooper and the Mannequin
   swapped voices on request ("I feel the mannequin voice and the trooper voices are reversed"): `TAKES`
   in `tools/voices.mjs`.
-- **ElevenLabs budget** (account usage read 2026-12-05, after the playground's line; 71,307 before it): creator
-  tier, 71,428 of 128,620 characters used this month, 57,192 left, next refill 2026-12-29.
+- **ElevenLabs budget** (account usage read 2026-12-12, after Gent's and Michelle's trip lines; 81,339 before them):
+  creator tier, 81,958 of 128,620 characters used this month, 46,662 left, next refill 2026-12-29.
 - **Sprite size**: keep every sprite at or under 3,000,000 bytes (`tests/chatter.test.mjs`; raised from 2,000,000 on
   2026-12-12, the owner: "Voice caps can always be raised."). The old cap (37e1418) dated from whole-sprite decoding
   (about 0.5 MB of memory a line). Since `voiceslice.js` a sprite is held only as its compressed bytes (one per rider on

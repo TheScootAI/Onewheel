@@ -593,4 +593,35 @@ unchanged, no old line moved.
   and its 3.06 s reach past "big?" (ends 25.34 s) into silence.
 - Nobody has heard them.
 
+### Gent's and Michelle's trip lines (2026-12-12)
+
+The owner, on the offer to raise the sprite cap for them: "Voice caps can always be raised.  🙂". The cap went from
+2,000,000 to 3,000,000 B (`tests/chatter.test.mjs`; why: `docs/features/voices.md` "Sprite size"), then three appends
+(`voice_add.mjs append <id> --cut words`), each joined to the END of the sprite with `-c copy`:
+
+| speaker | take, flow | lines | sprite before -> after (B) | credits (take + words) |
+| --- | --- | --- | --- | --- |
+| gent | gent.10, FiLUzDb0dmsQ8IbxhpvG (recorded 2026-12-08, unused till now; its words file reused, no new call) | `tripHuge` "Good heavens! Enormous!" | 1,980,750 -> 2,002,875 | 0 now |
+| gent | gent.11, ayta6dGJPZbU73hvj7cZ (words: QUOPGTzAuyiEYnTBYMxN) | `tripField`, `tripColor`, `tripAnimals`, `tripOut` | 2,002,875 -> 2,104,360 | 221 + 95 |
+| michelle | michelle.13, nQm78QLI1dfUAWamcV3x (words: QUOPGTzAuyiEYnTBYMxN) | `tripField`, `tripColor`, `tripAnimals`, `tripOut` | 1,983,309 -> 2,071,446 | 218 + 85 |
+
+Voices as before: Gent "Timothy Pemberton Smythe - British Posh" (qkG6pQFWpZTnYnoQZGFs), Michelle "Lana - Young &
+Lively" (0zj1iWvloMkAXydIFsJR), `eleven_v4`, one take each, each line with the speaker's style tag.
+
+- **Script order = sprite order**: `tripHuge` first for both (the earlier take), then the other four: `TRIP_FIRST` in
+  `tools/voices.mjs`. Every other rider's script is unchanged.
+- **Transcriptions** (`eleven_scribe_v1` on the attached mp3s): every word as scripted, punctuation aside; Michelle's
+  "Aww" came back "Aw" (spelling only, kept).
+- **Checks**: each append decodes the old part of the sprite to the same samples (0 differ); the old file's audio frames
+  are byte for byte the new file's (only the leading Info frame, bytes 76 to 221, changed); every older voices.json entry,
+  and every other speaker, unchanged; matches 0.959 to 0.999, one shift per append.
+- **Download added**: 123,610 B (Gent, on the default ride) + 88,137 B (Michelle) = 211,747 B, about 0.21 MB of the
+  16.4 MB of voice files; a ride fetches only its riders' sprites.
+- **Level** (ffmpeg volumedetect, mean / max dB, against each speaker's first `otherFall`): gent -17.3 / -1.4; new
+  -17.1 / -1.2, -18.3 / -1.8, -17.3 / -1.5 (`tripHuge`), -18.6 / -1.5, -20.0 / -1.9 (`tripOut`, a quieter wistful line;
+  peaks match). michelle -16.4 / -1.4; new -17.3 / -0.7, -19.4 / -0.7, -17.6 / -1.7, -18.3 / -1.2 (her older
+  `tripHuge` -19.7 / -1.6). The speaker's loudness `level` was re-measured with the append (a 0.1% change).
+- **Cost**: 619 credits (account 81,339 -> 81,958 of 128,620; 46,662 left).
+- Nobody has heard them.
+
 **Audio generation is ElevenLabs only (owner, 2026-12-05: "Forget we ever used suno.  Eleven labs is all we should be using from now on").** Speech, sound effects and music all go through the ElevenLabs connector (`mcp__ElevenLabs__*`); do not use the Suno tools. The menu music is `eleven_music_v2_5`: `docs/features/menu-music.md`.
