@@ -484,10 +484,10 @@ async function boot() {
 
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
-  const skills = new Skills(scene, structures.material);
+  const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
   const findMeshes = new FindMeshes(scene); // the finds lying on the trail (world/finds.js): unlock Workshop colours
   findMeshes.enabled = !TUTORIAL && !section;
-  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveStoke()); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
+  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveStoke()); // (a phone put away mid-ride keeps its miles)
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
   if (startAt) sim.reset(startS, startAt);
   sim.lowTurn = true; // under 10 mph full stick turns less sharply (physics.js lowTurn; the player only)
@@ -1934,6 +1934,10 @@ async function boot() {
       if (state === 'paused') {
         // paused, a checkpoint is a fresh ride that never passes through start()'s menu branch: what that does for a ride
         hud.newRide();
+        saveStoke(); // (a fresh ride's points and distance, as start()'s menu branch: stoke.js)
+        stoke.newRide();
+        odometer.newRide();
+        stokeSc.prevS = NaN;
         traffic.passersby.newRide();
         resetTaunt();
         lowPending = false;

@@ -1,7 +1,7 @@
 # Stoke: points, the odometer and finds
 
 The owner asked: "How can we add some game elements to this now?  Like points for bonking?  Milage?  Side trails are worth 5x points since they are slower?  Things to find that make sense to the onewheel community?"
-Then, after riding the side trail: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."
+Then: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."
 Then: "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end".
 
 Code: `src/stoke.js` (pure: the points, the odometer, `readFrame`), `src/world/finds.js` (pure: where each find lies, its id,
@@ -41,7 +41,7 @@ Skills features, end to end:
 | wave | 100 | the widest, pumped like rollers |
 | split's short beam (7.5 m) | 100 | |
 
-The owner asked for "roughly 5 to 10x the distance points the same stretch would pay, e.g. 100 to 300 points": the two
+The brief asked for "roughly 5 to 10x the distance points the same stretch would pay, e.g. 100 to 300 points": the two
 do not agree (a 10 m feature is 1 distance point), so the example numbers were used. For scale, a kilometre of trail is
 100, a clean pass of the flow section's nine walls about 35, a big bonk 25.
 
