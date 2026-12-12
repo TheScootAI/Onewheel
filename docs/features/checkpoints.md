@@ -80,3 +80,48 @@ From "Start at (checkpoints)":
 ```text
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `tests/checkpoints.test.mjs`.
 ```
+
+## Random
+
+The owner (2026-12-12): "Have an option for the section selection for random so I can start at a random spot"
+
+**Random** is the second choice in the stepper, right after Start (`KINDS` id `random`, no list of its own).
+Its label reads "Random"; the step 4 summary says which spot was drawn: "from Random (Ruts 2)", and a toast
+"Random start: Ruts 2" says it as the board is moved there. **›|** stays shown and draws again ("Another random
+spot").
+
+`randomStart(rng, home, avoid)` in `checkpoints.js` (pure; `rng` is injectable, `Math.random` in the game):
+a random kind out of `RANDOM_KINDS` (every kind with a list: everything the stepper offers but Start, Random
+and the mushroom field), then one of its first `RANDOM_N` 5 beyond `home`, but at most one further than that
+kind has been searched so far (`found`): a far occurrence's first lookup is slow (cold in Node: a long steep's
+5th about 9 s, a long view's 11 s, a long bridge's 3rd 10 s; the first of a long view or long bridge about 5 s,
+as the stepper already pays), so a draw pays for one new occurrence at most and the reach grows ride by ride.
+Stepped down to the last there is when a ride has fewer; a kind with none is skipped.
+
+**Never a mushroom field** (the owner, 2026-12-12: "you should never start there."): the mushroom kind is not
+in `RANDOM_KINDS` (the stepper still offers it, as before), and `randomOk(st)` turns down any other kind's
+checkpoint whose start is in a field or within `GROUND_LEAD` 60 m of it, or whose feature lies in one
+(`tripplan.js` `tripZone`, a0 to e0, from the 'mushroom' place records: z 2360 to 3527, 14840 to 15997, ...
+every 12.48 km). Within the first five of each kind that turns down 8: long steep 4, steep drop 3, berm jump 2,
+boulders 3, skills 2, great lakes 1, 3 and 5; the draw steps down to an earlier one of that kind, or another kind. The spot is exactly `startFor(kind, n, home)`: the pickers, `LEAD`,
+`clearBefore`, never before the course's own start, so nothing new is sampled and the Sidewinder ride and a
+section's `home` hold as for any pick. `avoid` (the last draw) is not drawn twice in a row.
+
+When it draws (`main.js`): picking Random (and each ›|) draws and moves the board there behind the fade, so the
+title screen's backdrop is the spot the ride will start at; **every fresh ride draws again** (`freshRide`:
+Ride again, and Menu then Ride, from the Ride over screen), never the last spot. A respawn after a fall is
+still where the rider fell. Boot with `?start=random` (or Random carried over a detail, time or ride reload:
+sessionStorage `tf-start` = `random`, never localStorage) draws at boot. The tutorial never draws (Start only).
+`?z=` (and `?tripgo`) still win: with them the boot draws nothing and a Random restart keeps their start. The
+"Random start" toast comes after `start()`'s Redwood toast; a friend's spoken subtitle still holds it back (`hud.toast`).
+
+The first lookup of a kind is its usual cost (the ruts about 2 s the first time, inside the fade).
+
+Tests: `tests/checkpoints.test.mjs` "Random": its place in the stepper, label and `?start=random` / carried
+form; 40 seeded draws are each exactly a `startFor` checkpoint of a listed kind among the first `RANDOM_N`,
+never the same twice in a row, spread over at least 10 kinds; same seed, same draws; an rng just under 1;
+nothing before the Sidewinder's head on that ride. "Random never starts at a mushroom field": 360 seeded draws
+(and fixed rng values) never start within 60 m of a field nor at a feature inside one, and every checkpoint
+that would is turned down by `randomOk`. Checked in headless Chromium (software GL, 844 x 390):
+`?start=random` boots at a drawn spot, ›| redraws, ‹ › leave and come back, and Ride again / Menu each draw a
+new spot. Not verified: feel on a phone or with a gamepad (no GPU, no touch).

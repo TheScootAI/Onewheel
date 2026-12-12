@@ -939,6 +939,7 @@ Must not break: no field = the world; no records; never forced.
 ```
 
 From "Side trails":
+## Moved (randstart): from CLAUDE.md's Side trails entry (2026-12-12, verbatim, to make room for the owner's Random start quote)
 
 ```text
 Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.

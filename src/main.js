@@ -75,7 +75,7 @@ import { Rescue } from './world/rescue.js';
 import { RideOver } from './rideover.js';
 import { SegmentTimer, finishText } from './segments.js';
 import { TimesPanel } from './times.js';
-import { formatStart, nextOccurrence, parseStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
+import { formatStart, nextOccurrence, parseStart, randomStart, startFor, startLabel as checkpointLabel, stepKind } from './checkpoints.js';
 import { STEPS, nextStep, backStep, firstStep, toggleFriend, parseFriends, friendsText, startLabel, navFor, cycle } from './menuflow.js';
 import { BEATS, HELP, TUT, PLAY, playgroundAt, playgroundSpot, RIDE_MODES, TUTORIAL_RIDER, TUTORIAL_VOICE, Tutorial, controlNames, helperSpot, holdPoints, tutorialAt, tutorialCard, tutorialFieldDef, tutorialFriends, tutorialPlace, tutorialRide, tutorialVoice } from './tutorial.js';
 
@@ -352,9 +352,11 @@ async function boot() {
   if (tripGo) startS = Math.max(0, tripGo.g + (params.get('tripgo') === '' ? -100 : +params.get('tripgo') || 0));
   if (TUTORIAL) startPick = { kind: 'start', n: 0 };
   if (startPick.kind !== 'start' && !params.get('z') && !tripGo) {
-    const st = startFor(startPick.kind, startPick.n, homeS);
+    // (Random: this ride's spot is drawn now, the next ride's when it is reset: freshRide; `spot` is the draw)
+    const st = startPick.kind === 'random' ? randomStart(Math.random, homeS) : startFor(startPick.kind, startPick.n, homeS);
     if (st) startS = st.s;
-    else startPick = { kind: 'start', n: 0 };
+    if (st && startPick.kind === 'random') startPick = { kind: 'random', n: 0, spot: { kind: st.kind, n: st.n } };
+    if (!st) startPick = { kind: 'start', n: 0 };
   }
   // (the tutorial's field has no trail: its board stands in the world, tutorial.js tutorialAt; startAt goes with startS)
   let startAt = TUTORIAL ? tutorialAt(TUT.START) : null;
@@ -1349,7 +1351,14 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
-      resetTo(startS, startAt);
+      // Random draws a new spot for every ride (checkpoints.js randomStart), never the last one again (no `spot`:
+      // ?z= or ?tripgo set this ride's start, and they still win)
+      const drawn = startPick.kind === 'random' && startPick.spot && !TUTORIAL ? randomStart(Math.random, homeS, startPick.spot) : null;
+      if (drawn) {
+        startPick = { kind: 'random', n: 0, spot: { kind: drawn.kind, n: drawn.n } };
+        resetTo(drawn.s);
+        refreshMenu();
+      } else resetTo(startS, startAt);
       resetTaunt();
       newRideState();
       respawning = false;
@@ -1364,6 +1373,7 @@ async function boot() {
         sound.setPaused(true);
       }
       hud.fade(false);
+      if (drawn) hud.toast(`Random start: ${checkpointLabel(startPick.spot)}`, 2200); // (after start(): its Redwood toast would replace this one)
     }, FADE_MS);
   }
 
@@ -1394,11 +1404,15 @@ async function boot() {
     document.getElementById('friendsName').textContent = withWho;
     document.getElementById('sumRider').textContent = who;
     document.getElementById('sumFriends').textContent = withWho;
-    document.getElementById('sumSettings').textContent = [selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) : ''].filter(Boolean).join(' · ');
+    document.getElementById('sumSettings').textContent = [selText('#controlsPick'), selText('#quality') + ' detail', selText('#timePick'), startPick.kind !== 'start' ? 'from ' + checkpointLabel(startPick) + (startPick.spot ? ` (${checkpointLabel(startPick.spot)})` : '') : ''].filter(Boolean).join(' · ');
     document.getElementById('startKind').textContent = checkpointLabel(startPick);
     const timed = segments.table().filter((r) => r.course === (course === 'sidewinder' ? 'sidewinder' : 'endless')).length;
     document.getElementById('sumTimes').textContent = timed ? `${timed} best${timed === 1 ? '' : 's'}` : 'No times yet';
-    document.getElementById('startMore').hidden = startPick.kind === 'start';
+    const more = document.getElementById('startMore');
+    more.hidden = startPick.kind === 'start';
+    const moreText = startPick.kind === 'random' ? 'Another random spot' : 'The next one of these along the trail'; // (on Random, ›| draws again)
+    more.title = moreText;
+    more.setAttribute('aria-label', moreText);
   };
   function goStep(i) {
     step = Math.max(0, Math.min(STEPS.length - 1, i));
@@ -1920,7 +1934,11 @@ async function boot() {
   // once behind a fade, on the title screen or paused; paused, it is a fresh ride (health, TOP, distance).
   function pickStart(pick) {
     if (respawning || (state !== 'menu' && state !== 'paused')) return;
-    const st = pick.kind === 'start' ? { s: homeS } : startFor(pick.kind, pick.n, homeS);
+    const st = pick.kind === 'start' ? { s: homeS } : pick.kind === 'random' ? randomStart(Math.random, homeS, startPick.spot) : startFor(pick.kind, pick.n, homeS);
+    if (st && pick.kind === 'random') {
+      pick = { kind: 'random', n: 0, spot: { kind: st.kind, n: st.n } };
+      hud.toast(`Random start: ${checkpointLabel(pick.spot)}`, 2200);
+    }
     if (!st) {
       hud.toast(`No ${checkpointLabel({ kind: pick.kind, n: 0 }).replace(/ 1$/, '').toLowerCase()} on this ride`, 2200);
       return;
@@ -1952,7 +1970,7 @@ async function boot() {
   document.getElementById('startPrev').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, -1), n: 0 }));
   document.getElementById('startNext').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
   document.getElementById('startKind').addEventListener('click', () => pickStart({ kind: stepKind(startPick.kind, 1), n: 0 }));
-  document.getElementById('startMore').addEventListener('click', () => pickStart({ kind: startPick.kind, n: nextOccurrence(startPick.kind, startPick.n, homeS) }));
+  document.getElementById('startMore').addEventListener('click', () => pickStart(startPick.kind === 'random' ? { kind: 'random', n: 0 } : { kind: startPick.kind, n: nextOccurrence(startPick.kind, startPick.n, homeS) }));
   // The time of day: the light is built into the shaders at boot (timeofday.js), so a change reloads.
   for (const b of document.querySelectorAll('#timePick button[data-time]')) {
     b.classList.toggle('sel', b.dataset.time === TIME_NAME);

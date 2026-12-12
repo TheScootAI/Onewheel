@@ -104,7 +104,8 @@ so riding is one tap; `?step=1..4`):
      a long steep, a grand hill, a steep drop, a berm, a berm jump, a pump track, a flow section, a
      ford, boulders, a trail split, a brush run, a burnt forest, a mushroom trip, skills, a mountain, a vista, a long
      view, the Sidewinder, a great lake, a long bridge or a landmark (arrows pick the kind, **Next**
-     the next one along; `?start=ruts:2`, `?z=` metres). A new visit starts at the trailhead.
+     the next one along; `?start=ruts:2`, `?z=` metres). **Random** (right after Start, `?start=random`)
+     draws a random checkpoint (never at a mushroom field), a new one for every ride; its **›|** draws again. A new visit starts at the trailhead.
    - **Time**: **Day** (tagged Easy) or **Sunset** (tagged Harder: golden hour through the trees, a
      low orange sun ahead, long shadow stripes across the trail, shafts of lit haze; `?time=sunset`),
      with FPS and Full screen. A change of preset, time or ride reloads the page and comes back here.
