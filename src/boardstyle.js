@@ -29,27 +29,82 @@ export const PALETTE = [
   { name: 'Blue', hex: '#2b6fe8' },
   { name: 'Purple', hex: '#8a4bea' },
   { name: 'Pink', hex: '#ff4fa3' },
+  // found on the trail (docs/features/stoke.md "Finds"): six more, locked like the rest until found
+  { name: 'Coral', hex: '#ff6f61' },
+  { name: 'Mint', hex: '#7ce8c4' },
+  { name: 'Sky', hex: '#6cc4ff' },
+  { name: 'Copper', hex: '#b8693d' },
+  { name: 'Sand', hex: '#d8c28f' },
+  { name: 'Plum', hex: '#7a2f6e' },
 ];
+
+// ---------------------------------------------------------------------------------- unlocks (finds)
+// The owner: "I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in
+// the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; then
+// "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have
+// one guard and one bumper like 200m into the trail so people see you can find them."
+// Two starters for each part; every other palette colour is locked per part until its find is picked up
+// (world/finds.js). The rail guards' Rider swatch (the character's own colour, GUARD_COLORS) is always open: each
+// character's default is never locked. Saved as JSON { rail: [hex], bumper: [hex] } under UNLOCK_KEY.
+export const STARTERS = Object.freeze(['#141518', '#f2f2ee']); // Black, White: both parts
+export const UNLOCK_KEY = 'tf-unlocks';
+export const PARTS = Object.freeze(['rail', 'bumper']);
+/** Every colour locked at the start, the same for both parts. */
+export const LOCKABLE = Object.freeze(PALETTE.map((p) => p.hex).filter((h) => !STARTERS.includes(h)));
+export const ALL_UNLOCKED = Object.freeze({ rail: LOCKABLE, bumper: LOCKABLE });
+
+/** The saved text (or null) -> { rail: [hex], bumper: [hex] } (only real lockable colours). Never throws. */
+export function parseUnlocks(text) {
+  const out = { rail: [], bumper: [] };
+  if (typeof text !== 'string' || !text) return out;
+  try {
+    const j = JSON.parse(text);
+    if (j && typeof j === 'object') {
+      for (const part of PARTS) {
+        if (!Array.isArray(j[part])) continue;
+        for (const h of j[part]) if (typeof h === 'string' && LOCKABLE.includes(h.toLowerCase()) && !out[part].includes(h.toLowerCase())) out[part].push(h.toLowerCase());
+      }
+    }
+  } catch { /* none */ }
+  return out;
+}
+export function serialiseUnlocks(u) {
+  return JSON.stringify(parseUnlocks(JSON.stringify(u || {})));
+}
+/** May `part` take colour `v` with these unlocks? Starters always, the Rider colour on rail guards always; null unlocks = all. */
+export function isUnlocked(part, v, unlocks) {
+  if (part === 'rail' && v === CHARACTER) return true;
+  if (typeof v !== 'string') return false;
+  const h = v.toLowerCase();
+  if (STARTERS.includes(h)) return true;
+  if (!unlocks) return true;
+  return !!(unlocks[part] && unlocks[part].includes(h));
+}
 
 export const CHARACTER = 'character';
 export const DEFAULT_STYLE = Object.freeze({ rail: CHARACTER, bumper: '#141518' });
 
 const inPalette = (v) => typeof v === 'string' && PALETTE.some((p) => p.hex === v.toLowerCase());
 
-/** A clean style from anything: unknown or missing parts take their default. */
-export function normaliseStyle(obj) {
+/**
+ * A clean style from anything: unknown or missing parts take their default. With `unlocks` (parseUnlocks), a colour
+ * not yet found also takes the default (a tampered save, or a pick made with ?unlockall=1); without, any palette colour.
+ */
+export function normaliseStyle(obj, unlocks = null) {
   const o = obj && typeof obj === 'object' ? obj : {};
+  const rail = o.rail === CHARACTER ? CHARACTER : inPalette(o.rail) ? o.rail.toLowerCase() : DEFAULT_STYLE.rail;
+  const bumper = inPalette(o.bumper) ? o.bumper.toLowerCase() : DEFAULT_STYLE.bumper;
   return {
-    rail: o.rail === CHARACTER ? CHARACTER : inPalette(o.rail) ? o.rail.toLowerCase() : DEFAULT_STYLE.rail,
-    bumper: inPalette(o.bumper) ? o.bumper.toLowerCase() : DEFAULT_STYLE.bumper,
+    rail: isUnlocked('rail', rail, unlocks) ? rail : DEFAULT_STYLE.rail,
+    bumper: isUnlocked('bumper', bumper, unlocks) ? bumper : DEFAULT_STYLE.bumper,
   };
 }
 
-/** The saved text (or null) -> a style. Never throws. */
-export function parseStyle(text) {
+/** The saved text (or null) -> a style (see normaliseStyle for `unlocks`). Never throws. */
+export function parseStyle(text, unlocks = null) {
   if (typeof text !== 'string' || !text) return { ...DEFAULT_STYLE };
   try {
-    return normaliseStyle(JSON.parse(text));
+    return normaliseStyle(JSON.parse(text), unlocks);
   } catch {
     return { ...DEFAULT_STYLE };
   }

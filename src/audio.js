@@ -216,6 +216,7 @@ const PLANK_PITCH = 0.42; // m between plank joints on a bridge deck (sound only
 // short whoosh from that side: WHOOSH_VOL at 25 mph, 55% of it at 12; tuned with
 // tools/soundlevel.cjs to sit a few dB over the riding mix, under the voices, never clipping.
 const WHOOSH_VOL = 0.5;
+const PICKUP_VOL = 0.14; // a find picked up (pickup()): a small chime, under the voices
 
 export class Sound {
   constructor() {
@@ -1489,6 +1490,29 @@ export class Sound {
     r.o.detune.setTargetAtTime(cents, t, 0.1);
     r.o2.detune.setTargetAtTime(cents, t, 0.1);
     if (r.pn) r.pn.pan.setTargetAtTime(clamp(pan, -1, 1) * 0.7, t, 0.1);
+  }
+  /**
+   * A find picked up (world/finds.js; docs/features/stoke.md): three quick rising sine notes with a soft click on the
+   * first, synthesised (no recording). Through the bed's bus, so a spoken line ducks it. @returns whether it played
+   */
+  pickup() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || this.paused) return false;
+    const t0 = ctx.currentTime + 0.01;
+    [880, 1175, 1568].forEach((f, i) => {
+      const t = t0 + i * 0.075;
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(PICKUP_VOL * (i === 2 ? 1 : 0.75), t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 2 ? 0.42 : 0.16));
+      o.connect(g).connect(this.duckBus);
+      o.start(t);
+      o.stop(t + 0.45);
+    });
+    return true;
   }
   thump(impact) {
     if (impact > 0.8) this._burst(500, 0.18, clamp(impact * 0.02, 0.012, 0.15));

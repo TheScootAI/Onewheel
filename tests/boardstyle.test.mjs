@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { PALETTE, DEFAULT_STYLE, CHARACTER, GUARD_COLORS, GUARD_FALLBACK, normaliseStyle, parseStyle, serialiseStyle, railColor, bumperColor, colorName, TUNE_KEY, DEFAULT_TUNE, normaliseTune, parseTune, serialiseTune } from '../src/boardstyle.js';
 
 test('the palette is a dozen distinct lower-case hex colours, and the default bumper is in it', () => {
-  assert.ok(PALETTE.length >= 10 && PALETTE.length <= 16);
+  assert.ok(PALETTE.length >= 10 && PALETTE.length <= 18); // (12, and six more found on the trail: tests/finds.test.mjs)
   const hexes = PALETTE.map((p) => p.hex);
   assert.equal(new Set(hexes).size, hexes.length);
   for (const h of hexes) assert.match(h, /^#[0-9a-f]{6}$/);

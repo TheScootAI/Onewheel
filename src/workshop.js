@@ -494,13 +494,19 @@ body.workshop #menu, body.workshop #hud, body.workshop #pauseBtn, body.workshop 
 #wsSens { display: flex; gap: 4px; }
 #wsSens button { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; min-width: 58px; height: 44px; padding: 0 8px; border-radius: 999px; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1.5px solid rgba(255, 255, 255, 0.3); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 #wsSens button[aria-checked="true"] { background: var(--accent); color: #1a1208; border-color: var(--accent); }
-.wsGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.wsGrid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; }
 .wsGrid button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; cursor: pointer; border-radius: 11px; border: 2px solid rgba(255, 255, 255, 0.16); background: var(--c); box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.22), inset 0 4px 8px rgba(255, 255, 255, 0.12); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .wsGrid button.sel { border-color: #fff; box-shadow: 0 0 0 2px var(--accent), inset 0 -6px 10px rgba(0, 0, 0, 0.22); }
 .wsGrid button.sel::after { content: ''; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; border: 2px solid rgba(0, 0, 0, 0.55); }
 .wsGrid button.char { grid-column: span 2; aspect-ratio: auto; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75); }
 .wsGrid button.char.sel::after { display: none; }
 .wsGrid button.char.sel { outline: none; }
+/* a colour not found yet (boardstyle.js unlocks, world/finds.js): dimmed, a padlock; a tap shows where it lies */
+.wsGrid button.locked { filter: saturate(0.45) brightness(0.5); border-style: dashed; border-color: rgba(255, 255, 255, 0.28); box-shadow: none; }
+.wsGrid button.locked::before { content: ''; position: absolute; left: 50%; top: 50%; width: 10px; height: 8px; margin: -2px 0 0 -5px; border-radius: 2px; background: #fff; }
+.wsGrid button.locked::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 5px; margin: -8px 0 0 -4px; border: 2px solid #fff; border-bottom: 0; border-radius: 4px 4px 0 0; background: transparent; }
+.wsLabel b.hint { color: var(--accent); white-space: normal; text-align: right; }
+.wsCount { font-size: 11px; letter-spacing: 0.06em; color: var(--dim); text-transform: none; }
 @media (max-height: 340px) {
   #wsPanel { width: min(320px, 40vw); gap: 5px; padding: 8px 12px 10px; }
   #wsPanel h2 { font-size: 16px; }
@@ -545,7 +551,9 @@ function buildUI() {
 
 export class Workshop {
   /** `onChange(style)` when a swatch is picked; `onBack()` when Back is pressed. */
-  constructor(renderer, { onChange, onBack, onTune = () => {}, onSens = () => {}, label = (n) => n }) {
+  constructor(renderer, { onChange, onBack, onTune = () => {}, onSens = () => {}, label = (n) => n, locked = () => false, hint = () => '' }) {
+    this.locked = locked; // (part, value) -> true for a colour not found yet (boardstyle.js isUnlocked)
+    this.hint = hint; // (part, value) -> where its find lies (world/finds.js hintFor)
     this.renderer = renderer;
     this.onChange = onChange;
     this.onTune = onTune;
@@ -603,6 +611,7 @@ export class Workshop {
       }
       b.addEventListener('click', () => {
         b.blur();
+        if (this.locked(part, value)) return this.showHint(part, value); // (locked: only where to find it; nothing changes)
         this.pick({ ...this.style, [part]: value });
       });
       grid.appendChild(b);
@@ -741,8 +750,31 @@ export class Workshop {
       if (b.dataset.v === CHARACTER) b.style.setProperty('--c', charHex);
     }
     for (const b of this.bumperGrid.children) b.classList.toggle('sel', b.dataset.v === this.style.bumper);
+    // colours not found yet: dimmed with a padlock, aria-disabled (not disabled: a tap, or A on a controller, still shows the hint)
+    for (const [grid, part] of [[this.railGrid, 'rail'], [this.bumperGrid, 'bumper']]) {
+      for (const b of grid.children) {
+        const lock = this.locked(part, b.dataset.v);
+        b.classList.toggle('locked', lock);
+        if (lock) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+        const name = b.dataset.v === CHARACTER ? "Your rider's own colour" : colorName(b.dataset.v);
+        b.title = b.ariaLabel = lock ? `${name}: locked. ${this.hint(part, b.dataset.v)}` : name;
+      }
+    }
+    clearTimeout(this.hintTimer);
+    this.railName.classList.remove('hint');
+    this.bumperName.classList.remove('hint');
     this.railName.textContent = this.style.rail === CHARACTER ? `${this.label(this.rider)}'s colour` : colorName(this.style.rail);
     this.bumperName.textContent = colorName(this.style.bumper);
+  }
+
+  /** A locked swatch was picked: say where its find lies, in that part's label, for a few seconds. */
+  showHint(part, value) {
+    const el = part === 'rail' ? this.railName : this.bumperName;
+    el.textContent = `${colorName(value)}: ${this.hint(part, value)}`;
+    el.classList.add('hint');
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => this.show(this.style), 3200);
   }
 
   pick(style) {
