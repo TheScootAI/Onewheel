@@ -972,3 +972,18 @@ From "Trail skills features", as it stood before the owner's "go off the end" qu
 ```text
 Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 ```
+
+## Moved (spreadfinds): Must not break lines from CLAUDE.md Features (verbatim, to make room for the owner's cabin / spread quote)
+
+Also in the matching `docs/features/` pages:
+
+```text
+Must not break: nothing drags.
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+The Stoke entry's request line as it stood before the spread quote was added (the new line in CLAUDE.md is this plus the quote):
+
+```text
+(the owner: "Side trails 5x would be for distance is what I was thinking.  Maybe it should be 10x actually.  Skip the achievements for now.  Skip the lore.  I like the idea of having to find railguard and bumpers that are different colors to unlock those colors in the workshop though!  It gives a reason to go down the side trails.  Maybe behind a cabin and what not as well."; "riding on berms is style points as well"; "you can make 2 standard colors available to start for both rail guards and bumpers and then you find the rest.  have one guard and one bumper like 200m into the trail so people see you can find them."; "make sure the skill obstacles give some good points for riding them end to end") Points, odometer, finds that unlock Workshop colours. `src/stoke.js`, `world/finds.js` (the table, `addFinds`), `findmeshes.js`; `stoke.test`, `finds.test`.
+```
