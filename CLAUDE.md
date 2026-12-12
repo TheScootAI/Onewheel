@@ -231,14 +231,13 @@ Details: `grand-hills.md`.
 ### Trail skills features
 (the owner: "Should add the occasional mountain bike obstacle near the side of the trail. Seesaw, balance beam, etc. they are fun on onewheels too."; then "Put the mountain bike skill things right in the middle of the path actually because they are hard to see.") `world/skillplan.js`, `world/skills.js`; `skills.test`.
 Then "Hitting the skill obstacles from the side should result in a bail.": `skillside` (`SIDE_CRASH`; `skillside.test`).
-Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
+Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`); then "This obstacle should let you go off the end. Right now if you go over it and jump off the end it acts like you went off the side and you bail.": sides only (`_offEnd`; `skillend.test`).
 Details: `skills.md`.
 
 ### Trail traffic
 (the owner: "Add mountain bikers randomly on the trail both coming and going. And then have other onewheelers just sending it full throttle on the track and hooting and hollering as they go by us. Both coming at us and passing us sometimes."; "Add hikers as well"; "the hikers and what not should be right on the edge of the trail".) `world/passersby.js` (logic), `world/folk.js`, `world/traffic.js`; `passersby.test`, `chatter.test`.
 Then "The hikers are a bit too quiet now, bump up their chances of saying something a little bit." and "The first Karin, Hiker, ranger, etc should all say something the first time. that way people playing for the first time know there are voices." (`PASSER_SPEAK_CHANCE`, `FIRST_KINDS`). Rangers, Karens always ("The rangers should always speak"; `SHOUT_WAIT`).
 Then (2026-12-05): "Make sure karins are not to close together.  Had two within 100m of each other": `KAREN_GAP` 600 m of trail between any two Karens, waiting or leading a group (`karenPostKept`; `tests/passersby.test.mjs`).
-Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
 Details: `traffic.md`.
 
 ### Friends
@@ -399,7 +398,6 @@ Details: `vista.md`.
 
 ### Trail editor sections
 (the owner: "What about making a trail editor that i could actually make some of these sections myself?"; "I was thinking i could edit on a desktop with a mouse and keyboard to make it easier. It could be in the same repo i suppose and just live at /editor? I just consider this a prototype that we may not keep so i do not want to screw anything up on the main game.") `/?section=draft` rides it; `sections.test`.
-Must not break: the game never imports `editor/`; no section = the base world; no step.
 Then (2026-12-03): "I think you are underestimating how steep a hill a onewheel can climb. I just got up this steep! It took some side to side slow turns, but that is what we do in real life. Make 16 the max height before giving a warning and know that for yourself. When I had said STEEP, I meant this!"; then "Check that, make it 18!  I just got up an 18 with enough speed!": `SECTION_GRADE_WARN` 1.07.
 Trees (the owner: "Can I place trees as well?"). Test ride off while anything is dropped (the owner: "I should not be able to do a test run").
 Pump circuits (the owner: "i wanted to change the size.  I thought it would be a good use for the editor to be able to make the track as I want it.  I want to be able to edit everything in the editor."; "In my test rides until I save it and show it to you to make the updates to the real one.  all pump tracks should update when I change one.  I couldn't figure out how to edit the pump track.  I wanted to make it bigger and maybe even change the shape some."): `world` edits all; `worldedit.test`.

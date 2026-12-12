@@ -3,6 +3,8 @@
 // down of more than DROP_FALL_H, faster than MIN_AIR_SPEED, and jump was neither let go from JUMP_EARLY before nor pressed or
 // let go by DROP_LATE after: once the wheel is down, cause 'dropoff'. Every feature of the first 31 km and every split's beam.
 // Only the drop's end steps down at an end (the other ends are flush with the ground); every side over 0.25 m does.
+// Off an END is never this fall (the owner, 2026-12-12: "This obstacle should let you go off the end. Right now if you go
+// over it and jump off the end it acts like you went off the side and you bail."): sides only. tests/skillend.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoardSim, DROP_FALL_H, DROP_LATE, JUMP_EARLY, LIP_LATE, steerToward } from '../src/rider/physics.js';
@@ -78,7 +80,7 @@ test('the cause has a name, a damage factor and a line; the friends and every bo
   assert.ok(drops.length >= 3 && feats.length > 15 && beams.length > 10, `${drops.length} drops, ${feats.length} features, ${beams.length} beams`);
 });
 
-test('off the end of every drop without jump at 10, 15, 20 mph: today a flight, now a fall; riding switch the same', () => {
+test('off the end of every drop without jump at 10, 15, 20 mph: a flight, never this fall (2026-12-12); riding switch the same', () => {
   for (const f of drops) {
     for (const mph of SPEEDS) {
       const v = mph / MPH;
@@ -86,14 +88,12 @@ test('off the end of every drop without jump at 10, 15, 20 mph: today a flight, 
       assert.equal(off.cause, null, `${name(f)} ${mph} mph, dropFalls off: ${off.cause}`);
       assert.ok(off.step > 0.6, `${name(f)}: the end steps down ${off.step.toFixed(2)} m`);
       const on = ride(f, v);
-      assert.equal(on.cause, 'dropoff', `${name(f)} ${mph} mph: ${on.cause}`);
-      assert.ok(!on.sim.grounded || on.sim.y < on.sim.fy + 0.01, 'down on the ground when it threw');
+      assert.equal(on.cause, null, `${name(f)} ${mph} mph: ${on.cause}`);
       const sw = ride(f, v, { sw: true });
-      assert.equal(sw.cause, 'dropoff', `${name(f)} ${mph} mph switch: ${sw.cause}`);
-      // Redwood keeps it, as it keeps the side bail (controls.js applyControls changes neither)
+      assert.equal(sw.cause, null, `${name(f)} ${mph} mph switch: ${sw.cause}`);
       const rw = ride(f, v, { redwood: true });
       assert.equal(rw.sim.dropFalls, true);
-      assert.equal(rw.cause, 'dropoff', `${name(f)} ${mph} mph Redwood: ${rw.cause}`);
+      assert.equal(rw.cause, null, `${name(f)} ${mph} mph Redwood: ${rw.cause}`);
     }
   }
 });
@@ -116,9 +116,9 @@ test('a jump at the edge rides it off: a tap from JUMP_EARLY before to DROP_LATE
       assert.equal(pre.cause, null, `${name(f)} ${mph} mph, preload let go at the edge: ${pre.cause}`);
       const held = ride(f, v, { jump: (t) => t >= tE - 0.6 && t < tE + 1.5 });
       assert.notEqual(held.cause, 'dropoff', `${name(f)} ${mph} mph, jump held through`);
-      // too late: let go 0.3 s after the wheel left (past DROP_LATE): a fall
+      // too late: let go 0.3 s after the wheel left (past DROP_LATE): off the end, still no fall (2026-12-12)
       const late = ride(f, v, { jump: tapAt(tE + 0.3) });
-      assert.equal(late.cause, 'dropoff', `${name(f)} ${mph} mph, tap 0.3 s late: ${late.cause}`);
+      assert.notEqual(late.cause, 'dropoff', `${name(f)} ${mph} mph, tap 0.3 s late: ${late.cause}`);
       // a tap is a body varial on the player's Skyline board: at the edge it still rides it off (the lip hop), never this fall
       for (const dt of [-0.05, 0, 0.05]) {
         const vr = ride(f, v, { varial: true, jump: tapAt(tE + dt) });
@@ -143,12 +143,10 @@ test('off a side without jump: every feature and beam whose side stands over DRO
   for (const f of every) {
     for (const mph of SPEEDS) {
       const v = mph / MPH;
-      // along it and off its far end: only a drop's end steps down
-      if (f.kind !== 'drop') {
-        const end = ride(f, v);
-        assert.ok(end.step < DROP_FALL_H, `${name(f)}: its end steps ${end.step.toFixed(2)} m`);
-        assert.equal(end.cause, ride(f, v, { drop: false }).cause, `${name(f)} ${mph} mph along it: ${end.cause}`); // (as today: a beam's run-out may hold a rock)
-      }
+      // along it and off its far end: only a drop's end steps down, and no end is this fall (2026-12-12)
+      const end = ride(f, v);
+      if (f.kind !== 'drop') assert.ok(end.step < DROP_FALL_H, `${name(f)}: its end steps ${end.step.toFixed(2)} m`);
+      assert.equal(end.cause, ride(f, v, { drop: false }).cause, `${name(f)} ${mph} mph along it: ${end.cause}`); // (a beam's run-out may hold a rock)
       for (const side of [-0.5, 0.5]) {
         const today = ride(f, v, { u: f.L / 2, side, drop: false, seconds: 2.5 });
         assert.notEqual(today.cause, 'dropoff');
@@ -169,7 +167,7 @@ test('off a side without jump: every feature and beam whose side stands over DRO
 
 test('after the fall a respawn rides on: no second fall off the same timber', () => {
   for (const f of drops) {
-    const r = ride(f, 15 / MPH);
+    const r = ride(f, 15 / MPH, { u: f.L / 2, side: 0.5, seconds: 2.5 }); // (off its side: its end is never this fall)
     assert.equal(r.cause, 'dropoff');
     const sim = r.sim;
     sim.respawn();
@@ -178,7 +176,7 @@ test('after the fall a respawn rides on: no second fall off the same timber', ()
     for (let t = 0; t < 4; t += DT) {
       if (sim.under) last = sim.under;
       sim.step(DT, { thr: Math.max(-1, Math.min(0.85, (6 - sim.v) * 0.7)), steer: 0, jump: false });
-      assert.ok(!(sim.crashCause === 'dropoff' && last === f), `${name(f)}: a second fall off it after the respawn`);
+      assert.ok(!(sim.crashed && sim.crashCause === 'dropoff' && last === f), `${name(f)}: a second fall off it after the respawn`);
       if (sim.crashed) break;
     }
   }

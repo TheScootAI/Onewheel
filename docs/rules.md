@@ -904,3 +904,23 @@ From "Vistas":
 ```text
 Must not break: a look only (tested both ways).
 ```
+
+## Moved (skillend): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's "go off the end" quote)
+
+From "Trail traffic" (also in `docs/features/traffic.md`):
+
+```text
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+From "Trail editor sections" (also in `docs/features/editor.md`):
+
+```text
+Must not break: the game never imports `editor/`; no section = the base world; no step.
+```
+
+From "Trail skills features", as it stood before the owner's "go off the end" quote was added to it:
+
+```text
+Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
+```
