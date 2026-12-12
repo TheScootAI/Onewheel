@@ -249,8 +249,9 @@ lap); flat out you fly off a roller and land badly. Friends wait on the trail by
 **Skills features.** Every kilometre or so, right in the middle of the trail behind a SKILLS sign:
 a **seesaw**, a **skinny** (a 0.6 m balance beam), a **ladder drop** (0.7 m of air), a **log ride**
 or a **wooden wave**. Hold the middle of the tread to ride over it; steer to the edge to go round,
-as your friends do. Ride onto one from the side (faster than a walk) and you go down; ride off a drop's
-end or over a side without a jump at the edge and you go down too. The first is a seesaw about 450 m in.
+as your friends do. Ride onto one from the side (faster than a walk) and you go down; go over a side
+without a jump at the edge and you go down too. Off an end (a drop's deck included) you just ride off,
+jump or not. The first is a seesaw about 450 m in.
 
 **Brush runs.** Every seven kilometres or so, 200 to 300 m between walls of chest-high bushes: you
 cannot see far round the bends. The tread is smooth, but drift off it and the bushes grab the wheel;

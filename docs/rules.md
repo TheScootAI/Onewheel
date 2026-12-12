@@ -953,3 +953,22 @@ Original "Must not break" lines moved out of CLAUDE.md word for word:
 Must not break: points only go up (a fall costs nothing); player only; finds from place records, none in a trip, tutorial, section, Sidewinder; starters, Rider swatch open.
 
 Must not break: pickers read place records, `smoothBase`, curvature only; from 10.7 mph a wall climbed across a groove throws; over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.
+## Moved (skillend): Must not break lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's "go off the end" quote)
+
+From "Trail traffic" (also in `docs/features/traffic.md`):
+
+```text
+Must not break: never solid, never in the way; onewheelers hold `ONEWHEEL_SPEED` 32 mph.
+```
+
+From "Trail editor sections" (also in `docs/features/editor.md`):
+
+```text
+Must not break: the game never imports `editor/`; no section = the base world; no step.
+```
+
+From "Trail skills features", as it stood before the owner's "go off the end" quote was added to it:
+
+```text
+Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
+```

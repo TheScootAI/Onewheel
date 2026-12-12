@@ -176,7 +176,7 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   drop's (0.70 m; every other end is flush with the ground, under 0.02 m); every side of a skinny (0.42 to 0.51 m), a log
   (0.47 to 0.67), a wave (0.30 to 0.58), a drop's deck (0.59 to 0.69), most of a seesaw's (0.25 to 0.32) and of the long
   split beams (`beam`, 0.22 to 0.30); few of the short split beams (`beamShort`, 0.21 to 0.26). A ride off at 10, 15
-  or 20 mph with no jump: before, every one flew and landed upright (a few beside a split ran into water or a rock); now each of those is a fall. **Only the player while
+  or 20 mph with no jump: before, every one flew and landed upright (a few beside a split ran into water or a rock); now each of those is a fall. **Since 2026-12-12 only a side** (the owner: "This obstacle should let you go off the end."; "Off an end is never a bail", below): a drop's END is ridden off, jump or not. **Only the player while
   riding** (`main.js`: `state === 'riding'` on the player's own input, not `?auto` or `window.__tf.run`'s autopilot, not the tutorial's playground; `?dropoff=0` turns it off):
   `BoardSim`'s default is off, so the friends (who ride round, `SKIRT`), the backdrop, the autopilot and every other test
   are bit for bit as before. **Redwood keeps it**, as it keeps the side bail (`applyControls` changes neither). Riding switch
@@ -184,6 +184,24 @@ they stood 3.7 m off the centre line, an optional side line, and were easy to mi
   drop (tested at every drop: no second fall off the same timber). Not for berm jumps, steep drops, ledges, bridges, rocks
   or water: only timber (`out.deck` is written by `skillSurface` alone). Not felt on a phone: whether 0.25 m and the
   windows are right.
+- **Off an end is never a bail** (the owner, 2026-12-12, of a drop's deck: "This obstacle should let you go off the end.
+  Right now if you go over it and jump off the end it acts like you went off the side and you bail."; `physics.js`
+  `_offEnd`; `tests/skillend.test.mjs`). The cause: the 'dropoff' rule above was armed by any step down over `DROP_FALL_H`
+  off the timber, and of the ends only a drop's steps down (0.70 m), so off a drop's end with no jump, a tap let go more than
+  `JUMP_EARLY` before the edge (the hop lands back on the deck and it then rolls off), or one past `DROP_LATE`, was the same
+  fall as off a side. Now it is armed only where the wheel leaves across a LONG SIDE: `_offEnd` (`skillLocal`: `u` at or
+  beyond `u0` / `u1`, whatever `w`; a corner crossed on the slant counts as the end) leaves it unarmed. The 2026-12-05
+  request ("If you go off an obstacle without pressing jump you should fall") now applies to the sides only. Off an end the
+  ordinary landing rules still judge the landing (`CRASH_IMPACT`, `landAngle`); a drop's 0.7 m is under them at 6 to 20
+  mph, with or without a jump, preloaded or not, riding switch too (tested). Every other kind's ends are flush with the
+  ground and were never this fall; the test rides off both ends of every feature and split beam (a drop one way) at 6, 12
+  and 18 mph with no jump, a tap at the end and an early tap, and again set up as `main.js` sets the player's board (clock,
+  coyote, jump buffer, rocks, wobble, the sign colliders): never 'dropoff' or 'skillside'. Off an end the player's board is
+  bit for bit a friend's (`dropFalls` off), so the friends and the autopilot are unchanged. The side bails are kept: off a
+  drop's side mid-deck and 0.9 m short of its end is still 'dropoff', and onto a side is still 'skillside'. After a side
+  fall the respawn stands the rider on the trail's centre line, on the drop's deck: ridden off its end from there, no fall.
+  Stoke (branch `stoke`) pays a pass that reaches within `SKILL_END` 1.2 m of the far end with no fall, so riding off the
+  end now counts; a jump taken more than 1.2 m before the end would not, by that rule. Not felt on a phone.
 - **How they ride** (`tests/skills.test.mjs`, every feature; figures in `docs/measurements.md`,
   "Skills features: how they ride"): at 3, 5 and 7 m/s on and off the line no fall, no wipe-out,
   the drop lands under `CRASH_IMPACT`, nothing sent at them from any side is thrown. **The
