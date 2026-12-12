@@ -7,7 +7,7 @@ import { inFlow, trailAhead, trailFlows, trailGrandHills, trailGreatLakes, trail
 import { trailSkills } from './world/skillplan.js';
 import { trailBrush } from './world/brushplan.js';
 import { trailBurns } from './world/burnplan.js';
-import { trailTrips } from './world/tripplan.js';
+import { GROUND_LEAD, trailTrips, tripZone } from './world/tripplan.js';
 import { trailVistas, trailRollVistas } from './world/vistaplan.js';
 import { trailBoulders, trailFords, trailSplits } from './world/slowplan.js';
 import { trailBermJumps } from './world/bermjumps.js';
@@ -123,13 +123,22 @@ export function startFor(kind, n = 0, home = 0) {
 
 /** How many of each kind a random start picks among: the first few along the trail (each found lazily, as Next does). */
 export const RANDOM_N = 5;
-/** The kinds a random start draws from: every one with a list (not Start, not Random itself). */
-export const RANDOM_KINDS = KINDS.filter((k) => k.list).map((k) => k.id);
+/**
+ * The kinds a random start draws from: every one with a list (not Start, not Random itself), but never the
+ * mushroom field (the owner: "you should never start there."; the stepper still offers it as a kind).
+ */
+export const RANDOM_KINDS = KINDS.filter((k) => k.list && k.id !== 'trip').map((k) => k.id);
+/**
+ * True if a random start may use this checkpoint: neither the start nor its feature in a mushroom field (tripplan.js
+ * tripZone, a0 to e0, from the 'mushroom' place records), the start not within GROUND_LEAD of it either (its coloured
+ * ground fades in that far out), whatever kind brought it there.
+ */
+export const randomOk = (st) => !tripZone(st.s, GROUND_LEAD) && !tripZone(st.at);
 
 /**
  * A random checkpoint (the owner: "Have an option for the section selection for random so I can start at a
- * random spot"): a random kind, then one of its first RANDOM_N beyond `home`, from the pickers like any
- * other (startFor). `rng` returns [0, 1) (tests pass a seeded one). `avoid` ({ kind, n }, the last draw) is
+ * random spot"): a random kind, then one of its first RANDOM_N beyond `home` (no more than one past what
+ * has been searched for that kind so far), from the pickers like any other (startFor). `rng` returns [0, 1) (tests pass a seeded one). `avoid` ({ kind, n }, the last draw) is
  * not drawn again when anything else can be. { kind, n, s, at } or null if no kind has one.
  */
 export function randomStart(rng = Math.random, home = 0, avoid = null) {
@@ -138,11 +147,13 @@ export function randomStart(rng = Math.random, home = 0, avoid = null) {
     const kinds = RANDOM_KINDS.slice();
     while (kinds.length) {
       const kind = kinds.splice(pick(kinds.length), 1)[0];
-      // (fewer than RANDOM_N of this kind on this ride: step down to the last there is)
-      let n = pick(RANDOM_N);
+      // (one of the first RANDOM_N, but at most one further than this kind has been searched so far: a far one's
+      // first lookup can take seconds on a phone, so each draw pays for one new occurrence at most)
+      let n = pick(Math.min(RANDOM_N, (found.get(kind)?.at.length ?? 0) + 1));
+      // (fewer than that on this ride, or this one by a mushroom field: step down; none left: another kind)
       let st = startFor(kind, n, home);
-      while (!st && n > 0) st = startFor(kind, --n, home);
-      if (!st) continue; // (none of this kind here: another kind)
+      while ((!st || !randomOk(st)) && n > 0) st = startFor(kind, --n, home);
+      if (!st || !randomOk(st)) continue;
       if (avoid && avoid.kind === kind && avoid.n === n && tries < 7) break; // (the same spot as last time: draw again)
       return { kind, n, s: st.s, at: st.at };
     }

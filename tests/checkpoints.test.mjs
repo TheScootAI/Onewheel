@@ -2,9 +2,10 @@
 // to start at different checkpoints so i can test different areas. I did not even get to any ruts that time."
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, KIND_IDS, LEAD, RANDOM_KINDS, RANDOM_N, clearAt, featureAt, formatStart, nextOccurrence, parseStart, randomStart, startFor, startLabel, stepKind } from '../src/checkpoints.js';
+import { KINDS, KIND_IDS, LEAD, RANDOM_KINDS, RANDOM_N, clearAt, randomOk, featureAt, formatStart, nextOccurrence, parseStart, randomStart, startFor, startLabel, stepKind } from '../src/checkpoints.js';
 import { BoardSim } from '../src/rider/physics.js';
 import { nearestTrail, trailLength, trailPlaces, trailRutSections } from '../src/world/land.js';
+import { GROUND_LEAD, trailTrips } from '../src/world/tripplan.js';
 import { autopilotSteer, autopilotThrottle, cruise, DT } from './helpers.mjs';
 
 test('the stepper: Start, then every kind, round and round; labels and the saved form read back', () => {
@@ -79,7 +80,10 @@ test('Random (the owner: "Have an option for the section selection for random so
   assert.deepEqual(parseStart('Random'), { kind: 'random', n: 0 });
   assert.equal(formatStart({ kind: 'random', n: 0, spot: { kind: 'ruts', n: 2 } }), 'random');
   assert.ok(!RANDOM_KINDS.includes('start') && !RANDOM_KINDS.includes('random'));
-  assert.equal(RANDOM_KINDS.length, KINDS.length - 2);
+  assert.equal(RANDOM_KINDS.length, KINDS.length - 3); // (nor the mushroom field: below)
+  // a draw goes at most one occurrence past what has been searched (a far one's first lookup is slow): here every
+  // kind's first RANDOM_N are found first, so the draws below can be any of them and repeat with the same seed
+  for (const k of RANDOM_KINDS) startFor(k, RANDOM_N - 1);
   // each draw is exactly a checkpoint startFor gives (same s, same feature), of a listed kind, among the first RANDOM_N
   const rng = seeded(7);
   const seen = new Set();
@@ -108,4 +112,32 @@ test('Random (the owner: "Have an option for the section selection for random so
   const head = trailPlaces(0, 31200).find((p) => p.type === 'sidewinder').head;
   const r2 = seeded(11);
   for (let i = 0; i < 10; i++) assert.ok(randomStart(r2, head).s >= head);
+});
+
+test('Random never starts at a mushroom field (the owner: "you should never start there."), whatever kind it draws', () => {
+  assert.ok(!RANDOM_KINDS.includes('trip'));
+  assert.ok(KIND_IDS.includes('trip'), 'the stepper still offers it');
+  // the fields, from the place records (tripplan.js trailTrips), not numbers written here
+  const trips = trailTrips(0, 80000);
+  assert.ok(trips.length >= 2, 'fields to keep away from');
+  const near = (s, m) => trips.some((t) => s >= t.a0 - m && s <= t.e0 + m);
+  // some other kind's checkpoint does land in or by a field: randomOk turns those down
+  const caught = RANDOM_KINDS.flatMap((k) => [0, 1, 2, 3, 4].map((n) => startFor(k, n)).filter(Boolean)).filter((st) => near(st.s, GROUND_LEAD) || near(st.at, 0));
+  for (const st of caught) assert.equal(randomOk(st), false);
+  for (const seed of [1, 2, 5, 9, 21, 77]) {
+    const rng = seeded(seed);
+    let last = null;
+    for (let i = 0; i < 60; i++) {
+      const d = randomStart(rng, 0, last);
+      assert.ok(d && d.kind !== 'trip');
+      assert.ok(!near(d.s, GROUND_LEAD), `seed ${seed}: ${d.kind} ${d.n + 1} starts at ${d.s.toFixed(0)}, by a mushroom field`);
+      assert.ok(!near(d.at, 0), `seed ${seed}: ${d.kind} ${d.n + 1}'s feature at ${d.at.toFixed(0)} is in a mushroom field`);
+      last = d;
+    }
+  }
+  // even an rng that always asks for the same kind and occurrence never gets one by a field
+  for (const v of [0, 0.25, 0.5, 0.75, 0.999999]) {
+    const d = randomStart(() => v);
+    assert.ok(d && randomOk(d) && d.kind !== 'trip');
+  }
 });

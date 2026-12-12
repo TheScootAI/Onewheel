@@ -1266,13 +1266,13 @@ async function boot() {
     hud.fade(true);
     setTimeout(() => {
       rideOver.hide();
-      // Random draws a new spot for every ride (checkpoints.js randomStart), never the last one again
-      const drawn = startPick.kind === 'random' && !TUTORIAL ? randomStart(Math.random, homeS, startPick.spot) : null;
+      // Random draws a new spot for every ride (checkpoints.js randomStart), never the last one again (no `spot`:
+      // ?z= or ?tripgo set this ride's start, and they still win)
+      const drawn = startPick.kind === 'random' && startPick.spot && !TUTORIAL ? randomStart(Math.random, homeS, startPick.spot) : null;
       if (drawn) {
         startPick = { kind: 'random', n: 0, spot: { kind: drawn.kind, n: drawn.n } };
         resetTo(drawn.s);
         refreshMenu();
-        hud.toast(`Random start: ${checkpointLabel(startPick.spot)}`, 2200);
       } else resetTo(startS, startAt);
       resetTaunt();
       newRideState();
@@ -1288,6 +1288,7 @@ async function boot() {
         sound.setPaused(true);
       }
       hud.fade(false);
+      if (drawn) hud.toast(`Random start: ${checkpointLabel(startPick.spot)}`, 2200); // (after start(): its Redwood toast would replace this one)
     }, FADE_MS);
   }
 
