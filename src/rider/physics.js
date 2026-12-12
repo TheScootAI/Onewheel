@@ -597,10 +597,13 @@ const RUT_HOLD = Math.sin(Math.atan(0.22));
 //     own amplitude, never a speed wobble). Moving, a scrape dug in under TAIL_SAFE is only that (it scrapes, drags and
 //     mushes; the load drains slowly, TAIL_HOLD_DRAIN): braking down a long steep at 8 mph scrapes and holds. Past it,
 //     or slowing to a stop (from TAIL_SLOW_V[1] down to [0] the allowance goes, and the fill is TAIL_SLOW times more again),
-//     `tailLoad` fills at TAIL_RATE per second times how far past: down an editor hill of 90% about 2 to 2.5 s
-//     not committed, stopped on a long steep's face 1.5 to 4 s. At 1 the rider goes down hard: a wipe-out, cause 'tail'
+//     `tailLoad` fills at TAIL_RATE per second times how far past: down an editor hill of 90% about 2.5 to 4 s
+//     not committed, stopped on hill 13's plunge 1.6 s, on a long steep's face about 6.5 s (loosened 2026-12-12, the owner:
+//     "Need to loosen up how long you can tail drag before falling a bit": TAIL_RATE 1 -> 0.6, TAIL_SLOW 2 -> 0.67).
+//     At 1 the rider goes down hard: a wipe-out, cause 'tail'
 //     (health.js: more than an ordinary fall, less than a nosedive). Clear of the dirt it drains at TAIL_DRAIN.
-//   * Commit (lean toward the way of travel) and the trailing end lifts: the scrape stops and the face pulls the board
+//   * Commit (lean toward the way of travel) and the trailing end lifts (the rider's own lean, `thrRider`: Redwood's cap
+//     eases the motor near 25 mph, never the nose; full stick lifts it within half a second on hill 13): the scrape stops and the face pulls the board
 //     on (the pushback and the nosedive at 32 mph downhill are the danger on the far side).
 //   * A face (TAIL_FACE descent or steeper) ridden out to where it eases (under TAIL_FACE_END) after falling
 //     TAIL_FACE_FALL m and more, without a fall, is onTail('clear'); a face (TAIL_FACE over TAIL_FACE_LEN) just ahead
@@ -622,8 +625,8 @@ export const TAIL_MUSH = 0.5; // share of the steering lost at a full scrape
 export const TAIL_WOB = 0.12; // rad of roll the board sways by at full load ...
 export const TAIL_WOB_YAW = 0.25; // ... and rad/s of yaw
 export const TAIL_SAFE = 0.45; // moving, a scrape dug in less than this only scrapes (sound, drag, mush) and the load does not fill ...
-export const TAIL_RATE = 1.0; // ... past it the load fills at this per second times how far past (of what is left to 1) ...
-export const TAIL_SLOW = 2.0; // ... and this many times more again stopped or rolling back, where nothing is safe ...
+export const TAIL_RATE = 0.6; // (was 1.0 until 2026-12-12) ... past it the load fills at this per second times how far past (of what is left to 1) ...
+export const TAIL_SLOW = 0.67; // (was 2.0) ... and this many times more again stopped or rolling back, where nothing is safe ...
 export const TAIL_SLOW_V = [0.5, 3]; // ... (from the first speed, m/s, to the second the allowance and the fill go from stopped to moving)
 export const TAIL_DRAIN = 1.5; // 1/s the load drains at, clear ...
 export const TAIL_HOLD_DRAIN = 0.3; // ... and still scraping, inside the allowance
@@ -645,15 +648,17 @@ const TAIL_BACK = 10; // m of trail above a face's top that a rider who fell on 
 // else; past it a strain fills, at TAIL_TURN_BAIL in TAIL_TURN_TIME (twice as fast at most), after TAIL_TURN_GRACE of
 // lock (a rider already carving as it bites gets that long to let go); at 1 a fall, cause 'tail' (`tailTurnFall` true:
 // health, the restart above the face, the voices are a tail fall's). Back inside the band it drains. Commit and the
-// scrape stops: turning returns. `tailTurnTry` (s left) is the HUD's "commit to turn" hint.
+// scrape stops: turning returns. Pushing the throttle stick forward (TAIL_TURN_COMMIT) is committing: the lock holds, the
+// strain does not fill (2026-12-12: "tail dragging and then just falling"). `tailTurnTry` (s left) is the HUD's "commit to turn" hint.
 export const TAIL_TURN_FREE = 0.35; // |steer| a light scrape ignores without consequence ...
 export const TAIL_TURN_FREE_MIN = 0.25; // ... narrowing to this at a full scrape (faceScrape 1)
 export const TAIL_TURN_BAIL = 0.6; // |steer| that throws the rider in TAIL_TURN_TIME
-export const TAIL_TURN_TIME = 0.25; // s (sim) at TAIL_TURN_BAIL; between the band and it, proportionally longer
-export const TAIL_TURN_GRACE = 0.15; // s of lock before a try strains at all
+export const TAIL_TURN_TIME = 0.4; // (was 0.25 until 2026-12-12) s (sim) at TAIL_TURN_BAIL; between the band and it, proportionally longer
+export const TAIL_TURN_GRACE = 0.3; // (was 0.15) s of lock before a try strains at all
 export const TAIL_TURN_DRAIN = 4; // 1/s the strain drains at, back inside the band or unlocked
 export const TAIL_TURN_HOLD = 0.2; // s the lock outlasts the scrape
 export const TAIL_TURN_BACK = 10; // 1/s the steering eases back in at after the lock (damped)
+export const TAIL_TURN_COMMIT = [0.15, 0.45]; // the throttle stick toward the way of travel (raw, Redwood's too): from the first a try strains less, from the second (half a stick) not at all (committing: the lock still holds the turn, it just does not throw)
 const TAIL_TURN_TRY = 0.12; // |steer| that counts as trying (the hint) ...
 const TAIL_TURN_HINT = 1.5; // ... which stays this long after the last try
 
@@ -976,6 +981,7 @@ export class BoardSim {
     this.grounded = true;
     this.airTime = 0;
     this.thr = 0; // smoothed fore/aft lean -1..1
+    this.thrRider = 0; // the same lean before Redwood's cap (vCap): what the rider's body does with the board's nose (the tail's trim reads it; without a cap it is thr exactly)
     this.steer = 0; // smoothed side lean -1..1
     this.lean = 0; // body roll into the turn (rad)
     this.pitch = 0; // board pitch, + = nose up (rad)
@@ -1261,6 +1267,7 @@ export class BoardSim {
     // --- rider input is a body lean, which takes time to develop
     let thrIn = spinning ? 0 : thrSt; // (off the deck in a varial: no lean at all)
     if (this.varialGrace > 0 && this.travelSign * thrIn < 0) thrIn = 0; // (just landed switch: a lean the wrong way is held at nothing until the grace is out)
+    const thrRiderIn = thrIn; // (before Redwood's cap: the tail's trim reads the rider's own lean, see "Tail drag")
     if (this.vCap !== null) {
       // Redwood's top speed (REDWOOD_MAX): the lean toward the way of travel eases off near it and brakes past it
       const sw = this.travelSign;
@@ -1271,6 +1278,9 @@ export class BoardSim {
     if (qs) thrIn = -this.travelSign * QS_LEAN * smoothstep(0.5, 3, this.travelSign * this.v);
     const lt = this.grounded ? dt : dt / this.pace; // (in the air the body leans on the wall clock, see `pace`: a lean made in a jump is no further on at the landing)
     this.thr = damp(this.thr, thrIn, Math.abs(thrIn) > Math.abs(this.thr) ? 4.5 : 7, lt);
+    // (Redwood: the cap eases the motor's lean near 25 mph, never the rider's: pushed forward, the nose still goes down and the
+    // tail lifts off a face. Without a cap, or in a quick stop, it is thr exactly)
+    this.thrRider = this.vCap === null || qs ? this.thr : damp(this.thrRider, thrRiderIn, Math.abs(thrRiderIn) > Math.abs(this.thrRider) ? 4.5 : 7, lt);
     if (spinning) this.steer = damp(this.steer, 0, 8, lt); // (off the deck: nobody carves; the board rolls on straight)
     else this.steer = damp(this.steer, steerShape(input.steer, this.steerGain), Math.abs(input.steer) > Math.abs(this.steer) ? 6 : 8, lt);
     const jumpReleased = !input.jump && this.jumpHeld;
@@ -2034,7 +2044,7 @@ export class BoardSim {
     const fall = (surfaceHeight(this.x - sn * TAIL_SPAN, this.z - cs * TAIL_SPAN) - surfaceHeight(this.x + sn * TAIL_SPAN, this.z + cs * TAIL_SPAN)) / (2 * TAIL_SPAN);
     this.tailGrade = fall;
     const theta = Math.atan(Math.max(0, fall));
-    const lean = sw * this.thr;
+    const lean = sw * this.thrRider; // (the rider's lean: Redwood's cap never holds the nose up, see thrRider)
     const trim = lean >= 0 ? lean * TAIL_TRIM_FWD : lean * TAIL_TRIM_BACK;
     const mom = TAIL_MOMENTUM * smoothstep(TAIL_MOM_V[0], TAIL_MOM_V[1], sa);
     this.tailRel = theta - trim - mom;
@@ -2107,7 +2117,9 @@ export class BoardSim {
       else this.tailTurnTry = Math.max(0, this.tailTurnTry - dt);
       const free = TAIL_TURN_FREE + (TAIL_TURN_FREE_MIN - TAIL_TURN_FREE) * clamp(this.faceScrape, 0, 1);
       // (only while the scrape itself is on and past the grace: the hold after it, never)
-      if (this.tailLive && this.tailTurnAge > TAIL_TURN_GRACE && a > free) this.tailTurnStrain += (dt * Math.min(2, (a - free) / (TAIL_TURN_BAIL - free))) / TAIL_TURN_TIME;
+      // (a rider pushing the stick forward is committing, the tail about to lift: the turn stays locked, the strain does not fill)
+      const easy = 1 - smoothstep(TAIL_TURN_COMMIT[0], TAIL_TURN_COMMIT[1], this.travelSign * (this._thrSt || 0));
+      if (this.tailLive && this.tailTurnAge > TAIL_TURN_GRACE && a > free && easy > 0) this.tailTurnStrain += (easy * dt * Math.min(2, (a - free) / (TAIL_TURN_BAIL - free))) / TAIL_TURN_TIME;
       else this.tailTurnStrain = Math.max(0, this.tailTurnStrain - TAIL_TURN_DRAIN * dt);
       if (this.tailTurnStrain >= 1) {
         this.tailTurnStrain = 1;

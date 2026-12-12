@@ -924,3 +924,31 @@ Each as it stood in CLAUDE.md; CLAUDE.md keeps the owner's words and a pointer.
 - skills: Then "If you go off an obstacle without pressing jump you should fall": `dropoff` (`DROP_FALL_H`; `dropoff.test`).
 - friends: Then (2026-12-01): "other riders are not able to get in front of me anymore.  they are always way back.": left behind at a slow place, a friend chases to the front (`LEFT_BEHIND`).
 - the headless list, before `stoke` and `finds` joined it: **Headless-testable core** (tests and autopilot depend on it) must not import three.js or touch the DOM: `{util,controls,adapt,ambulance,health,voiceslice,fpsmeter,course,timeofday,boardstyle,styles,menuflow,menumusic,volume,riderload,padnav,rumble,segments,pileup,chatter,tutorial,sectionload,checkpoints}.js`, `rider/{physics,buddy,idle,dims,ragdoll,stepoff}.js`, `world/{land,fauna,passersby,lakeplan,paper,treemetrics,sidewinder,skillplan,brushplan,slowplan,bermjumps,burnplan,tripplan,meadowcards,vistaplan,sections,sectioncheck,sidetrailplan}.js`.
+## Moved (tailloosen): lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's tail drag loosening quote)
+
+From "Cartoon, Pixar, Low-poly (art styles)":
+
+```text
+Watercolour, Storybook: removed (2026-12-05); entries in `art-styles-plan.md`.
+```
+
+From "Learn to ride (tutorial)":
+
+```text
+Must not break: no field = the world; no records; never forced.
+```
+
+From "Side trails":
+
+```text
+Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
+```
+
+
+## Moved (merge 2026-12-12)
+
+Original "Must not break" lines moved out of CLAUDE.md word for word:
+
+Must not break: points only go up (a fall costs nothing); player only; finds from place records, none in a trip, tutorial, section, Sidewinder; starters, Rider swatch open.
+
+Must not break: pickers read place records, `smoothBase`, curvature only; from 10.7 mph a wall climbed across a groove throws; over 15 mph in a groove, a fall (`rutRide`; "you should not be able to ride in a rut over 15mph.  You will wobble and hit the side and fall for sure."); friends never bail.

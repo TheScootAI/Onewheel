@@ -67,9 +67,11 @@ rides past the hill: float rounding; at z 8200 it tips a ponder a step earlier).
   the nosedive is 30+); `tools/tailride.mjs --commit`: clean, 20.6 mph at the foot. Holding it back at 12 or 15 mph **falls to the
   tail** in the plunge; 18 mph holds but scrapes hard (load 0.85); 22 mph clean. Stopped on the plunge: down in 0.93 s; a commit
   within 0.7 s still recovers, at 0.9 s it is too late (hill 61: 1.3 s, recovers at 0.9 s). Redwood full stick, capped at 25 mph,
-  scrapes (0.57) but never falls. The autopilot at its own pace (`tools/tailride.mjs`, no commit) falls once to the tail at the lip.
+  scrapes (0.57) but never falls. **Loosened 2026-12-12** (`tail-drag.md` "Loosened"): stopped, down in 1.6 s, a push within 1.35 s
+  recovers; Redwood full stick no longer scrapes; pushing forward while steering no longer bails. The autopilot at its own pace (`tools/tailride.mjs`, no commit) falls once to the tail at the lip.
 - **The quick stop cannot hold on it** (open for the owner: the step-off rule says a quick stop never falls). From 8 to 20 mph
-  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive);
+  anywhere from 6 to 58 m down it slams and slows, then the tail throws you at 0.9 to 9 mph (cause `tail`, never a nosedive; since 2026-12-12 at 0 to 5 mph, from 25 m down it
+  comes to a stop first and the tail throws you 0.4 to 0.9 s later);
   on hill 61 and the long steeps it still stands still (`tests/stepoff.test.mjs`).
 - Without it (`tests/grandhill.test.mjs` `send`): held 12 / 18 / 22 mph gets down, no air; the 76 % plunge runs a held 12 away to
   17.2 mph for a moment; hands off it peaks at 21.3 mph, just under pushback; full throttle nosedives at 33.5 mph.
@@ -327,3 +329,19 @@ From "Grand hills":
 ```text
 (the owner: "And you still are not getting what i mean my a long steep hill.   Leave what you have, add two more spots though that are like THIS.", with two photos; then "the grand hill is actually a bit too long.  It still does not feel steep at the top.  It needs a drop into it I think.  I was not sure why HowLau stopped there.  maybe a few trees near the top to show the angle a bit more?  and the ruts are straght some and should be curvy, not criss crossing curve, but not just straing down.  Water does not take a path straight down.  There should be a clean line down though, even if it turns a bit."; then "grand hill ruts still just run down the sides along the trail.  They don't really force you to find a line.  and it still is not giving me a sense of steep.  Try a few more trees on the left at the top and then a couple near the edge further down to try and show depth?") `land.js` "Grand hills", `ruts.js`, `forest.js`; `tests/grandhill.test.mjs`.
 ```
+
+## Proposal, not applied (2026-12-12): a gentler plunge on hill 13
+
+The owner wondered whether hill 13 is "just a bit to steep". Measured after the tail drag was loosened, scratch rides of hill 13
+with `shape.plunge` 0.76 (the owner's) / 0.66 / 0.60, everything else the same:
+
+| plunge | stopped on it: down in (push by) | human-like rides surviving (of 120) | turned falls | rut falls |
+| --- | --- | --- | --- | --- |
+| 0.76 | 1.60 s (0.75 s after the scrape) | 73 (76 with the final `TAIL_TURN_COMMIT`) | 43 | 4 |
+| 0.66 | 1.58 s (0.80) | 80 | 38 | 2 |
+| 0.60 | 1.76 s (1.00) | 71 | 38 | 11 |
+
+The grade is not what throws most riders (the turn lock is, for one steering the line without pushing forward); 0.66 is a
+small gain, 0.60 trades turned falls for rut falls (faster into the grooves). If the owner still finds it too hard after
+riding the loosened tail: `HILL_LIST[0].shape.plunge` 0.66, nothing else. His call.
+
