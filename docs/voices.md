@@ -581,7 +581,7 @@ unchanged, no old line moved.
   (and a stray "Thank you"), so its align (`tools/data/voice_takes/ranger.9.align.json`) was set by hand to the first
   of each; Bolt's "one hundred percent" came back as "100%" (the cut covers the whole line).
 - **Gent**: his one line, "Good heavens! Enormous!", joined to 2,002,875 B, 2,875 B over the 2,000,000 B cap, so it was
-  not appended and Gent has no trip lines. Michelle was cut to one line before recording for the same reason.
+  not appended and Gent has no trip lines. Michelle was cut to one line before recording for the same reason. (Both since given all five: "Gent's and Michelle's trip lines (2026-12-12)" below.)
 - **Cost**: 6,684 credits (account 74,655 -> 81,339 of 128,620; 47,281 left).
 - **Level** (ffmpeg volumedetect, mean / max dB, each speaker's `tripHuge` against their first `otherFall`): rootbeer
   -17.4 / -1.2 vs -16.5 / -2.0; howlau -19.4 / -1.5 vs -19.0 / -1.1; pixie -19.2 / -1.2 vs -16.3 / -2.9; ranger -18.1 /
