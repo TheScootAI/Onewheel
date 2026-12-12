@@ -31,7 +31,7 @@ Read this file, then ONLY the job's docs (`docs/features/`):
 | the trail editor, `?section=` / Learn to ride (`tutorial.js`) | `editor.md`, `docs/handoff/editor-section-contract.md` / `tutorial.md` |
 | side trails / Stoke: points, odometer, finds | `side-trails.md` / `stoke.md` |
 
-**Open to-do from the owner: `docs/next.md`** (read first). Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
+**Open to-do from the owner: `docs/next.md`**. Also `docs/`: `rules.md`, `gotchas.md`, `measurements.md`, `threejs.md`, `lessons.md`.
 
 ## Quick facts
 
