@@ -302,8 +302,10 @@ hands off it runs to about 15 mph. Pinned, either nosedives at 33 mph. Friends s
 **Tail drag.** Down a face steeper than about 37 % the back of the deck comes down to the dirt: it
 scrapes (a rasp, a rumble, dust) and the HUD says "Lean forward — tail dragging". While it drags
 the board will not turn: steer a little and nothing happens (the HUD: "Tail dragging: commit to turn"),
-steer harder and you bail. Commit: lean forward and the nose dips, the tail lifts and the scrape stops. Braking hard,
-crawling or stopping on the face is the worst: keep scraping and you go down hard. Friends never fall
+steer harder and you bail (unless you are already pushing forward: then it just waits for the tail to lift). Commit:
+lean forward and the nose dips, the tail lifts and the scrape stops, within half a second at full stick (Redwood too, at
+its 25 mph cap). Braking hard, crawling or stopping on the face is the worst: keep scraping and you go down hard (about
+1.6 s stopped on the grand hill's plunge; push forward within about a second of the scrape and you ride it out). Friends never fall
 to it. `?tail=0` turns it off (`docs/features/tail-drag.md`).
 
 **Ruts.** Every couple of km 25 to 60 m of tread is worn into ruts that sway, cross or fork. Ride a

@@ -221,6 +221,7 @@ Details: `long-steeps.md`.
 ### Tail drag
 (the owner: "Now there is a down side of these hills and that is going down them. The tail drags and make a scraping sound and you loose control. The rider must commit and lean forward or go down hard! It is one of the hardest and most fun things to do, so we will spend some time to get it right."; then "So when heading down hill and pressing forward, the board should tilt down slightly so it is not scraping. That is why you need to commit and go! The riders should be saying something about that as well on these steeps. Most of my falls are going down these and also the most satisfying moments of riding one out.") `physics.js` "Tail drag", `audio.js` `_scrape`; `tailscrape.test`.
 Then (2026-12-10) "when your tail is dragging you should not be able to turn.  if you try a little it just won't turn and if you try a little harder then you will bail": `TAIL_TURN_*`.
+Then (2026-12-12) "For the gran hill now I am tail dragging and then just falling.  Need to loosen up how long you can tail drag before falling a bit and check to make sure if i am pressing forward I am lifting the tail.  It could also just be a bit to steep, but want to check the first two things first": `TAIL_RATE`, `TAIL_SLOW`, `TAIL_TURN_*`, Redwood `thrRider`.
 Details: `tail-drag.md`.
 
 ### Grand hills
@@ -335,7 +336,6 @@ Details: `art-styles-plan.md`.
 
 ### Cartoon, Pixar, Low-poly (art styles)
 (Cartoon, the owner: "try a different art style that is a bit more cartoony.  Rounded and smooth.  Bright and colorful.  Same game, same layout, just different style."; "for cartoony i an thinking pixarish?". The other three: "Those are ok. Keep them. Make new branches though for 3 more. You used all the same objects. I was thinking you would make all new objects. That everything would look different and have different geometry. The trail and mechanics would be the same but all the objects would change. To look more like the reference images we had."; "It is a full re-imagine of the worlds look and feel."; Pixar: "Like for the pixar one, if the characters end up looking like this as an example of how radically different i am willing to let you go, i would not be surprised.") `src/toon/`, `world/paper.js`, `lowpoly.js`; `toon.test`, `paper.test`.
-Watercolour, Storybook: removed (2026-12-05); entries in `art-styles-plan.md`.
 Details: `style-cartoon.md`, `style-pixar.md`, `style-lowpoly.md`.
 
 ### Low frame rate warning
@@ -413,7 +413,6 @@ Then "The tutorial was suppose to take place in a big empty area with just a few
 Then "for the bonk tutorial don't do the two quick rocks in a row, I had no idea what i was doing wrong.  Just do one rock at the first pole and one at the second pole to repeat.  On the explaination of nosedive, make the nosedive word in all caps.  Maybe less text in the explaination as that is a bit much.  I would start them facing away from the sun as it is a bit hard to see.  When they say ride the trail you should still be Pixie and michelle and then add rootbeer as a friend.  and that first ride should be in the daytime not sunset.  Add another part of the tutorial to explain how hitting a rock, log etc at speed will cause a wobble and how to stop it.".
 Then "I would just do the tutorial with the day time settings." and "At the end of the Tutorial Have Michelle tell Pixie she is ready to hit the trails but to take it SLOW to start.  And then maybe ask it she wants Redwood or Skyline mode before heading to the trail".
 Playground: "start pixie after the skill items so she can warm up more.  remove every other pole so they are spaced more.  And make the whole middle just dirt, no flowers or grass with some rocks, logs, skill items, etc.  For this tip, make the bold text just be: Play around in the skill park to get the hang of the controls.  Go ahead and record that line that is there for Michelle as well."; "yes I want to add some things to bonk and ride over in the middle as well"; "I wanted the trail around in a circle like you had it, but in the middle make it the darker dirt or green grass with no flowers or grass objects, just totally flat".
-Must not break: no field = the world; no records; never forced.
 Also on the art style page ("Put the tutorial on the art style screen"; "It always takes place in default art style"). Add-to-Home-Screen hint on the launch page ("It is impossible to play in landscape in browser").
 Details: `tutorial.md`.
 
@@ -432,7 +431,6 @@ Details: `body-varial.md`.
 
 ### Side trails
 (the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`). `world/sidetrailplan.js`; `sidetrail.test`.
-Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
 Then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it.": boulders, trees, bushes, logs line both sides (`edgesOf`), a drop-off by each ledge (`BANK`); no speed cap.
 Details: `side-trails.md`.
 

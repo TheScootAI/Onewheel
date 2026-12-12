@@ -84,16 +84,18 @@ test('ordinary trail and a mountain never scrape, riding at pace or braking hard
 });
 
 test('stopped (braking) on a long steep or a grand hill plunge: it scrapes, then the rider goes down hard, cause tail', () => {
-  for (const [what, s] of [
-    ['long steep', LONG.s + 0.4 * (LONG.end - LONG.s)],
-    ['grand hill plunge', HILL.s + 12],
+  // (2026-12-12, "loosen up how long you can tail drag before falling a bit": TAIL_RATE 1 -> 0.6, TAIL_SLOW 2 -> 0.67; the long
+  // steep went from 2.3 to 6.7 s, hill 61's plunge from 1.3 to 2.8 s)
+  for (const [what, s, lo, hi] of [
+    ['long steep', LONG.s + 0.4 * (LONG.end - LONG.s), 4, 9],
+    ['grand hill plunge', HILL.s + 12, 2, 4],
   ]) {
     const sim = board(s);
-    const r = ride(sim, hold(0), { secs: 8 });
+    const r = ride(sim, hold(0), { secs: 12 });
     assert.equal(r.cause, 'tail', `${what}: ${r.cause}`);
     assert.equal(r.turned, false, `${what}: the load, not a turn`);
     assert.ok(r.scrapeAt !== null && r.scrapeAt < 1, `${what}: scraping within a second (${r.scrapeAt})`);
-    assert.ok(r.t > 0.8 && r.t < 4, `${what}: down in 0.8 to 4 s (${r.t.toFixed(2)})`);
+    assert.ok(r.t > lo && r.t < hi, `${what}: down in ${lo} to ${hi} s (${r.t.toFixed(2)})`);
     assert.ok(r.maxV < 2, `${what}: it never got going (${r.maxV.toFixed(2)})`);
   }
 });
@@ -102,7 +104,7 @@ test('committing mid-scrape recovers: the scrape stops, the load drains, no fall
   const sim = board(HILL.s + 12);
   let loadAtCommit = 0;
   const r = ride(sim, (s, t) => {
-    if (t < 0.9) return hold(0)(s);
+    if (t < 1.8) return hold(0)(s); // (stopped here it goes down at 2.8 s)
     if (!loadAtCommit) loadAtCommit = s.tailLoad;
     return commit(0.2)(s);
   }, { untilS: HILL.s + 70 });
@@ -189,34 +191,94 @@ test('Redwood: the same sticks, capped at 25 mph: full stick down the grand hill
   assert.equal(ride(stop, hold(0), { secs: 8 }).cause, 'tail');
 });
 
-test("hill 13, the owner's (76 % plunge, 54 % face): stopped it throws you within a second; committing gets down clean; holding it back at 12 mph does not", () => {
-  // (measured 2026-12-10: stopped, down in 0.93 s; a commit within 0.7 s recovers, at 0.9 s it is too late; committed from 12 mph
-  // it never scrapes and peaks at 26 mph, under the 30 mph nosedive; holding 12 or 15 mph falls to the tail, 18 scrapes but holds;
-  // Redwood's full stick, capped at 25 mph, scrapes (0.57) but never falls)
+test("hill 13, the owner's (76 % plunge, 54 % face): stopped it throws you in under 2 s; committing gets down clean; holding it back at 12 mph does not", () => {
+  // (measured 2026-12-10: stopped, down in 0.93 s; a commit within 0.7 s recovered. 2026-12-12, the owner: "For the gran hill now I am
+  // tail dragging and then just falling.  Need to loosen up how long you can tail drag before falling a bit and check to make sure if i
+  // am pressing forward I am lifting the tail.": stopped, down in 1.6 s; a push 0.6 s after the scrape starts recovers, moving at 5 or
+  // 8 mph one 1.2 s after it. Committed from 12 mph it never scrapes and peaks at 26 mph, under the 30 mph nosedive)
   const stuck = ride(board(HILL13.s + 12), hold(0), { secs: 8 });
   assert.equal(stuck.cause, 'tail');
-  assert.ok(stuck.t > 0.5 && stuck.t < 2, `${stuck.t.toFixed(2)} s`);
-  const rec = ride(board(HILL13.s + 12), (s, t) => (t < 0.5 ? hold(0)(s) : commit(0.2)(s)), { untilS: HILL13.s + 70 });
-  assert.equal(rec.cause, null, `a commit after 0.5 s: ${rec.cause}`);
+  assert.equal(stuck.turned, false);
+  assert.ok(stuck.t > 1.2 && stuck.t < 2.2, `${stuck.t.toFixed(2)} s`);
+  for (const [v0, late] of [[0, 0.6], [mph(5), 1.2], [mph(8), 1.2]]) {
+    let at = null;
+    const r = ride(board(HILL13.s + 12, { v0 }), (s, t) => {
+      if (at === null && s.faceScrape >= 0.15) at = t;
+      return at !== null && t - at >= late ? 1 : hold(v0)(s);
+    }, { secs: 20, untilS: HILL13.s + 70, steer: false });
+    assert.ok(at !== null, `${(v0 * MPH).toFixed(0)} mph: it scraped`);
+    assert.equal(r.cause, null, `${(v0 * MPH).toFixed(0)} mph, full stick ${late} s after the scrape began: ${r.cause}`);
+  }
   const c = ride(board(HILL13.s - 5, { v0: 5.4 }), commit(0.15), { secs: 30, untilS: HILL13.end + 5 });
   assert.equal(c.cause, null, `committed: ${c.cause}`);
   assert.ok(c.maxScrape < 0.15, `committed: scrape ${c.maxScrape.toFixed(2)}`);
   assert.ok(c.maxV > mph(20) && c.maxV < mph(29), `committed: ${(c.maxV * MPH).toFixed(1)} mph at most`);
   assert.equal(ride(board(HILL13.s - 30, { v0: mph(12) }), hold(mph(12)), { secs: 30, untilS: HILL13.end }).cause, 'tail', 'held back at 12 mph');
-  // (Redwood's full stick, capped at 25 mph, scrapes the plunge (0.57): the rider holds it if the stick is let go while it
-  // drags; the autopilot steering on through the scrape (0.55 of the stick) turns against the lock and goes down, 'tail' turned)
-  const rw = ride(board(HILL13.s - 5, { v0: 5.4, redwood: true }), () => 1, { secs: 30, untilS: HILL13.end + 5, letgo: true });
-  assert.equal(rw.cause, null, `Redwood full stick, letting go while it drags: ${rw.cause}`);
-  assert.ok(rw.maxV < REDWOOD_MAX + 0.5);
-  assert.ok(rw.lockAt !== null, 'it scrapes (the lock came on)');
+  const lg = ride(board(HILL13.s - 30, { v0: mph(12) }), hold(mph(12)), { secs: 30, untilS: HILL13.end, letgo: true });
+  assert.equal(lg.cause, 'tail', 'held back at 12 mph, the stick let go while it drags: the load still throws you');
+  assert.equal(lg.turned, false);
+  // Redwood's full stick, capped at 25 mph: the cap eases the motor, never the rider's lean (`thrRider`), so the tail stays up
+  // (until 2026-12-12 the capped lean read as neutral and the plunge scraped 0.57: steering on, a turned fall)
   const rws = ride(board(HILL13.s - 5, { v0: 5.4, redwood: true }), () => 1, { secs: 30, untilS: HILL13.end + 5 });
-  assert.equal(rws.cause, 'tail', `Redwood full stick, steering on through the scrape: ${rws.cause}`);
-  assert.equal(rws.turned, true);
-  // held back at 18 mph (it scraped 0.80 and held before the turn lock): the plunge's line asks for 0.58 of steer while it
-  // drags, so steering on is now a turned fall; letting go, the groove takes the board and it is a rut fall. Committing is the way down.
+  assert.equal(rws.cause, null, `Redwood full stick, steering: ${rws.cause}`);
+  assert.equal(rws.lockAt, null, 'never scraped');
+  assert.ok(rws.maxScrape < 0.15, `scrape ${rws.maxScrape.toFixed(2)}`);
+  assert.ok(rws.maxV < REDWOOD_MAX + 0.5);
+  // held back at 18 mph: the plunge's line asks for 0.55 or more of steer while it drags, so steering on is a turned fall. Committing is the way down.
   const h18 = ride(board(HILL13.s - 30, { v0: mph(18) }), hold(mph(18)), { secs: 30, untilS: HILL13.end });
   assert.equal(h18.cause, 'tail', `held back at 18 mph, steering: ${h18.cause}`);
   assert.equal(h18.turned, true);
+});
+
+test('pressing forward lifts the tail: full stick within half a second on hill 13 (plunge and face) and a long steep, Skyline and Redwood, 8 to 18 mph', () => {
+  // (the owner: "check to make sure if i am pressing forward I am lifting the tail"): braking to hold the speed until the tail
+  // drags, then the stick fully forward (as a player's: thr and kick together), no steer. `tailLive` (the tail on the dirt past
+  // TAIL_ONSET) must go within 0.5 s; the scrape's sound fades after it (faceScrape)
+  let n = 0;
+  for (const [what, s] of [['plunge', HILL13.s + 14], ['face', HILL13.s + 60], ['long steep', LONG.s + 0.4 * (LONG.end - LONG.s)]]) {
+    for (const v of [8, 12, 15, 18]) {
+      for (const redwood of [false, true]) {
+        const sim = board(s, { v0: mph(v), redwood });
+        let push = null;
+        let lifted = null;
+        for (let t = 0; t < 8 && lifted === null && !sim.crashed; t += DT) {
+          if (push === null && sim.tailLive) push = t;
+          const thr = push !== null ? 1 : hold(mph(v))(sim);
+          sim.step(DT, { thr, steer: 0, jump: false, kick: thr });
+          if (push !== null && !sim.tailLive) lifted = t - push;
+        }
+        if (push === null) continue; // (fast enough not to drag at all: nothing to lift)
+        n++;
+        assert.ok(lifted !== null && lifted < 0.5, `${what} ${v} mph ${redwood ? 'Redwood' : 'Skyline'}: lifted in ${lifted}`);
+      }
+    }
+  }
+  assert.ok(n >= 8, `enough of them dragged to check (${n})`);
+});
+
+test('the turn lock: steering while pushing the stick forward (committing) never throws you, the turn still waits for the tail to lift', () => {
+  // (the owner's rule stands for a rider who is not committing: "if you try a little it just won't turn and if you try a little
+  // harder then you will bail"; one who pushes forward is already doing what the HUD asks, "commit first")
+  const sim = board(HILL13.s + 12, { v0: mph(8) });
+  let push = null;
+  let lockedYaw = null;
+  let maxStrain = 0;
+  // (the stick goes forward 0.25 s into the lock, the steer from its start: held back that long, then pushed)
+  const r = ride(sim, (b, t) => {
+    if (push === null && b.tailLive) push = t + 0.25;
+    return push !== null && t >= push ? 1 : hold(mph(8))(b);
+  }, { secs: 6, untilS: HILL13.s + 40, steer: (b) => {
+    if (b.tailTurnLock > 0 && lockedYaw === null) lockedYaw = b.yaw;
+    maxStrain = Math.max(maxStrain, b.tailTurnStrain);
+    return b.tailTurnLock > 0 ? 0.9 : 0;
+  } });
+  assert.equal(r.cause, null, `${r.cause}`);
+  assert.ok(lockedYaw !== null, 'it locked');
+  assert.ok(maxStrain < 0.5, `strain ${maxStrain.toFixed(2)}`);
+  // the same stick held back: a turned fall
+  const back = ride(board(HILL13.s + 12, { v0: mph(8) }), hold(mph(8)), { secs: 6, steer: (b) => (b.tailTurnLock > 0 ? 0.9 : 0) });
+  assert.equal(back.cause, 'tail');
+  assert.equal(back.turned, true);
 });
 
 test('a fall to the tail starts again above the face, not on it', () => {
@@ -317,7 +379,7 @@ test('an editor hill of 18 m (about 90% down): not committed, down hard in secon
       n.obstacles = false;
       const rn = ride(n, () => 0, { untilS: topS + 40 });
       assert.equal(rn.cause, 'tail', `neutral from ${v0} m/s: ${rn.cause}`);
-      assert.ok(rn.t > 1.2 && rn.t < 4, `neutral from ${v0} m/s: ${rn.t.toFixed(2)} s`);
+      assert.ok(rn.t > 1.2 && rn.t < 6, `neutral from ${v0} m/s: ${rn.t.toFixed(2)} s`); // (to 4.1 s since the loosening, 2026-12-12)
       const c = board(topS + 1, { v0 });
       c.obstacles = false;
       c.wobbleFalls = false;
@@ -351,7 +413,7 @@ function lockRide(c, { after = 0, sim = LONG_HOLD(), secs = 10, thr = hold(3) } 
 
 test('the turn lock: the numbers hang together (the free band inside the bail, a short grace, a short hold)', () => {
   assert.ok(TAIL_TURN_FREE_MIN < TAIL_TURN_FREE && TAIL_TURN_FREE < TAIL_TURN_BAIL && TAIL_TURN_BAIL < 1);
-  assert.ok(TAIL_TURN_GRACE > 0 && TAIL_TURN_GRACE < 0.3 && TAIL_TURN_TIME > 0 && TAIL_TURN_TIME < 0.5);
+  assert.ok(TAIL_TURN_GRACE > 0 && TAIL_TURN_GRACE <= 0.35 && TAIL_TURN_TIME > 0 && TAIL_TURN_TIME <= 0.5); // (0.15 / 0.25 until 2026-12-12: 0.3 / 0.4)
   assert.ok(TAIL_TURN_HOLD > 0 && TAIL_TURN_HOLD <= 0.3);
 });
 
@@ -387,7 +449,7 @@ test('tail dragging, a little steer turns nothing: the board goes exactly where 
   assert.ok(Math.abs(wrapAngle(c.yaw - y0)) > 0.05, `turns without the drag (${wrapAngle(c.yaw - y0).toFixed(3)} rad)`);
 });
 
-test('tail dragging, a hard steer throws the rider: cause tail (turned), within the grace and a quarter second; the HUD hint first', () => {
+test('tail dragging, a hard steer throws the rider: cause tail (turned), within the grace and TAIL_TURN_TIME; the HUD hint first', () => {
   for (const c of [0.8, -1]) {
     const { r, sim, on } = lockRide(c);
     assert.equal(r.cause, 'tail', `${c}: ${r.cause}`);

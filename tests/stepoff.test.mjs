@@ -349,7 +349,8 @@ test('a quick stop on a steep face (grand hill plunge, long steeps): never a fal
 });
 
 test("hill 13 (the owner's, 76 % plunge, 54 % face): a quick stop slams and slows, but the face is too steep to stop on: the tail throws you at a crawl", () => {
-  // (measured 2026-12-10, from 8 to 20 mph anywhere from 6 to 58 m down: always cause tail, at 0.9 to 9 mph, never a nosedive.
+  // (measured 2026-12-10, from 8 to 20 mph anywhere from 6 to 58 m down: always cause tail, at 0.9 to 9 mph, never a nosedive;
+  // 2026-12-12, the load loosened: at 0 to 5 mph, 25 m down and lower stopped first and thrown 0.4 to 0.9 s later.
   // An open question for the owner: CLAUDE.md's step-off rule says the quick stop never falls; on hill 13 it cannot hold.)
   const d = trailGrandHills(0, 31200)[0];
   for (const t of [8, 14, 40])
@@ -359,6 +360,8 @@ test("hill 13 (the owner's, 76 % plunge, 54 % face): a quick stop slams and slow
       sim.v = mph / MPH;
       sim.quickStop = true;
       for (let u = 0; u < 6 && !sim.crashed && Math.abs(sim.v) >= 0.3; u += DT) sim.step(DT, { thr: 0, steer: autopilotSteer(sim), jump: false });
+      // (since the tail load was loosened, 2026-12-12, it may come to a stop first and go down up to a second later, stopped on the face)
+      for (let u = 0; u < 3 && !sim.crashed; u += DT) sim.step(DT, { thr: 0, steer: 0, jump: false });
       assert.equal(sim.crashCause, 'tail', `${t} m down from ${mph} mph`);
       assert.ok(Math.abs(sim.v) * MPH < 10.5, `${t} m down from ${mph} mph: down at ${(Math.abs(sim.v) * MPH).toFixed(1)} mph`);
     }

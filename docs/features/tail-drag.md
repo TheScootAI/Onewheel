@@ -30,8 +30,9 @@ on a device: there is no GPU, speaker or controller in the build environment.
   steering gone at full, is left acting only as the lock lets go and the scrape fades), a sway at `SW_HZ`
   (`TAIL_WOB` 0.12 rad roll, `TAIL_WOB_YAW` 0.25 rad/s yaw at full load; its own amplitude, never a speed wobble).
 - The fall: `sim.tailLoad` fills while the scrape is deeper than `TAIL_SAFE` 0.45 (that allowance only while moving;
-  it fades out from 3 to 0.5 m/s, `TAIL_SLOW_V`), at `TAIL_RATE` 1/s times how far past, and `TAIL_SLOW` 2 times more
-  again stopped or rolling back. At 1: `crash('tail')`, the full ragdoll. Clear, it drains at `TAIL_DRAIN` 1.5/s;
+  it fades out from 3 to 0.5 m/s, `TAIL_SLOW_V`), at `TAIL_RATE` 0.6/s times how far past, and `TAIL_SLOW` 0.67 times
+  more again stopped or rolling back (1/s and 2 until 2026-12-12: below, "Loosened").  The trim reads the rider's own lean
+  (`thrRider`): Redwood's 25 mph cap eases the motor, never the nose. At 1: `crash('tail')`, the full ragdoll. Clear, it drains at `TAIL_DRAIN` 1.5/s;
   still scraping inside the allowance, at `TAIL_HOLD_DRAIN` 0.3/s.
 - Commit and it clears: the trailing end lifts, the drag stops, the face pulls the board on. Momentum helps; stopped or
   going backward is the worst case.
@@ -71,9 +72,10 @@ committed descent and ordinary trail z 380 on, x / z / yaw / v identical).
 | `TAIL_TURN_BACK` | 10 /s | then the stick eases back in (damped to exactly 1) |
 | `TAIL_TURN_FREE` | 0.35 | steer (`input.steer`, after the stick's curve) a light scrape ignores with no consequence ... |
 | `TAIL_TURN_FREE_MIN` | 0.25 | ... narrowing to this at a full scrape (`faceScrape` 1) |
-| `TAIL_TURN_GRACE` | 0.15 s | of lock before a try strains at all (a rider already carving as it bites gets that long to let go) |
+| `TAIL_TURN_GRACE` | 0.3 s (0.15 until 2026-12-12) | of lock before a try strains at all (a rider already carving as it bites gets that long to let go) |
 | `TAIL_TURN_BAIL` | 0.6 | steer at which the strain fills in ... |
-| `TAIL_TURN_TIME` | 0.25 s | ... this long; between the band and it proportionally slower, past it up to twice as fast |
+| `TAIL_TURN_TIME` | 0.4 s (0.25 until 2026-12-12) | ... this long; between the band and it proportionally slower, past it up to twice as fast |
+| `TAIL_TURN_COMMIT` | 0.3 to 0.7 | the throttle stick toward the way of travel (raw) from which the strain fills less, to none: pushing forward is committing, the lock holds the turn but never throws (2026-12-12) |
 | `TAIL_TURN_DRAIN` | 4 /s | the strain drains back inside the band |
 
 - Locked, the board's steer is taken as none (`steerEff` 0): no yaw from the stick, the low-speed turn (`lowTurn`)
@@ -116,6 +118,71 @@ bail; `--letgo` lets go of the stick while it drags):
 
 Not verified: the feel (how long the grace is in the hands, whether 0.35 / 0.6 suit a real stick or the touch
 stick), the HUD line on the phone. No device here.
+
+## Loosened (2026-12-12)
+
+The owner: "For the gran hill now I am tail dragging and then just falling.  Need to loosen up how long you can tail drag
+before falling a bit and check to make sure if i am pressing forward I am lifting the tail.  It could also just be a bit
+to steep, but want to check the first two things first".
+
+**Does pressing forward lift the tail?** The stick (left stick up, W / Up, the left touch stick up; one mapping,
+`Input._sticks`) is `input.thr`; the board smooths it into `thr` (rate 4.5/s) and the trim is `thr x TAIL_TRIM_FWD`. On
+Skyline it lifts: braking to hold 8 / 12 / 15 / 18 mph until the tail drags, then full stick, the tail is off the dirt
+(`tailLive` false) in 0.05 to 0.5 s on hill 13's plunge and face (18 mph does not drag on the plunge at all). **Redwood
+had a bug**: its cap (`vCap`) is applied to the lean before it is smoothed, so at 23.6 to 25 mph a full stick read as a
+lean of 0.3 to 0.4 and on the 76 % plunge that is a scrape (0.57) and, steering, a turned fall. Now the cap governs the
+motor only; the tail's trim reads `thrRider`, the same smoothing of the stick before the cap (exactly `thr` without a cap
+or in a quick stop, so Skyline and the friends are bit for bit). Redwood full stick down hill 13: no scrape.
+
+**What threw riders who dragged.** Ridden with the player's controls (scratch rides of hill 13 from 40 m above, entry 12
+to 26 mph, holding that speed by braking, then full stick 0.3 to 1.2 s after the scrape began, steering the line), every
+fall but a few rut falls was the turn lock, none the load: the plunge's line asks 0.5 to 0.9 of steer while the tail
+drags, past the free band, and the strain threw them in about 0.45 s, before most had pushed forward. So:
+
+- `TAIL_TURN_COMMIT`: pushing the stick forward (0.3 of it on, all from 0.7) stops the strain: the turn stays locked
+  until the tail lifts, then comes back. The owner's rule stands for a rider holding back or neutral.
+- `TAIL_TURN_GRACE` 0.15 to 0.3 s and `TAIL_TURN_TIME` 0.25 to 0.4 s: a hard try (keyboard, full lock) still bails, in
+  0.5 s instead of 0.28; a 0.55 steer in about 0.8 s instead of 0.45.
+- The load: `TAIL_RATE` 1 to 0.6, `TAIL_SLOW` 2 to 0.67 (both cases about 1.7 times longer). Braking, steer let go, the
+  stick forward this long after the scrape began still recovers (was / now):
+
+| Where, entry | Fall with no push (from the scrape) | Latest push that recovers |
+| --- | --- | --- |
+| hill 13 plunge, stopped | 0.32 s (0.93 s from the stop) / 0.99 s (1.60) | 0.10 / 0.75 s |
+| hill 13 plunge, 5 mph | 0.89 / 1.53 s | 0.75 / 1.45 s |
+| hill 13 plunge, 8 mph | 0.98 / 1.66 s | 0.90 / 1.60 s |
+| hill 13 from 10 m above the lip, held at 12 mph | 2.29 / 3.47 s (still falls: held back the whole way) | 2.25 / 3.45 s |
+| hill 61 plunge, stopped | 0.70 / 2.18 s | 0.60 / 2.10 s |
+| a long steep's face, stopped | 1.64 / 6.01 s | 1.60 s / never falls by 4 s |
+
+A rider pushing forward within 1.2 s of the scrape recovers anywhere moving; stopped on the 76 % plunge the window is
+0.75 s (it was 0.1). Held back or neutral the whole way down hill 13 still falls (to the load, steer let go; to the turn,
+steering).
+
+**Survival on hill 13** (entry 12 / 15 / 18 / 22 / 26 mph x reaction 0.3 / 0.6 / 0.9 / 1.2 s, 20 rides a row; before /
+after):
+
+| Controls | Steering the line | Letting go while it drags | Keyboard (full lock past 0.2) |
+| --- | --- | --- | --- |
+| Skyline | 6 / 11 | 18 / 18 | 0 / 5 |
+| Redwood | 5 / 13 | 17 / 18 | 0 / 8 |
+
+By reaction, Skyline steering: 0.3 s 5/5 then and now; 0.6 s 1/5 then, 5/5 now; 0.9 s 0/5 then, 1/5 now; 1.2 s 0/5
+both. What still throws: steering the line for 0.9 s and more without pushing forward (a turned fall: the owner's rule),
+and a stick let go 1.2 s at 12 to 15 mph drifting into a groove ('rut', 87 to 95 m down). Full stick held from the crest
+on Skyline nosedives at 33 mph on the face (not new: commit, then ease off); half stick rides it at 28 mph.
+
+**Is it too steep?** Not mainly. The plunge at 66 % or 60 % (scratch: `shape.plunge`) changes the turned falls hardly
+at all (73 to 80 / 71 of 120): they are on the plunge's first 16 m, where any grade over about 37 % drags a rider who is
+not leaning. A shallower plunge widens the stopped window (0.75 to 0.8 / 1.0 s) and lets 8 mph hold. Not applied;
+`grand-hills.md` has the proposal.
+
+`tools/tailride.mjs --to 65000` (the autopilot, braking to its pace): 46 scrapes, 2 falls before and after, both hill 13
+held back at 11.8 mph ('tail, turned' at s 6740; `--letgo`: the load at s 6748, was 6743). `tests/tailscrape.test.mjs`
+pins the lift, the windows, Redwood full stick clean, and steering while pushing forward never bailing.
+
+Not verified: how 0.3 s of grace and pushing to commit feel in the hands; the lift is measured as `tailLive`, the sound
+fades about 0.2 s after. No device here.
 
 ## Measurements
 

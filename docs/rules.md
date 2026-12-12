@@ -904,3 +904,23 @@ From "Vistas":
 ```text
 Must not break: a look only (tested both ways).
 ```
+
+## Moved (tailloosen): lines from CLAUDE.md Features (2026-12-12, verbatim, to make room for the owner's tail drag loosening quote)
+
+From "Cartoon, Pixar, Low-poly (art styles)":
+
+```text
+Watercolour, Storybook: removed (2026-12-05); entries in `art-styles-plan.md`.
+```
+
+From "Learn to ride (tutorial)":
+
+```text
+Must not break: no field = the world; no records; never forced.
+```
+
+From "Side trails":
+
+```text
+Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
+```
