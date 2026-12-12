@@ -190,7 +190,7 @@ dust spray does not show in a still from the software renderer (small, short-liv
 or the plunge falls 'tail' in time; committing recovers; committed descents are clean; braking at about 8 mph holds; the
 switch mirror; the drawn pitch; Redwood; the restart above the face; health; friends bit for bit without the flag; the
 voices silent until recorded (a bank without them); an editor 18 m hill. `tests/chatter.test.mjs`: the recorded lines in
-voices.json word for word, the sprites under 2,000,000 B, and the real bank: a friend calls the scrape and cheers the
+voices.json word for word, the sprites under the size cap (2,000,000 B then, 3,000,000 B since 2026-12-12), and the real bank: a friend calls the scrape and cheers the
 clear, the player's rider shouts the drop-in, a tail fall is `steepFall`, the cooldown, solo, a friend without the line never
 picked; the commit line (below): said at the drop-in, never during a scrape or a fall, a friend's `steepFall` 1.5 to 4 s
 after the player is up, never the player's, never after another cause. `tests/tailscrape.test.mjs` also checks that a

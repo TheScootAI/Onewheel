@@ -3,11 +3,11 @@
   "file": "voices/michelle.mp3",
   "level": {
    "44100": {
-    "rms": 0.14165,
+    "rms": 0.141862,
     "peak": 0.92198
    },
    "48000": {
-    "rms": 0.141653,
+    "rms": 0.141864,
     "peak": 0.930217
    }
   },
@@ -672,6 +672,34 @@
      "d": 1.6,
      "text": "They're GIANT!"
     }
+   ],
+   "tripField": [
+    {
+     "t": 283.498,
+     "d": 2.79,
+     "text": "Whoa! Mushrooms everywhere!"
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 286.488,
+     "d": 3.14,
+     "text": "The ground is every color! So pretty!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 289.828,
+     "d": 2.39,
+     "text": "The animals are running with us! Hi, guys!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 292.418,
+     "d": 3.22,
+     "text": "Aww, it's over? That was so wild!"
+    }
    ]
   }
  },
@@ -1226,11 +1254,11 @@
   "file": "voices/gent.mp3",
   "level": {
    "44100": {
-    "rms": 0.143355,
+    "rms": 0.143467,
     "peak": 0.92904
    },
    "48000": {
-    "rms": 0.143357,
+    "rms": 0.143468,
     "peak": 0.933295
    }
   },
@@ -1830,6 +1858,41 @@
      "t": 280.204,
      "d": 2.48,
      "text": "Oh dear. Sat back on that one."
+    }
+   ],
+   "tripHuge": [
+    {
+     "t": 283.132,
+     "d": 2.73,
+     "text": "Good heavens! Enormous!"
+    }
+   ],
+   "tripField": [
+    {
+     "t": 286.293,
+     "d": 3.96,
+     "text": "I say! Mushrooms as far as the eye can see!"
+    }
+   ],
+   "tripColor": [
+    {
+     "t": 290.453,
+     "d": 3.24,
+     "text": "Good gracious, the ground's gone all rainbow!"
+    }
+   ],
+   "tripAnimals": [
+    {
+     "t": 293.893,
+     "d": 3.4,
+     "text": "Splendid! The wildlife has joined the ride!"
+    }
+   ],
+   "tripOut": [
+    {
+     "t": 297.493,
+     "d": 2.86,
+     "text": "Back to normal. Rather a shame, old bean."
     }
    ]
   }

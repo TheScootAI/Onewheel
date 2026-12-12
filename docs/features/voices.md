@@ -20,7 +20,7 @@ How each batch was recorded, cut and checked (voices, takes, flows, transcriptio
   `pileHit` / `pileHurt` / `pileLook`: `pileups.md`; and six Bart Miller lines each, events `bartFall` / `bartSelf` /
   `bartPush`: "Bart Miller lines" below; and since 2026-12-03 twelve taunt lines each (`taunt.md`) and the steep-face
 lines, events `steepScrape` / `steepCommit` / `steepClear` / `steepFall`: 3 / 3 / 3 / 2 each, Gent 2 / 2 / 2 / 1 (his
-sprite is 1,980,750 B of the 2,000,000 limit): `tail-drag.md`; and since 2026-12-04 the Learn to ride lessons'
+sprite was then 1,980,750 B of the 2,000,000 limit): `tail-drag.md`; and since 2026-12-04 the Learn to ride lessons'
 lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 1 ("For science!"), nobody else: `tutorial.md`,
 "Voices"), the strangers `parkranger` (6) and `karen` (7), and the trail traffic `hikerf` `hikerm`
   (17 entries each), `biker` (10), `kidgirl` `kidboy` (15) and `wheeler` (10). A character without an
@@ -29,9 +29,13 @@ lines, one event each (`tutOn` ... `tutAgain`, `tutFinish`): Michelle 20, Pixie 
   in `tools/voices.mjs`.
 - **ElevenLabs budget** (account usage read 2026-12-05, after the playground's line; 71,307 before it): creator
   tier, 71,428 of 128,620 characters used this month, 57,192 left, next refill 2026-12-29.
-- **Sprite size**: keep every sprite at or under 2,000,000 bytes (`tests/chatter.test.mjs`). Gent is at 1,980,750: no
-  more lines for him unless his sprite is re-encoded smaller or lines are dropped. Michelle is at 1,969,047 after the
-  tutorial lines, its finish line and the playground's line: 30,953 B (about 4 s of speech at 56 kbps) left.
+- **Sprite size**: keep every sprite at or under 3,000,000 bytes (`tests/chatter.test.mjs`; raised from 2,000,000 on
+  2026-12-12, the owner: "Voice caps can always be raised."). The old cap (37e1418) dated from whole-sprite decoding
+  (about 0.5 MB of memory a line). Since `voiceslice.js` a sprite is held only as its compressed bytes (one per rider on
+  the ride) and its lines are decoded one at a time into an 8 MB LRU; the service worker stores a file only when the game
+  fetches it (no precache), so a sprite costs its own download and those bytes. What the cap still bounds: that download,
+  and the whole-decode fallback for a sprite whose cut will not decode (56 kbps: 3,000,000 B is about 430 s, about 82 MB
+  of float32 at 48 kHz). Largest now: Gent 2,104,360, Michelle 2,071,446 (about 130 s of speech each left).
 - **The tutorial's lines** are not chatter events: `src/tutorial.js` `TUTORIAL_VOICE` (key, speaker, event, words) is
   the table, `tools/voices.mjs` appends it to Michelle's and Pixie's scripts, `main.js` `tutVoice` says them (a beat's
   line as it begins, a card's over the stopped game, the "again" lines after a miss or a fall; one at a time, cut off
@@ -561,8 +565,9 @@ drugs, just they are finding it trippy and such." Events `tripField`, `tripColor
 block) and conversations 57 to 59, zoned to the trip (`CONVO_ZONE`, `CONVO_TRIP`; `castable` skips zoned ones). When
 and why: `mushroom-trip.md` section 6. Banned words: `TRIP_BANNED`, scanned by `tests/chatter.test.mjs`.
 
-Who has what: Rootbeer, HowLau, Pixie, Ranger, Bolt, the Trooper, the Mannequin 5 trip lines each; Michelle 1
-(`tripHuge` "They're GIANT!"); Gent none. Gent's line ("Good heavens! Enormous!", take `gent.10`) was recorded but
-the joined sprite came to 2,002,875 B, over the 2,000,000 B cap, so it is unused. The cap (37e1418) dates from whole-sprite
-decoding; since `voiceslice.js` decodes one line at a time it could be raised, which would give Gent and Michelle room.
+Who has what: all nine riders 5 trip lines each. Gent's and Michelle's came in two takes: first `tripHuge` only
+(Michelle "They're GIANT!", `michelle.12`; Gent "Good heavens! Enormous!", `gent.10`, recorded 2026-12-08 but held back
+then: it took his sprite 2,875 B over the old 2,000,000 B cap), then, after the cap was raised to 3,000,000 B
+(2026-12-12), `gent.10` appended and the other four of each (`gent.11`, `michelle.13`). Their script order is the
+sprite's (`tools/voices.mjs` `TRIP_FIRST`). Neither is in a trip conversation (none of 57 to 59 has a turn for them).
 

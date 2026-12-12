@@ -485,7 +485,7 @@ export const CONVOS = [
   ],
   // 57 to 59: the mushroom trip (2026-12-08; the owner: "are all talking about the trip they are on"; "And yes the dialog
   // never mentions they did drugs, just they are finding it trippy and such."). Zoned (CONVO_ZONE): only in the trip's
-  // giant grove, never anywhere else. TRIP_BANNED's words never appear. No Gent or Michelle: their sprites are full (2 MB)
+  // giant grove, never anywhere else. TRIP_BANNED's words never appear. No Gent or Michelle in these three (their sprites were full then)
   [
     ['howlau', 'Is it just me, or is the ground a rainbow?'],
     ['rootbeer', 'Not just you, buddy. Full rainbow.'],
@@ -677,7 +677,8 @@ export function bartLines(character) {
 // s.trip nothing changes. THE CONTENT RULE: wonder at a world gone strange (the colours, the huge mushrooms, the animals
 // running along), never drugs, eating or tasting anything, being high, "tripping" on anything, anything kicking in or
 // wearing off: TRIP_BANNED (tests/chatter.test.mjs scans every trip line and conversation, and voices.json's text).
-// Gent has none and Michelle one (tripHuge): their sprites are at the 2,000,000 B limit (docs/voices.md).
+// Gent's and Michelle's tripHuge came first (their sprites were then at a 2,000,000 B cap), the other four after
+// (2026-12-12, cap 3,000,000 B: tools/voices.mjs TRIP_FIRST, docs/voices.md).
 export const TRIP_EVENTS = ['tripField', 'tripColor', 'tripHuge', 'tripAnimals', 'tripOut'];
 export const TRIP_PHASES = ['field', 'band', 'grove', 'exit']; // in the trip: no ordinary conversation starts
 export const TRIP = { thick: 0.9, field: [1, 4], color: [1, 4], huge: [1, 3], convo: [6, 12], animals: [10, 18], fallback: 25, out: [1, 4], wait: 12 };
@@ -697,8 +698,20 @@ export const TRIP_LINES = {
     tripAnimals: ["Look! They're running right with us!"],
     tripOut: ["And we're back. Nobody's gonna believe us."],
   },
-  // (gent: none. His sprite is at the 2,000,000 B limit: "Good heavens! Enormous!" was recorded, gent.10, and came to 2,875 B over)
-  michelle: { tripHuge: ["They're GIANT!"] },
+  gent: {
+    tripField: ['I say! Mushrooms as far as the eye can see!'],
+    tripColor: ["Good gracious, the ground's gone all rainbow!"],
+    tripHuge: ['Good heavens! Enormous!'],
+    tripAnimals: ['Splendid! The wildlife has joined the ride!'],
+    tripOut: ['Back to normal. Rather a shame, old bean.'],
+  },
+  michelle: {
+    tripField: ['Whoa! Mushrooms everywhere!'],
+    tripColor: ['The ground is every color! So pretty!'],
+    tripHuge: ["They're GIANT!"],
+    tripAnimals: ['The animals are running with us! Hi, guys!'],
+    tripOut: ["Aww, it's over? That was so wild!"],
+  },
   pixie: {
     tripField: ['Mushrooms! So many tiny mushrooms!'],
     tripColor: ['The ground is all rainbows! Sparkle loves it!'],

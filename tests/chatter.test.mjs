@@ -1408,11 +1408,17 @@ test('the steep lines are recorded: STEEP_LINES of each of the nine in voices.js
   }
 });
 
-test('every voice sprite stays at or under 2,000,000 bytes (Gent is the closest)', () => {
+// The cap (37e1418, then 2,000,000 B) dates from whole-sprite decoding (~0.5 MB of memory a line). Since voiceslice.js a
+// sprite is held compressed only (one per rider on the ride) and its lines decoded one at a time into an 8 MB LRU; the
+// service worker stores a file only when the game fetches it (no precache). What the cap still bounds: the download
+// for a rider on the ride, the compressed bytes held, and the whole-decode fallback (a sprite whose cut will not
+// decode): at 56 kbps 3,000,000 B is ~430 s, ~82 MB float32 at 48 kHz. Raised 2026-12-12 (the owner: "Voice caps can
+// always be raised.") for Gent's and Michelle's trip lines. docs/features/voices.md "Sprite size".
+test('every voice sprite stays at or under 3,000,000 bytes', () => {
   const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
   for (const [id, v] of Object.entries(voices)) {
     const size = readFileSync(new URL('../public/assets/' + v.file, import.meta.url)).length;
-    assert.ok(size <= 2_000_000, `${id}: ${size} bytes`);
+    assert.ok(size <= 3_000_000, `${id}: ${size} bytes`);
   }
 });
 
@@ -1615,6 +1621,18 @@ test('the trip lines never mention drugs: every TRIP_LINES line, trip conversati
   // the list itself bites (whole words, any case), and leaves the owner's own "trippy" and the mushrooms alone
   for (const bad of ['Are we high?', 'The shrooms kicked in', 'I ate one', 'This TRIP is wild', 'wearing off', 'magic mushrooms']) assert.ok(TRIP_BANNED.some((re) => re.test(bad)), bad);
   for (const ok of ['So trippy!', 'Giant mushrooms!', 'Highway', 'The trees are huge']) assert.ok(!TRIP_BANNED.some((re) => re.test(ok)), ok);
+});
+
+test('every rider has all five trip lines recorded, word for word (Gent and Michelle too, since the 3,000,000 B cap)', async () => {
+  const { TRIP_LINES, TRIP_EVENTS } = await import('../src/chatter.js');
+  const voices = JSON.parse(readFileSync(new URL('../public/assets/voices/voices.json', import.meta.url), 'utf8'));
+  for (const c of NINE) {
+    for (const e of TRIP_EVENTS) {
+      assert.ok(TRIP_LINES[c]?.[e]?.length >= 1, `${c} ${e} in TRIP_LINES`);
+      assert.deepEqual((voices[c].lines[e] || []).map((l) => l.text), TRIP_LINES[c][e], `${c} ${e} in voices.json`);
+      for (const l of voices[c].lines[e]) assert.ok(l.d > 0.5 && l.d < 4.5, `${c} ${e}: ${l.d} s`);
+    }
+  }
 });
 
 /** A trio bank with every trip line (one per event) and every conversation line. */

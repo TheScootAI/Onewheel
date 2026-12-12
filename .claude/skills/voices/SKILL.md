@@ -72,8 +72,8 @@ in order), `EL_VOICES` ("Name (voice id)"), `STRANGERS`, `PASSERS`. Everything e
   per-line direction tags with `prompt --tags <json>`. Two or three speakers; it plays when all of them are on the
   ride. Keep to the Cast in `docs/features/voices.md` (nothing invented about Rootbeer or HowLau); no place or
   feature in a line; a pair's conversation also plays with a silent third rider along. A second conversation for a
-  pair changes numbers `tests/chatter.test.mjs` names (the pairs in its one-conversation test). Sprites are kept
-  decoded whole: every line costs about 0.5 MB of memory on the phone (Gent's is the biggest: `docs/voices.md`).
+  pair changes numbers `tests/chatter.test.mjs` names (the pairs in its one-conversation test). Sprites are held compressed and decoded a line at a time (`src/voiceslice.js`); each stays at or
+  under 3,000,000 B (`tests/chatter.test.mjs`, `docs/features/voices.md` "Sprite size").
 - Nobody can hear the result here: say so; `node tools/soundlevel.cjs` only checks levels.
 - **Never run `node tools/voices.mjs --help`**: it wipes `public/assets/voices/voices.json` to `{}`. If it happens, `git checkout` the file (and any sprite) and redo the append.
 

@@ -385,15 +385,19 @@ for (const [c, ev] of Object.entries(STEEP_LINES)) {
 // The mushroom trip (2026-12-08, docs/features/mushroom-trip.md; the owner: "are all talking about the trip they are on"):
 // TRIP_LINES in src/chatter.js (tripLines: TRIP_EVENTS order), then each speaker's turns of the trip conversations
 // (CONVOS from CONVO_TRIP), after the tutorial lines. One more eleven_v4 take per rider (docs/voices.md), appended.
-for (const c of Object.keys(TRIP_LINES)) {
-  const more = tripLines(c);
+// Gent's and Michelle's first trip take (gent.10, michelle.12) held only tripHuge (their sprites were then at a
+// 2,000,000 B cap); their other four trip lines are a later take (2026-12-12, gent.11, michelle.13), after everything else.
+export const TRIP_FIRST = { gent: ['tripHuge'], michelle: ['tripHuge'] };
+const pushTrip = (c, more) => {
   SCRIPTS[c].events = [...(SCRIPTS[c].events ?? EVENTS), ...more.map(([e]) => e)];
   SCRIPTS[c].lines.push(...more.map(([, text]) => text));
-}
+};
+for (const c of Object.keys(TRIP_LINES)) pushTrip(c, tripLines(c).filter(([e]) => !TRIP_FIRST[c] || TRIP_FIRST[c].includes(e)));
 for (const name of CONVO_SPEAKERS) {
   const more = convoLines(name, CONVO_TRIP);
   if (more.length) convoEvents(name, more);
 }
+for (const [c, first] of Object.entries(TRIP_FIRST)) pushTrip(c, tripLines(c).filter(([e]) => !first.includes(e)));
 
 export const SR = 44100;
 export const GAP = 0.2; // s of silence between lines in the sprite

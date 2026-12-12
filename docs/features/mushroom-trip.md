@@ -291,9 +291,11 @@ never mentions they did drugs, just they are finding it trippy and such." `chatt
 - **No drugs**: `TRIP_BANNED` (drugs, high, stoned, shrooms, eating or tasting, dose, trip / tripping, magic,
   hallucinate, sober, kick in, take effect, wear off, come down, seeing things, ...); "trippy" is allowed (the owner's
   word). `tests/chatter.test.mjs` scans `TRIP_LINES`, the zoned conversations and every trip line in `voices.json`.
-- **Gent has no trip lines and is in no trip conversation; Michelle has one line (`tripHuge`)**: their sprites are at
-  the 2,000,000 B cap (`tests/chatter.test.mjs`). The default ride (Rootbeer with HowLau and Gent) hears HowLau's lines
-  and the HowLau-Rootbeer conversation. Recording: `docs/voices.md` "Mushroom trip talk".
+- **Every rider has all five trip lines** (`tests/chatter.test.mjs`). Gent and Michelle had none and one (`tripHuge`)
+  at first, their sprites at the then 2,000,000 B cap; the cap is 3,000,000 B since 2026-12-12 (the owner: "Voice caps
+  can always be raised.") and their other lines were recorded then, so a solo ride on either hears the giant-mushrooms
+  line. Neither is in a trip conversation. The default ride (Rootbeer with HowLau and Gent) hears both friends' lines
+  and the HowLau-Rootbeer conversation. Recording: `docs/voices.md` "Mushroom trip talk" and "Gent's and Michelle's trip lines".
 - Simulated on the first trip (z 2360 to 3527) at 15 and 25 mph with the recorded lengths: field line about z 2490,
   band z 2840, grove z 2950, conversation z 3010 to 3200, way-out line z 3545. Nobody has heard it.
 
