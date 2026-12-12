@@ -255,7 +255,7 @@ test('nothing in the world reads it, and it reads records only: no feature, coll
     }
   };
   walk(src);
-  assert.deepEqual(users.sort(), ['checkpoints.js', 'fauna.js', 'forest.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js', 'terrain.js']); // (terrain.js: the field's ground colour, a picture only: fieldGround; forest.js: a tree's look, after every rule: treeLook; fauna.js: the animals' mood on the trip, never a spawn of faunaBetween's: tests/tripfauna.test.mjs)
+  assert.deepEqual(users.sort(), ['checkpoints.js', 'fauna.js', 'finds.js', 'forest.js', 'groundcover.js', 'main.js', 'mushrooms.js', 'segments.js', 'terrain.js']); // (finds.js: no find inside a trip's band, a pickup only, nothing solid; terrain.js: the field's ground colour, a picture only: fieldGround; forest.js: a tree's look, after every rule: treeLook; fauna.js: the animals' mood on the trip, never a spawn of faunaBetween's: tests/tripfauna.test.mjs)
   const code = readFileSync(new URL('world/tripplan.js', src), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   for (const word of ['groundHeight', 'surfaceHeight', 'treeDensity', 'trailObstacles', 'landmark', 'trailSkills', 'Sign', "from 'three'", 'document', 'localStorage']) assert.ok(!code.includes(word), `tripplan.js reads ${word}`);
   // groundcover.js: the field's block draws from its own numbers and adds nothing a body can hit

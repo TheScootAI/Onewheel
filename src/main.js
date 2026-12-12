@@ -4,7 +4,7 @@ import { pickQuality, renderRatio, saveQuality } from './quality.js';
 import { applyControls, varialOn, STEER_KEY, normaliseSteer } from './controls.js';
 import { Environment, installShaderPatches, shared } from './world/env.js';
 import { Terrain, makeTerrainMaterial, GROUND_LAYERS } from './world/terrain.js';
-import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD } from './world/land.js';
+import { trailAhead, trailDX, trailX, nearestTrail, placeAt, setCourse, setSection, setTutorialField, LOOKOUTS, PLACE_PERIOD, surfaceHeight, trailLength } from './world/land.js';
 import { setTripDebug, tripZone, tripAt, trailTrips, tripState } from './world/tripplan.js';
 import { giantGeometry } from './world/mushrooms.js';
 import { pickCourse } from './course.js';
@@ -40,7 +40,11 @@ import { GroundCover, loadProps } from './world/groundcover.js';
 import { valleyCardsOn } from './world/meadowcards.js';
 import { aimOffset, BoardSim, laneOffset, steerToward, trailAim, trailSpeed, SW_HZ, speedScale, worldDt, SPEED_SCALE, SPEED_SCALE_KEY, JUMP_BUFFER, COYOTE, HIT_STOP, VARIAL_SAFE_V, airPace, airStretch, AIR_STRETCH, PRELOAD_HOP } from './rider/physics.js';
 import { makeBoard, poseBoard, setBoardColors, addHeadlight, aimHeadlight } from './rider/board.js';
-import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle } from './boardstyle.js';
+import { GUARD_COLORS, GUARD_FALLBACK, STYLE_KEY, TUNE_KEY, parseTune, serialiseTune, bumperColor, parseStyle, railColor, serialiseStyle, UNLOCK_KEY, parseUnlocks, serialiseUnlocks, ALL_UNLOCKED, isUnlocked } from './boardstyle.js';
+import { Stoke, Odometer, SIDE_TRAIL_MULT as SIDE_MULT, distText, pointsText, readFrame, newFrame } from './stoke.js';
+import { findAt, findsOn, hintFor } from './world/finds.js';
+import { FindMeshes } from './world/findmeshes.js';
+import { skillLocal } from './world/skillplan.js';
 import { Workshop, restAngle } from './workshop.js';
 import { musicTarget } from './menumusic.js';
 import { GOOFY, offStyleOf, Rider } from './rider/rider.js';
@@ -407,6 +411,64 @@ async function boot() {
     }
     if (segToast && (hud.toast(segToast.text, 2600) || (segToast.left -= dt) <= 0)) segToast = null;
   }
+  // Stoke (stoke.js; docs/features/stoke.md): the player's own points and odometer, and the finds (world/finds.js) that
+  // unlock Workshop colours. Personal and local, never the friends'. Only on the endless trail, riding: not the title
+  // screen's backdrop, the tutorial, a trail-editor section or the Sidewinder course (findsOn).
+  const stoke = new Stoke();
+  let odometer = new Odometer(null);
+  try {
+    odometer = new Odometer(localStorage);
+  } catch {
+    /* storage may be unavailable */
+  }
+  const stokeOn = () => state === 'riding' && !TUTORIAL && !section && findsOn() && !ambulance.holds;
+  const stokeF = newFrame();
+  const stokeSc = { prevS: NaN }; // (readFrame's scratch and the last frame's s)
+  const stokeWorld = { nearestTrail, surfaceHeight, sideTrailAt, trailLength, skillLocal };
+  let stokeToast = null; // a find's line waiting while a subtitle shows: { text, left (s) }
+  let stokeSave = 0; // s of riding until the odometer is saved again
+  let groundY = 0; // the board's height when last on the ground (a landing's drop)
+  const takenFind = (f) => isUnlocked(f.part, f.hex, unlocks); // (a colour already found: its find lies there no more; ?unlockall=1 still shows them)
+  /** Riding (tick): what the board did this frame, to the points; a find within reach picked up. */
+  function stepStoke(dt) {
+    const f = readFrame(sim, stokeWorld, stokeF, stokeSc, rider.fall.active);
+    const ev = stoke.step(dt, f);
+    if (ev.kind === 'skill' || ev.kind === 'landing') hud.toast(`+${ev.points} ${ev.label}`, 1400);
+    else if (ev.kind === 'berm') hud.toast(`+${ev.points} berm`, ev.done ? 1100 : 900);
+    // a find within reach: unlocked and saved at once
+    const got = f.crashed ? null : findAt(sim.x, sim.z, takenFind);
+    if (got) {
+      unlocks[got.part].push(got.hex);
+      try {
+        localStorage.setItem(UNLOCK_KEY, serialiseUnlocks(unlocks));
+        boardStyle = parseStyle(localStorage.getItem(STYLE_KEY), openColours()); // (a saved pick of this colour, held back until now, comes back)
+        applyBoardStyle();
+      } catch {
+        /* storage may be unavailable */
+      }
+      findMeshes.hide(got);
+      sound.pickup();
+      rumble.play('hop', 0.5);
+      stokeToast = { text: `Found: ${got.name} ${got.part === 'rail' ? 'rail guards' : 'bumpers'}: unlocked in the Workshop`, left: 6 };
+    }
+    if (stokeToast && (hud.toast(stokeToast.text, 3000) || (stokeToast.left -= dt) <= 0)) stokeToast = null;
+    if (f.side >= 0 && !stoke.wasSide) hud.toast(`Side trail ×${SIDE_MULT}`, 1600);
+    stoke.wasSide = f.side >= 0;
+    if ((stokeSave -= dt) <= 0) {
+      stokeSave = 20;
+      odometer.save(stoke);
+    }
+  }
+  /** The odometer and best points saved (pause, a new ride, the page hidden). */
+  function saveStoke() {
+    if (!TUTORIAL && !section) odometer.save(stoke);
+  }
+  /** The ride's totals for the pause screen: points, distance, side trail, lifetime, best. */
+  function stokeLine() {
+    const m = hud.metric;
+    const side = stoke.sideM >= 10 ? ` (side trail ${distText(stoke.sideM, m)})` : '';
+    return `${pointsText(stoke.points)} pts · ${distText(stoke.rideM, m)}${side} · lifetime ${distText(odometer.lifetime(stoke), m)} · best ${pointsText(Math.max(odometer.best, stoke.points))} pts`;
+  }
   const rescue = new Rescue(scene, traffic);
   // The scanned props are a nicety: they start downloading only now, so they do not
   // compete with the textures above, and the ride never waits for them or fails with them.
@@ -423,6 +485,9 @@ async function boot() {
   // --- rider + board
   const landmarks = new Landmarks(scene, structures.material, quality, renderer); // TV towers, barns, pylons... (land.js trailLandmarks)
   const skills = new Skills(scene, structures.material); // seesaws, skinnies, log rides... in the middle of the trail (world/skillplan.js)
+  const findMeshes = new FindMeshes(scene); // the finds lying on the trail (world/finds.js): unlock Workshop colours
+  findMeshes.enabled = !TUTORIAL && !section;
+  addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && saveStoke()); // (a phone put away mid-ride keeps its miles)
   const sim = new BoardSim([forest, cover, structures, signs, landmarks, greatLakes, skills, LOOKOUTS], startS); // (LOOKOUTS: a mountain lookout's bench, rail fence, signpost and cairn, land.js lookoutPlan)
   if (startAt) sim.reset(startS, startAt);
   sim.lowTurn = true; // under 10 mph full stick turns less sharply (physics.js lowTurn; the player only)
@@ -465,9 +530,20 @@ async function boot() {
   let friendsReady = false; // (keepRiderOut may run from setRider before the friends exist)
   // The player's board style from the Workshop (boardstyle.js): rail guards in the rider's own
   // colour unless another was picked, and the bumpers. Friends' boards keep their characters' colours.
+  // Colours found on the trail (world/finds.js; docs/features/stoke.md): two starters, the rest locked until found.
+  // ?unlockall=1 opens every colour for this page (not saved). A saved pick not yet found shows as the default (the
+  // save itself is left alone, so it comes back once found).
+  const UNLOCK_ALL = params.get('unlockall') === '1';
+  let unlocks = parseUnlocks(null);
+  try {
+    unlocks = parseUnlocks(localStorage.getItem(UNLOCK_KEY));
+  } catch {
+    /* storage may be unavailable */
+  }
+  const openColours = () => (UNLOCK_ALL ? ALL_UNLOCKED : unlocks);
   let boardStyle = parseStyle(null);
   try {
-    boardStyle = parseStyle(localStorage.getItem(STYLE_KEY));
+    boardStyle = parseStyle(localStorage.getItem(STYLE_KEY), openColours());
   } catch {
     /* storage may be unavailable */
   }
@@ -872,6 +948,7 @@ async function boot() {
 
   sim.onCrash = (cause, v) => {
     rider.startFall(sim, cause);
+    stoke.fell(); // (nothing paid is lost: a landing or a skills pass not yet paid is not)
     if (cause === 'rut') hud.toast('Rutted!', 1400);
     if (cause === 'pileup') hud.toast(sim.pileStruck ? `Knocked down by ${riderLabel(friends.slots[sim.pileInto]?.name || '')}` : `${sim.pileBump ? 'Collision!' : 'Pile-up!'} Into ${riderLabel(friends.slots[sim.pileInto]?.name || '')}`, 1800);
     chase.shake = 0.12;
@@ -902,6 +979,7 @@ async function boot() {
   sim.onDamage = (damage) => damage > 0 && rumble.play(...fallFeel(damage, 0));
   sim.onLand = (impact) => {
     lastImpact = impact;
+    if (stokeOn()) stoke.landed(sim.airTime / SCALE, groundY - sim.y); // (pays once ridden away from: stoke.js CLEAN_HOLD)
     chase.shake = Math.max(chase.shake, Math.min(0.08, impact * 0.012));
     sound.thump(impact);
     if (impact > 1.5) rumble.play('land', clamp((impact - 1.5) / 4.5, 0.15, 1)); // 6 m/s: full
@@ -935,7 +1013,9 @@ async function boot() {
     else if (bonk > 0.3) rumble.play('bonk', 0.4 + 0.6 * bonk);
     else rumble.play('hop', 0.6 + 0.4 * charge);
     if (bonk > 0.3) {
-      hud.toast(bonk > 0.75 && charge > 0.9 ? 'Max bonk!' : bonk > 0.75 ? 'Bonk!' : 'Bonk', 700);
+      const tier = bonk > 0.75 && charge > 0.9 ? 'max' : bonk > 0.75 ? 'big' : 'bonk';
+      const pts = stokeOn() ? stoke.bonk(tier) : 0; // (stoke.js BONK_POINTS: the points ride on the bonk's own toast)
+      hud.toast((tier === 'max' ? 'Max bonk!' : tier === 'big' ? 'Bonk!' : 'Bonk') + (pts ? `  +${pts}` : ''), 700);
       chatter.event({ type: 'bonk', who: 'player' });
     }
   };
@@ -1167,6 +1247,10 @@ async function boot() {
     if (respawning || state === 'riding' || state === 'workshop' || state === 'over' || picks.pending > 0) return;
     if (state === 'menu') {
       chatter.event({ type: 'start' });
+      saveStoke(); // (the last ride's distance and best, then a fresh count: stoke.js)
+      stoke.newRide();
+      odometer.newRide();
+      stokeSc.prevS = NaN;
       hud.newRide();
       traffic.passersby.newRide(); // (the first of each kind speaks again)
       resetTaunt();
@@ -1210,7 +1294,8 @@ async function boot() {
     syncStart(); // "Resume", on every step
     goStep(STEPS.length - 1);
     document.body.classList.remove('riding');
-    hud.showMenu(true, 'Paused — tap Resume (or press P) to continue.');
+    saveStoke();
+    hud.showMenu(true, TUTORIAL || section ? 'Paused — tap Resume (or press P) to continue.' : 'Paused · ' + stokeLine()); // (this ride's points and distance, the lifetime odometer: stoke.js)
     sound.setPaused(true);
     if (workshopPrebuild === 'held') prebuildWorkshop();
   }
@@ -1365,6 +1450,8 @@ async function boot() {
   let workshopFrom = 'menu';
   workshop = new Workshop(renderer, {
     label: (n) => riderLabel(n),
+    locked: (part, v) => !isUnlocked(part, v, openColours()), // (colours found on the trail: world/finds.js)
+    hint: (part, v) => hintFor(part, v),
     onBack: () => closeWorkshop(),
     onTune(tune) {
       boardTune = tune;
@@ -1847,6 +1934,10 @@ async function boot() {
       if (state === 'paused') {
         // paused, a checkpoint is a fresh ride that never passes through start()'s menu branch: what that does for a ride
         hud.newRide();
+        saveStoke(); // (a fresh ride's points and distance, as start()'s menu branch: stoke.js)
+        stoke.newRide();
+        odometer.newRide();
+        stokeSc.prevS = NaN;
         traffic.passersby.newRide();
         resetTaunt();
         lowPending = false;
@@ -2072,6 +2163,8 @@ async function boot() {
       if (ambulance.over) endRide();
     }
     if (state === 'riding' && !TUTORIAL) stepSegments(dt); // (the tutorial times nothing and records nothing)
+    if (stokeOn()) stepStoke(worldDt(dt, SCALE)); // (game time: stoke.js)
+    if (sim.grounded) groundY = sim.y;
     animals(dt);
     dust.update(sim, dt);
     // look behind (camera.js lookBackPose, a hard cut): held RB / R1 or B, riding only, never in a fall or with the ambulance
@@ -2297,6 +2390,7 @@ async function boot() {
     ruts.update(camera);
     landmarks.update(camera);
     skills.update(camera, sim, dt);
+    findMeshes.update(dt, sim.z, takenFind);
     wildlife.update(camera);
     rescue.update(ambulance, dt); // (before traffic: the medics are drawn with the walkers)
     traffic.update(camera);
@@ -2312,6 +2406,7 @@ async function boot() {
     hud.update(sim, dt, debugInfo, state === 'riding' && !TUTORIAL); // (the tutorial's pushback run never sets a TOP or a BEST)
     hud.segment(state === 'riding' && !TUTORIAL ? segments.current() : null);
     hud.health(health);
+    hud.points(!TUTORIAL && !section && findsOn() ? stoke.points : null);
   }
 
   // Speed edge blur (speedblur.js): only while riding and not in a fall; eases in and out. ?speedblur=0 off, 2 doubles it.
@@ -2680,6 +2775,7 @@ async function boot() {
 
   // test / debug hooks (see tools/shot.cjs)
   window.__tf = {
+    stoke, odometer: () => odometer, findMeshes, unlocks: () => unlocks, // (stoke.js, world/finds.js: points, odometer, finds)
     section, sim, rider, friends, pileup, chase, camera, sound, chatter, hud, forest, cover, water, signs, ruts, landmarks, skills, greatLakes, renderer, auto, input, adaptive, applyLevel, blurDbg, lookDbg, post, headlight,
     /** the art style this page was loaded in (styles.js) */
     style: STYLE_NAME,

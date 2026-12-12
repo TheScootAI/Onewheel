@@ -130,7 +130,9 @@ control mode (`docs/features/tutorial.md`).
 **Workshop** (top right of the title screen, also when paused): your board up on a workbench,
 resting on its tail bumper, modelled in high detail (`docs/features/board-model.md`). Drag to look
 round it, pinch or scroll to zoom, and pick the colour of the **rail guards** (Rider keeps your
-character's own) and **bumpers** (black by default); only your board changes. **Board tuning**:
+character's own) and **bumpers** (black by default); only your board changes. Black and White
+are open from the start; every other colour is padlocked until you find it on the trail (tap a
+locked one for a hint; `?unlockall=1` opens them all). **Board tuning**:
 **Pushback warning** (the buzz and rumble near the nosedive; off: silent) and **Board sensitivity** (Gentle, Normal, Quick, Sharp: how much the right stick steers; Normal is the default). The right stick steers by left / right only; up or down does nothing.
 
 ## Riding
@@ -170,6 +172,18 @@ grand hill, rut section, flow section, boulder garden, trail split, long bridge 
 is timed start to finish. Falls cost time; a restart inside a stretch, riding back over its start or
 the ambulance means no time. Bests and last times are kept on the device; the **Times** screen
 lists them.
+
+**Stoke: points and miles**: your own points this ride, beside the distance (never compared with
+the friends'): 1 for every 10 m of trail you have not ridden yet this ride (back and forth does not
+count twice), ten times that on a side trail, 10 / 25 / 50 a bonk, a clean landing off a jump or a
+ledge, style points riding high up a berm's wall at speed, and 100 to 300 for riding a skills
+feature end to end. Nothing is ever taken away, a fall included. The pause screen shows this ride's
+points and miles, the lifetime miles on this device and your best ride.
+
+**Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. Two lie about
+200 m in; the rest are down the side trail, behind cabins, by a great lake's dock, at the end of a
+boulder garden, by a long bridge and at a mountain lookout, out to about 30 km. Ride over one to
+pick it up (a faint column of its colour marks it from a distance).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (full by 30 mph);
 the middle stays sharp. `?speedblur=0` turns it off; it is the first thing given up when frames are
@@ -404,7 +418,8 @@ have one of 56 short conversations (`?convo=0` off, `?convo=N` plays the N-th so
   board, a body and a character.
 
 **Everything else**: `main.js` (boot, game state, the frame loop), `camera.js`, `input.js`,
-`controls.js` (control modes), `hud.js`, `health.js`, `ambulance.js` / `rideover.js`, `segments.js` /
+`controls.js` (control modes), `hud.js`, `health.js`, `stoke.js` (points, odometer) and
+`world/finds.js` / `findmeshes.js` (the finds), `ambulance.js` / `rideover.js`, `segments.js` /
 `times.js`, `audio.js` (everything you hear is synthesised, the tyre's grit grain by grain, except
 the recorded voices), `chatter.js` (who says what, when), `pileup.js`, `tutorial.js`, `workshop.js`
 and `boardstyle.js`, `styles.js` (art styles), `post.js`, `quality.js`, `adapt.js` (load shedding, and the one-time low frame rate note: still under 32 fps once nothing is left to shed, it suggests a lower Detail; `?lowfps=1` previews it).

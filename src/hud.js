@@ -13,7 +13,7 @@ export class Hud {
       hud: $('hud'), spd: $('spd'), unit: $('unit'), batt: $('batt'), battPct: $('battPct'), dist: $('dist'), top: $('top'), seg: $('seg'), warn: $('warn'),
       segTime: $('segTime'), segName: $('segName'), segBest: $('segBest'), hint: $('hint'), fps: $('fps'), menu: $('menu'), loading: $('loading'), loadBar: $('loadBar'), loadText: $('loadText'), loadDetail: $('loadDetail'), retry: $('retry'), air: $('air'),
       fade: $('fade'), sticks: [$('stickL'), $('stickR')], menuSub: $('menuSub'),
-      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'),
+      hp: $('hp'), hpFill: $('hpFill'), hpPct: $('hpPct'), pts: $('pts'),
     };
     this.hitTimers = [0, 0]; // the health hit's two steps (hurt): let the fill drop, shrink back
     this.hpHoldUntil = 0; // performance.now() until which the meter keeps showing the value before the fall (while it grows)
@@ -122,6 +122,15 @@ export class Hud {
       this.el.segName.textContent = cur ? cur.label : '';
       this.el.segBest.textContent = best;
       this.el.seg.hidden = !v;
+    });
+  }
+
+  /** This ride's points (stoke.js) beside the distance; null hides them (the tutorial, a section, the Sidewinder). */
+  points(n) {
+    this.set('pts', n === null ? '' : String(Math.floor(n)), (v) => {
+      if (!this.el.pts) return;
+      this.el.pts.hidden = v === '';
+      if (v !== '') this.el.pts.textContent = v.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + ' pts';
     });
   }
 
