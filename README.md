@@ -182,8 +182,9 @@ feature end to end. Nothing is ever taken away, a fall included. The pause scree
 points and miles, the lifetime miles on this device and your best ride.
 
 **Finds**: rail guards and bumpers lying on the trail, each a colour for the Workshop. Two lie about
-200 m in; the rest are down the side trail, behind cabins, by a great lake's dock, at the end of a
-boulder garden, by a long bridge and at a mountain lookout, out to about 30 km. Ride over one to
+200 m in; the rest are spread out along the trail, at least 400 m apart (five down the side trail; one behind
+each cabin; by a great lake's dock, at a mountain lookout, before a boulder garden or a trail split, at the foot of a
+steep drop, past a brush run or a ford, by a long bridge), out to about 31 km. Ride over one to
 pick it up (a faint column of its colour marks it from a distance).
 
 **Speed edge blur**: past 16 mph the edges of the picture blur outward a little (full by 30 mph);
