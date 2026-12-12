@@ -80,3 +80,35 @@ From "Start at (checkpoints)":
 ```text
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `tests/checkpoints.test.mjs`.
 ```
+
+## Random
+
+The owner (2026-12-12): "Have an option for the section selection for random so I can start at a random spot"
+
+**Random** is the second choice in the stepper, right after Start (`KINDS` id `random`, no list of its own).
+Its label reads "Random"; the step 4 summary says which spot was drawn: "from Random (Ruts 2)", and a toast
+"Random start: Ruts 2" says it as the board is moved there. **›|** stays shown and draws again ("Another random
+spot").
+
+`randomStart(rng, home, avoid)` in `checkpoints.js` (pure; `rng` is injectable, `Math.random` in the game):
+a random kind out of `RANDOM_KINDS` (every kind with a list: everything the stepper offers but Start and
+Random), then one of its first `RANDOM_N` 5 beyond `home` (stepped down to the last there is when a ride has
+fewer; a kind with none is skipped). The spot is exactly `startFor(kind, n, home)`: the pickers, `LEAD`,
+`clearBefore`, never before the course's own start, so nothing new is sampled and the Sidewinder ride and a
+section's `home` hold as for any pick. `avoid` (the last draw) is not drawn twice in a row.
+
+When it draws (`main.js`): picking Random (and each ›|) draws and moves the board there behind the fade, so the
+title screen's backdrop is the spot the ride will start at; **every fresh ride draws again** (`freshRide`:
+Ride again, and Menu then Ride, from the Ride over screen), never the last spot. A respawn after a fall is
+still where the rider fell. Boot with `?start=random` (or Random carried over a detail, time or ride reload:
+sessionStorage `tf-start` = `random`, never localStorage) draws at boot. The tutorial never draws (Start only).
+`?z=` still wins.
+
+The first lookup of a kind is its usual cost (the ruts about 2 s the first time, inside the fade).
+
+Tests: `tests/checkpoints.test.mjs` "Random": its place in the stepper, label and `?start=random` / carried
+form; 40 seeded draws are each exactly a `startFor` checkpoint of a listed kind among the first `RANDOM_N`,
+never the same twice in a row, spread over at least 10 kinds; same seed, same draws; an rng just under 1;
+nothing before the Sidewinder's head on that ride. Checked in headless Chromium (software GL, 844 x 390):
+`?start=random` boots at a drawn spot, ›| redraws, ‹ › leave and come back, and Ride again / Menu each draw a
+new spot. Not verified: feel on a phone or with a gamepad (no GPU, no touch).

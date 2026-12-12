@@ -117,7 +117,9 @@ a number-to-label gap of 8 px (4 stacked). The menu's top padding is `var(--sat)
 Left and right insets are kept too. The FPS button shows only while paused (`body.paused`, set in
 `pause()`, cleared in `start()`); F still toggles the readout while riding.
 
-The Settings step also has **Start at** (checkpoints): `docs/features/checkpoints.md`.
+The Settings step also has **Start at** (checkpoints): `docs/features/checkpoints.md`. Its **Random**
+choice uses the same four buttons (‹, the label, ›, and ›| which reads "Another random spot" there), so the
+row, its 44 px targets, the controller's focus ring and the 844 x 390 / 874 x 292 fit are unchanged.
 
 ## Full screen (moved from CLAUDE.md, 2026-12-01)
 

@@ -274,3 +274,7 @@ A follower rides the middle of the tread exactly; a hand will not. Expect it to 
 ## What cannot be verified here
 
 Feel (how hard it is by hand, up or down), frame rate, sound, touch and gamepad: no GPU, no hands.
+
+## Rules that must not break (moved from CLAUDE.md, 2026-12-12)
+
+Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.

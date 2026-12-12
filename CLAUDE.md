@@ -302,6 +302,7 @@ Details: `menu.md`.
 
 ### Start at (checkpoints)
 (the owner: "I need a way to start at different checkpoints so i can test different areas. I did not even get to any ruts that time.") Settings step: Start, or ‹ kind › and Next; `?start=ruts:2`, `?z=`. `src/checkpoints.js`, `main.js` `pickStart` / `resetTo`; `checkpoints.test`.
+Then "Have an option for the section selection for random so I can start at a random spot": Random, a new spot each ride (`randomStart`).
 Details: `checkpoints.md`.
 
 ### Brush runs
@@ -432,7 +433,6 @@ Details: `body-varial.md`.
 
 ### Side trails
 (the owner: "I want to add some side trails.  These would be much more technical trails.  Narrower, more drops and rocks and roots.  Real windy.  They could be in spots where it would connect to parts of the main trail.   TO test it try adding one around 873m that goes up the hill and connects to the trail at the top around 1024m.  It is fine if it is only ridable going down versus up.  Try it and we can adjust") Narrow lines off the main trail; the test: z 872 to 1024 (the pause screen's `z`). `world/sidetrailplan.js`; `sidetrail.test`.
-Must not break: hooked at `land.js`'s exported wrappers only (base world, main tread untouched); its rocks never in `trailObstacles`; a clean line past each.
 Then "for the side trail the trail is good, but there is no reason to stay on it.  There is nothing on the sides.  I think it needs to have things on the side to force you to stay on it.": boulders, trees, bushes, logs line both sides (`edgesOf`), a drop-off by each ledge (`BANK`); no speed cap.
 Details: `side-trails.md`.
 

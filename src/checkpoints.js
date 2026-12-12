@@ -26,6 +26,7 @@ const places = (type) => (a, b) => trailPlaces(a, b).filter((p) => p.type === ty
  */
 export const KINDS = [
   { id: 'start', label: 'Start' },
+  { id: 'random', label: 'Random' }, // (no list of its own: each ride draws a kind and one of its first RANDOM_N, randomStart)
   { id: 'ruts', label: 'Ruts', list: trailRutSections, at: (r) => r.a },
   { id: 'long', label: 'Long steep', list: trailLongSteeps, at: (d) => d.a },
   { id: 'hill', label: 'Grand hill', list: trailGrandHills, at: (h) => h.s }, // (its lip: LEAD before it is the crest's approach)
@@ -120,6 +121,35 @@ export function startFor(kind, n = 0, home = 0) {
   return { s: Math.max(home, s), at, n };
 }
 
+/** How many of each kind a random start picks among: the first few along the trail (each found lazily, as Next does). */
+export const RANDOM_N = 5;
+/** The kinds a random start draws from: every one with a list (not Start, not Random itself). */
+export const RANDOM_KINDS = KINDS.filter((k) => k.list).map((k) => k.id);
+
+/**
+ * A random checkpoint (the owner: "Have an option for the section selection for random so I can start at a
+ * random spot"): a random kind, then one of its first RANDOM_N beyond `home`, from the pickers like any
+ * other (startFor). `rng` returns [0, 1) (tests pass a seeded one). `avoid` ({ kind, n }, the last draw) is
+ * not drawn again when anything else can be. { kind, n, s, at } or null if no kind has one.
+ */
+export function randomStart(rng = Math.random, home = 0, avoid = null) {
+  const pick = (m) => Math.min(m - 1, Math.floor(rng() * m));
+  for (let tries = 0; tries < 8; tries++) {
+    const kinds = RANDOM_KINDS.slice();
+    while (kinds.length) {
+      const kind = kinds.splice(pick(kinds.length), 1)[0];
+      // (fewer than RANDOM_N of this kind on this ride: step down to the last there is)
+      let n = pick(RANDOM_N);
+      let st = startFor(kind, n, home);
+      while (!st && n > 0) st = startFor(kind, --n, home);
+      if (!st) continue; // (none of this kind here: another kind)
+      if (avoid && avoid.kind === kind && avoid.n === n && tries < 7) break; // (the same spot as last time: draw again)
+      return { kind, n, s: st.s, at: st.at };
+    }
+  }
+  return null;
+}
+
 /** The occurrence after n (wraps round to the first past the last one found). */
 export function nextOccurrence(kind, n, home = 0) {
   return startFor(kind, n + 1, home) ? n + 1 : 0;
@@ -135,11 +165,11 @@ export function stepKind(kind, dir) {
 /** "Start", "Ruts 2", "Pump track 1". */
 export function startLabel(pick) {
   const k = byId.get(pick?.kind) || KINDS[0];
-  return k.id === 'start' ? k.label : `${k.label} ${pick.n + 1}`;
+  return k.id === 'start' || k.id === 'random' ? k.label : `${k.label} ${pick.n + 1}`;
 }
 
 /**
- * A pick from `?start=` or a saved string: "ruts", "ruts:2" (1-based, as the label says), or "start".
+ * A pick from `?start=` or a saved string: "ruts", "ruts:2" (1-based, as the label says), "random" or "start".
  * Anything else is null. { kind, n } with n 0-based.
  */
 export function parseStart(v) {
@@ -149,4 +179,4 @@ export function parseStart(v) {
   return { kind: m[1], n: m[2] ? Math.max(0, Number(m[2]) - 1) : 0 };
 }
 /** The string parseStart reads back. */
-export const formatStart = (pick) => (pick && pick.kind !== 'start' ? `${pick.kind}:${pick.n + 1}` : 'start');
+export const formatStart = (pick) => (pick?.kind === 'random' ? 'random' : pick && pick.kind !== 'start' ? `${pick.kind}:${pick.n + 1}` : 'start');
