@@ -112,7 +112,8 @@ title screen's backdrop is the spot the ride will start at; **every fresh ride d
 Ride again, and Menu then Ride, from the Ride over screen), never the last spot. A respawn after a fall is
 still where the rider fell. Boot with `?start=random` (or Random carried over a detail, time or ride reload:
 sessionStorage `tf-start` = `random`, never localStorage) draws at boot. The tutorial never draws (Start only).
-`?z=` still wins.
+`?z=` (and `?tripgo`) still win: with them the boot draws nothing and a Random restart keeps their start. The
+"Random start" toast comes after `start()`'s Redwood toast; a friend's spoken subtitle still holds it back (`hud.toast`).
 
 The first lookup of a kind is its usual cost (the ruts about 2 s the first time, inside the fade).
 
